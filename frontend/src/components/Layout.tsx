@@ -8,7 +8,7 @@ import React, {
 } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { GitFork } from 'lucide-react';
-import { DesktopAudioMiniPlayer } from './AudioMiniPlayer';
+import { DesktopAudioMiniPlayer, MobileAudioMiniPlayer } from './AudioMiniPlayer';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { ItemPropertiesProvider } from './ui/ItemProperties';
@@ -95,6 +95,10 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
                 workspace ? 'min-h-0' : 'max-w-6xl',
                 !workspace && !isOnLandingPage && 'p-4 sm:p-6',
                 !workspace && isAuthenticated && !isOnLandingPage && 'pb-24 md:pb-6',
+                audioTrack &&
+                  !workspace &&
+                  (isAuthenticated || audioTrack.publicPath) &&
+                  'max-md:pb-40',
               )}
             >
               <ReaderLayout.Provider value={setReader}>
@@ -137,6 +141,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
         </div>
       </div>
 
+      {audioTrack && !workspace && (isAuthenticated || audioTrack.publicPath) && (
+        <MobileAudioMiniPlayer hasBottomNav={isAuthenticated} />
+      )}
       {isAuthenticated && !workspace && <MobileBottomNav />}
       {isAuthenticated && !reader && <StorageUsageModal />}
       {isAuthenticated && <UploadProgressModal />}

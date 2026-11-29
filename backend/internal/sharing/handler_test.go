@@ -659,3 +659,33 @@ func TestHandlerRemoveMember(t *testing.T) {
 		}
 	})
 }
+
+func (m *mockService) CreateMusicDirectory(_ context.Context, userID, sharedID string) (MusicDirectoryResponse, error) {
+	if userID != "user-1" || sharedID != "shared-1" {
+		return MusicDirectoryResponse{}, apperror.Forbidden("доступ запрещён")
+	}
+	return MusicDirectoryResponse{ID: "music-1", Name: "Музыка"}, nil
+}
+
+func TestHandleCreateMusicDirectory(t *testing.T) {
+	handler := NewHandler(&mockService{})
+	for _, user := range []string{"user-1", "outsider"} {
+		t.Run(user, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/shared-directories/shared-1/music", nil)
+			req = req.WithContext(withChiParams(withClaims(req.Context(), user), map[string]string{"id": "shared-1"}))
+			response := httptest.NewRecorder()
+			err := handler.CreateMusicDirectory(response, req)
+			if user == "outsider" {
+				appErr, ok := apperror.From(err)
+				if !ok || appErr.Code() != apperror.CodeForbidden {
+					t.Fatalf("expected forbidden error, got %v", err)
+				}
+				return
+			}
+			var folder MusicDirectoryResponse
+			if err != nil || response.Code != http.StatusOK || json.NewDecoder(response.Body).Decode(&folder) != nil || folder.ID != "music-1" || folder.Name != "Музыка" {
+				t.Fatalf("unexpected response: %d, %+v, %v", response.Code, folder, err)
+			}
+		})
+	}
+}

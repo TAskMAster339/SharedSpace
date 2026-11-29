@@ -41,8 +41,12 @@ export const ScrollToTopButton: React.FC = () => {
         })
       }
       aria-label="Наверх"
-      style={{ bottom: Math.max(nearBottom ? 96 : 24, playerOffset, toastOffset) }}
-      className="fixed right-6 z-40 hidden size-11 items-center justify-center rounded-theme bg-brand text-theme-on-brand shadow-theme-dropdown hover:bg-brand-hover motion-safe:transition-colors md:flex"
+      style={
+        {
+          '--scroll-top-bottom': `${Math.max(nearBottom ? 96 : 24, playerOffset, toastOffset)}px`,
+        } as React.CSSProperties
+      }
+      className="fixed right-6 top-[4.75rem] z-40 flex size-11 md:top-auto md:bottom-[var(--scroll-top-bottom)] items-center justify-center rounded-theme bg-brand text-theme-on-brand shadow-theme-dropdown hover:bg-brand-hover motion-safe:transition-colors"
     >
       <ArrowUp size={20} />
     </button>

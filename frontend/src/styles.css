@@ -660,3 +660,27 @@
     transform: translateX(-0.75rem);
   }
 }
+
+.audio-full-art {
+  max-width: min(27rem, max(4rem, calc(100cqh - 13rem)));
+}
+
+@media (width < 48rem) {
+  .audio-full-preview .audio-full-actions {
+    grid-template-columns: repeat(5, auto);
+    grid-template-areas: 'shuffle previous play next repeat';
+    justify-content: center;
+  }
+
+  .audio-full-actions .audio-preview-transport,
+  .audio-full-actions .audio-preview-modes,
+  .audio-full-actions .audio-preview-modes > div {
+    display: contents;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .playback-volume {
+    display: none;
+  }
+}

@@ -1,15 +1,21 @@
 /// <reference types="jest" />
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { DesktopAudioMiniPlayer } from './AudioMiniPlayer';
+import { DesktopAudioMiniPlayer, MobileAudioMiniPlayer } from './AudioMiniPlayer';
 import * as playback from '../store/audioPlaybackStore';
 
 jest.mock(
   'react-router-dom',
   () => ({
     useLocation: () => ({ pathname: '/dashboard', search: '' }),
-    Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
-      <a href={to}>{children}</a>
+    Link: ({
+      children,
+      to,
+      ...props
+    }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
+      <a href={to} aria-label={props['aria-label']}>
+        {children}
+      </a>
     ),
   }),
   { virtual: true },
@@ -71,4 +77,19 @@ test.each([
   expect(trackLink.getAttribute('href')).toBe(file);
   expect(trackLink.contains(playlistLink)).toBe(false);
   expect(playlistLink?.getAttribute('href')).toBe(playlist);
+});
+
+test('opens the full player from the mobile track without a compact-mode control', () => {
+  playback.useAudioPlayback.setState({
+    track: { id: 'track', name: 'Трек.mp3', src: '/audio.mp3', directoryId: 'playlist' },
+  });
+
+  render(<MobileAudioMiniPlayer hasBottomNav />);
+
+  const player = within(screen.getByRole('complementary', { name: 'Мини-плеер' }));
+  expect(player.getByRole('link', { name: 'Открыть плеер: Трек.mp3' }).getAttribute('href')).toBe(
+    '/player',
+  );
+  expect(player.getByRole('button', { name: 'Воспроизвести' })).toBeTruthy();
+  expect(player.queryByRole('button', { name: 'Свернуть мини-плеер' })).toBeNull();
 });

@@ -23,7 +23,7 @@ export default function AudioWorkspacePage() {
   }, [navigate, returnPath]);
 
   return (
-    <main className="min-h-0 flex-1 overflow-auto bg-theme-primary">
+    <main className="min-h-0 flex-1 overflow-auto bg-theme-primary [container-type:size]">
       <SEOHead title="Плеер" description="Воспроизведение музыки в SharedSpace" />
       {track ? (
         <AudioPreview

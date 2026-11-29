@@ -28,6 +28,30 @@ import { formatPlaybackTime, PlaybackSlider } from './ui/PlaybackSlider';
 const control =
   'inline-grid size-10 shrink-0 place-items-center rounded-theme text-theme-secondary transition-colors hover:bg-theme-hover hover:text-theme-primary disabled:opacity-40 motion-safe:transition motion-safe:active:scale-90';
 
+export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean }) {
+  const track = useAudioPlayback((state) => state.track);
+  const location = useLocation();
+  if (!track) return null;
+
+  return (
+    <aside
+      aria-label="Мини-плеер"
+      className={`fixed inset-x-4 z-40 flex items-center gap-1 rounded-theme border border-theme bg-theme-secondary p-2 shadow-theme-dropdown md:hidden ${hasBottomNav ? 'bottom-20' : 'bottom-4'}`}
+    >
+      <Link
+        to="/player"
+        state={{ returnPath: location.pathname + location.search }}
+        aria-label={`Открыть плеер: ${track.name}`}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-theme"
+      >
+        <TrackDetails track={track} />
+      </Link>
+      <Transport />
+      <StopButton />
+    </aside>
+  );
+}
+
 function useMiniPlayback() {
   const state = useAudioPlayback();
   const { pathname, search } = useLocation();

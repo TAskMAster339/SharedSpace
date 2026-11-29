@@ -31,7 +31,11 @@ export function PlaybackModes({ hasPlaylist }: { hasPlaylist: boolean }) {
       {hasPlaylist && (
         <button
           type="button"
-          className={cn(playbackControl, shuffle && 'bg-brand-light text-brand')}
+          className={cn(
+            playbackControl,
+            '[grid-area:shuffle]',
+            shuffle && 'bg-brand-light text-brand',
+          )}
           aria-label="Перемешать треки"
           title="Перемешать треки"
           aria-pressed={shuffle}
@@ -42,7 +46,11 @@ export function PlaybackModes({ hasPlaylist }: { hasPlaylist: boolean }) {
       )}
       <button
         type="button"
-        className={cn(playbackControl, repeat !== 'off' && 'bg-brand-light text-brand')}
+        className={cn(
+          playbackControl,
+          '[grid-area:repeat]',
+          repeat !== 'off' && 'bg-brand-light text-brand',
+        )}
         aria-label={repeatLabel}
         title={repeatLabel}
         aria-pressed={repeat !== 'off'}
@@ -59,7 +67,7 @@ export function PlaybackVolume() {
   const muted = useAudioPlayback((state) => state.muted);
   const label = muted ? 'Включить звук' : 'Выключить звук';
   return (
-    <div className="flex w-28 shrink-0 items-center gap-1">
+    <div className="playback-volume flex w-28 shrink-0 items-center gap-1">
       <button
         type="button"
         className={playbackControl}

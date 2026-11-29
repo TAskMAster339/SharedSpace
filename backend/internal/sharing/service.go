@@ -67,16 +67,17 @@ func (s *Service) GetSharedWithMeStats(ctx context.Context, userID string) ([]Sh
 	resp := make([]SharedDirectoryWithStatsResponse, 0, len(records))
 	for _, r := range records {
 		resp = append(resp, SharedDirectoryWithStatsResponse{
-			ID:          r.ID,
-			DirectoryID: r.DirectoryID,
-			Name:        r.Name,
-			OwnerID:     r.OwnerID,
-			OwnerName:   r.OwnerName,
-			Role:        Role(r.Role),
-			MemberCount: r.MemberCount,
-			FileCount:   r.FileCount,
-			CreatedAt:   r.CreatedAt,
-			SizeBytes:   r.SizeBytes,
+			ID:               r.ID,
+			DirectoryID:      r.DirectoryID,
+			Name:             r.Name,
+			OwnerID:          r.OwnerID,
+			OwnerName:        r.OwnerName,
+			Role:             Role(r.Role),
+			MemberCount:      r.MemberCount,
+			MusicDirectoryID: r.MusicDirectoryID,
+			FileCount:        r.FileCount,
+			CreatedAt:        r.CreatedAt,
+			SizeBytes:        r.SizeBytes,
 		})
 	}
 	return resp, nil
@@ -409,4 +410,32 @@ func isNotFound(err error) bool {
 
 func (s *Service) GetUserSharedDirectories(ctx context.Context, userID string, limit int) ([]SharedDirectoryResponse, error) {
 	return s.repo.GetUserSharedDirectories(ctx, s.db, userID, limit)
+}
+
+func (s *Service) CreateMusicDirectory(ctx context.Context, userID, sharedID string) (MusicDirectoryResponse, error) {
+	shared, err := s.repo.FindByID(ctx, s.db, sharedID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MusicDirectoryResponse{}, apperror.NotFound("общая директория не найдена")
+	}
+	if err != nil {
+		return MusicDirectoryResponse{}, apperror.WrapInternal("ошибка поиска общей директории", err)
+	}
+	if shared.OwnerID != userID {
+		member, err := s.repo.FindMember(ctx, s.db, sharedID, userID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return MusicDirectoryResponse{}, apperror.WrapInternal("ошибка проверки участника общей директории", err)
+		}
+		if err != nil || Role(member.Role) != RoleAdmin {
+			return MusicDirectoryResponse{}, apperror.Forbidden("только владелец или администратор может создать музыкальную папку")
+		}
+	}
+
+	folder, err := s.repo.CreateMusicDirectory(ctx, s.db, sharedID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MusicDirectoryResponse{}, apperror.NotFound("общая директория не найдена")
+	}
+	if err != nil {
+		return MusicDirectoryResponse{}, apperror.WrapInternal("ошибка создания музыкальной папки", err)
+	}
+	return folder, nil
 }
