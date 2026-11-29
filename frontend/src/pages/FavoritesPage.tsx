@@ -391,6 +391,7 @@ const FavoritesPage: React.FC = () => {
                   onPlaybackToggle={
                     purpose === 'audio' ? () => void startFavorite(file, true) : undefined
                   }
+                  playbackSelected={playbackTrack?.id === file.id && !!playbackTrack.favoriteCursor}
                   playing={
                     playbackActive &&
                     playbackTrack?.id === file.id &&

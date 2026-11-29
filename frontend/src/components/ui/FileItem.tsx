@@ -21,6 +21,7 @@ interface FileItemProps {
   hasShareLinks?: boolean;
   onClick?: (id: string) => void;
   onPlaybackToggle?: () => void;
+  playbackSelected?: boolean;
   playing?: boolean;
   showProperties?: boolean;
   onContextMenu?: (e: React.MouseEvent, id: string) => void;
@@ -47,6 +48,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   hasShareLinks = false,
   onClick,
   onPlaybackToggle,
+  playbackSelected = false,
   playing = false,
   onContextMenu,
   showProperties = false,
@@ -68,7 +70,17 @@ export const FileItem: React.FC<FileItemProps> = ({
       draggable={!!onDragStart}
       onDragStart={(e) => onDragStart?.(e, id, name)}
       onClick={(e) => {
-        if (onClick) {
+        if (
+          onPlaybackToggle &&
+          window.matchMedia?.('(max-width: 767px)')?.matches &&
+          !e.altKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.shiftKey
+        ) {
+          e.preventDefault();
+          onPlaybackToggle();
+        } else if (onClick) {
           e.preventDefault();
           onClick(id);
         }
@@ -149,9 +161,10 @@ export const FileItem: React.FC<FileItemProps> = ({
         type="button"
         aria-label={`${playing ? 'Пауза' : 'Воспроизвести'}: ${name}`}
         className={cn(
-          'absolute left-[13px] top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center rounded-theme bg-brand text-theme-on-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 motion-safe:transition-opacity',
+          'absolute left-[13px] top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center rounded-theme text-theme-on-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 motion-safe:transition-opacity',
+          playbackSelected || playing ? 'bg-brand' : 'md:bg-brand max-md:[&>svg]:hidden',
           !playing &&
-            '[@media(hover:hover)]:opacity-0 hover:!opacity-100 focus-visible:!opacity-100',
+            'md:[@media(hover:hover)]:opacity-0 md:hover:!opacity-100 md:focus-visible:!opacity-100',
         )}
         onClick={onPlaybackToggle}
       >

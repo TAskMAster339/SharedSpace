@@ -1297,6 +1297,7 @@ const DirectoryPage: React.FC = () => {
                           ? () => void startTrack(file.id, true)
                           : undefined
                       }
+                      playbackSelected={playbackTrackId === file.id}
                       playing={playbackActive && playbackTrackId === file.id}
                       isFavorite={file.isFavorite}
                       hasShareLinks={file.has_share_links}

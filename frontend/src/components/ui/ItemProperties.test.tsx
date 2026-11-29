@@ -173,3 +173,41 @@ test.each([
   expect(await screen.findByRole('alert')).toHaveTextContent(message);
   expect(screen.queryByRole('button', { name: 'Повторить' })).not.toBeInTheDocument();
 });
+
+test('starts a track from its mobile row and shows play only for a selected paused track', () => {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: () => ({ matches: true }),
+  });
+  const toggle = jest.fn();
+  const row = (playbackSelected = false, playing = false) => (
+    <ItemPropertiesProvider>
+      <FileItem
+        id="track"
+        name="Трек"
+        date=""
+        size=""
+        type="audio"
+        to="/files/track"
+        coverUrl="/cover.png"
+        onPlaybackToggle={toggle}
+        playbackSelected={playbackSelected}
+        playing={playing}
+      />
+    </ItemPropertiesProvider>
+  );
+
+  const { rerender } = render(row());
+  const play = () => screen.getByRole('button', { name: 'Воспроизвести: Трек' });
+  expect(play()).toHaveClass('max-md:[&>svg]:hidden');
+  fireEvent.click(screen.getByRole('link', { name: 'Трек' }));
+  expect(toggle).toHaveBeenCalledTimes(1);
+
+  rerender(row(true, true));
+  const pause = screen.getByRole('button', { name: 'Пауза: Трек' });
+  fireEvent.click(pause);
+  expect(toggle).toHaveBeenCalledTimes(2);
+
+  rerender(row(true));
+  expect(play()).not.toHaveClass('max-md:[&>svg]:hidden');
+});
