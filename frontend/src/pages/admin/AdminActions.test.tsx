@@ -1,0 +1,118 @@
+import React from 'react';
+import '@testing-library/jest-dom';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MantineProvider } from '@mantine/core';
+import { Account } from '../../api/admin';
+import { apiRequest } from '../../api/client';
+import { useAuthStore } from '../../store/authStore';
+import { AdminAccounts } from './AdminAccounts';
+import { AdminFiles } from './AdminFiles';
+
+jest.mock('../../api/client');
+
+const request = apiRequest as jest.Mock;
+const account: Account = {
+  id: 'account-id',
+  username: 'test-account',
+  email: 'account@example.net',
+  first_name: null,
+  second_name: null,
+  activated: true,
+  role: 'common',
+  storage_quota: '100',
+  storage_used: '12',
+  shared_dirs_quota: 5,
+  shared_dirs_count: 0,
+  share_links_quota: 100,
+  share_links_count: 1,
+  created_at: '2026-11-01T09:00:00Z',
+  updated_at: '2026-11-01T09:00:00Z',
+};
+
+beforeAll(() => {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+beforeEach(() => {
+  request.mockReset();
+  useAuthStore.setState({ accessToken: 'test-session' });
+});
+
+afterEach(() => {
+  useAuthStore.setState({ accessToken: null });
+});
+
+function show(element: React.ReactNode) {
+  return render(<MantineProvider env="test">{element}</MantineProvider>);
+}
+
+test('does not update an account until the administrator confirms the displayed change', async () => {
+  request.mockResolvedValue({ items: [account], has_more: false });
+  show(<AdminAccounts onBrowse={jest.fn()} />);
+  userEvent.click(await screen.findByRole('button', { name: 'Карточка test-account' }));
+  const email = screen.getByRole('textbox', { name: 'Email' });
+  userEvent.clear(email);
+  userEvent.type(email, 'new@example.net');
+  userEvent.click(screen.getByRole('button', { name: 'Проверить изменения' }));
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText('account@example.net')).toBeInTheDocument();
+  expect(within(dialog).getByText(/new@example.net/)).toBeInTheDocument();
+  expect(request.mock.calls.some(([, options]) => options.method === 'PATCH')).toBe(false);
+
+  userEvent.click(within(dialog).getByRole('button', { name: 'Назад' }));
+  userEvent.click(screen.getByRole('button', { name: 'Проверить изменения' }));
+  userEvent.click(screen.getByRole('button', { name: 'Подтвердить' }));
+  expect(await screen.findByText('Изменения сохранены')).toBeInTheDocument();
+  const [path, options] = request.mock.calls.find(([, options]) => options.method === 'PATCH')!;
+  expect(path).toBe('/admin/users/account-id');
+  expect(JSON.parse(options.body)).toMatchObject({
+    before: { email: 'account@example.net' },
+    after: { email: 'new@example.net' },
+    confirmed: true,
+  });
+});
+
+test('requires a reason and confirmation to delete the selected version of a file', async () => {
+  const file = {
+    id: 'file-id',
+    kind: 'file',
+    name: 'report.txt',
+    owner_id: account.id,
+    owner_username: account.username,
+    size: '12',
+    updated_at: '2026-11-01T09:00:00.123456Z',
+  };
+  request.mockImplementation((_path, options) => {
+    if (options.method === 'DELETE') return Promise.resolve(null);
+    return Promise.resolve({
+      items: [file],
+      path: [{ id: 'root-id', name: 'Хранилище' }],
+      has_more: false,
+    });
+  });
+  show(<AdminFiles account={account} onBack={jest.fn()} />);
+  userEvent.click(await screen.findByRole('button', { name: 'Удалить report.txt' }));
+  let dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByRole('button', { name: 'Удалить окончательно' })).toBeDisabled();
+  userEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+  expect(request.mock.calls.some(([, options]) => options.method === 'DELETE')).toBe(false);
+
+  userEvent.click(screen.getByRole('button', { name: 'Удалить report.txt' }));
+  dialog = screen.getByRole('dialog');
+  userEvent.type(within(dialog).getByRole('textbox', { name: 'Причина удаления' }), 'Проверено');
+  userEvent.click(within(dialog).getByRole('button', { name: 'Удалить окончательно' }));
+  expect(await screen.findByText('Файл «report.txt» удалён')).toBeInTheDocument();
+  const [path, options] = request.mock.calls.find(([, options]) => options.method === 'DELETE')!;
+  expect(path).toBe('/admin/users/account-id/files/file-id');
+  expect(JSON.parse(options.body)).toEqual({
+    directory_id: 'root-id',
+    updated_at: file.updated_at,
+    reason: 'Проверено',
+    confirmed: true,
+  });
+});
