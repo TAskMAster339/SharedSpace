@@ -562,7 +562,7 @@
 }
 
 .audio-mini-layout[data-compact='true'] {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas: 'track transport actions';
   column-gap: 0.25rem;
 }
