@@ -241,7 +241,7 @@ export function toggleTrackRepeat(hasPlaylist = true) {
   useAudioPlayback.setState({ repeat });
   savePlaybackSettings();
   invalidateTransition();
-  if (!player?.paused) prepareNextTrack();
+  scheduleNextTrackPreparation();
 }
 
 export function toggleTrackShuffle() {
@@ -249,7 +249,7 @@ export function toggleTrackShuffle() {
   useAudioPlayback.setState((state) => ({ shuffle: !state.shuffle }));
   savePlaybackSettings();
   invalidateTransition();
-  if (!player?.paused) prepareNextTrack();
+  scheduleNextTrackPreparation();
 }
 
 export function trackPath(track: PlaybackTrack) {
@@ -274,19 +274,27 @@ type PendingTrack = {
 };
 
 let pendingNext: PendingTrack | undefined;
+let preparationTimer: number | undefined;
 let intentToPlay = false;
 let recoveryRevision: number | undefined;
 let recoveryAttempts = 0;
 let bufferingTimer: number | undefined;
 
 function invalidateTransition() {
+  window.clearTimeout(preparationTimer);
   clearBufferingTimer();
   revision++;
   pendingNext = undefined;
   useAudioPlayback.setState({ loadingNext: false });
 }
 
+function scheduleNextTrackPreparation() {
+  if (!player || player.paused || player.loop) return;
+  preparationTimer = window.setTimeout(prepareNextTrack, 180);
+}
+
 export function prepareNextTrack() {
+  window.clearTimeout(preparationTimer);
   clearBufferingTimer();
   const { track, repeat } = useAudioPlayback.getState();
   if (!track || repeat === 'track' || pendingNext?.revision === revision) return;
@@ -302,6 +310,7 @@ export function prepareNextTrack() {
 export async function advanceTrack(direction: -1 | 1, finished = false) {
   const { track, loadingNext } = useAudioPlayback.getState();
   if (!track || loadingNext || (finished && !intentToPlay)) return;
+  window.clearTimeout(preparationTimer);
   const request = revision;
   const prepared = direction === 1 ? pendingNext : undefined;
   useAudioPlayback.setState({ loadingNext: true });

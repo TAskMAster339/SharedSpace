@@ -218,18 +218,19 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
 }
 
 function useMiniPlayback() {
-  const state = useAudioPlayback();
+  const track = useAudioPlayback((state) => state.track);
+  const compact = useAudioPlayback((state) => state.compact);
   const { pathname, search } = useLocation();
   const show =
-    !!state.track &&
-    (state.track.publicPath
-      ? pathname + search !== state.track.publicPath
-      : pathname !== `/files/${state.track.id}`);
-  return { ...state, show };
+    !!track &&
+    (track.publicPath ? pathname + search !== track.publicPath : pathname !== `/files/${track.id}`);
+  return { track, compact, show };
 }
 
 function Transport() {
-  const { track, playing, loadingNext } = useAudioPlayback();
+  const track = useAudioPlayback((state) => state.track);
+  const playing = useAudioPlayback((state) => state.playing);
+  const loadingNext = useAudioPlayback((state) => state.loadingNext);
   const canAdvance =
     !!(track?.directoryId || track?.favoriteCursor || track?.loadPublicPlaylist) && !loadingNext;
   return (

@@ -92,3 +92,22 @@ test('renews the current source after a network error and keeps its position', a
   expect(audio.currentTime).toBe(18);
   expect(audio.play).toHaveBeenCalledTimes(2);
 });
+
+test('prepares a single candidate after rapid shuffle and repeat changes', async () => {
+  jest.useFakeTimers();
+  jest.spyOn(audio, 'paused', 'get').mockReturnValue(false);
+  const loadPublicPlaylist = jest.fn<Promise<PlaybackTrack[]>, []>();
+  const playlist = [first, second].map((track) => ({ ...track, loadPublicPlaylist }));
+  loadPublicPlaylist.mockResolvedValue(playlist);
+  playTrack(playlist[0]);
+
+  toggleTrackShuffle();
+  toggleTrackRepeat();
+  expect(loadPublicPlaylist).not.toHaveBeenCalled();
+
+  jest.advanceTimersByTime(180);
+  await advanceTrack(1, true);
+
+  expect(loadPublicPlaylist).toHaveBeenCalledTimes(1);
+  expect(useAudioPlayback.getState().track?.id).toBe(second.id);
+});

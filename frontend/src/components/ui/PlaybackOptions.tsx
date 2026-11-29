@@ -27,7 +27,7 @@ export function PlaybackModes({ hasPlaylist }: { hasPlaylist: boolean }) {
           : 'Повтор трека';
   const RepeatIcon = repeat === 'track' ? Repeat1 : Repeat;
   return (
-    <div className="flex items-center">
+    <div className="flex items-center gap-1">
       {hasPlaylist && (
         <button
           type="button"
