@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useId } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Settings,
+  ShieldCheck,
   LogOut,
   ChevronDown,
   MoonStar,
@@ -10,6 +11,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { adminGet } from '../api/admin';
+import { useAuthStore } from '../store/authStore';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { UserSearch } from './UserSearch';
@@ -50,6 +53,8 @@ function HeaderThemeButton() {
 
 export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
   const { isAuthenticated, user, firstName, lastName, logout } = useAuth();
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const [adminToken, setAdminToken] = useState<string>();
   const navigate = useNavigate();
   const location = useLocation();
   const isOnLandingPage = location.pathname === '/';
@@ -85,6 +90,19 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [dropdownOpen, mobileSearchOpen]);
+
+  useEffect(() => {
+    if (!dropdownOpen || !accessToken) return;
+    const controller = new AbortController();
+    adminGet<null>('/session', accessToken, controller.signal)
+      .then(() => {
+        if (!controller.signal.aborted) setAdminToken(accessToken);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAdminToken(undefined);
+      });
+    return () => controller.abort();
+  }, [accessToken, dropdownOpen]);
 
   const toggleMobileSearch = () => {
     setMobileSearchOpen((open) => !open);
@@ -275,6 +293,24 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                   >
                     <Settings size={16} className="text-theme-muted" /> Настройки
                   </Link>
+                  {accessToken && adminToken === accessToken && (
+                    <Link
+                      to="/admin"
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-theme-secondary hover:bg-theme-hover transition-colors"
+                      onClick={(event) => {
+                        setDropdownOpen(false);
+                        navigateFromHeader(event, '/admin');
+                      }}
+                    >
+                      <ShieldCheck
+                        size={16}
+                        className="shrink-0 text-theme-muted"
+                        aria-hidden="true"
+                      />
+                      Админка
+                    </Link>
+                  )}
+
                   <button
                     className="flex items-center gap-3 px-4 py-2.5 text-sm text-danger w-full text-left hover:bg-danger-light transition-colors"
                     onClick={handleLogout}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"sharedspace/internal/admin"
 	"sharedspace/internal/auth"
 	"sharedspace/internal/dirs"
 	"sharedspace/internal/favorites"
@@ -32,7 +33,7 @@ func healthHandler(w http.ResponseWriter, _ *http.Request) {
 // NewRouter wires every HTTP route. The rateLimiter applies to the public
 // auth endpoints that are vulnerable to abuse (forgot-password,
 // resend-verification). Pass nil to disable rate limiting.
-func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHandler *users.Handler, dirsHandler *dirs.Handler, filesHandler *files.Handler, sharingHandler *sharing.Handler, favoritesHandler *favorites.Handler, trashHandler *trash.Handler, shareLinksHandler *sharelinks.Handler, mylinksHandler *mylinks.Handler, documentHandler *files.DocumentHandler) http.Handler {
+func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHandler *users.Handler, dirsHandler *dirs.Handler, filesHandler *files.Handler, sharingHandler *sharing.Handler, favoritesHandler *favorites.Handler, trashHandler *trash.Handler, shareLinksHandler *sharelinks.Handler, mylinksHandler *mylinks.Handler, documentHandler *files.DocumentHandler, adminHandler *admin.Handler) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.Recover)
@@ -94,6 +95,10 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(authService))
+
+			if adminHandler != nil {
+				r.Route("/admin", adminHandler.Mount)
+			}
 
 			if usersHandler != nil {
 				// /users is a single route group. The me/password/delete

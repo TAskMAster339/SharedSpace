@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 import { startUploadManager, stopUploadManager } from './services/uploadManager';
@@ -34,6 +34,8 @@ import SharePage from './pages/SharePage';
 import SharedDirectoryPage from './pages/SharedDirectoryPage';
 import Error404Page from './pages/Error404Page';
 import './styles.css';
+
+const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
 
 const App: React.FC = () => {
   const hydrate = useAuthStore((state) => state.hydrate);
@@ -163,6 +165,14 @@ const App: React.FC = () => {
             }
           />
 
+          <Route
+            path="/admin"
+            element={
+              <Suspense fallback={<p role="status">Загрузка панели…</p>}>
+                <AdminPage />
+              </Suspense>
+            }
+          />
           <Route path="/settings" element={<ProfileSettingsPage />} />
           <Route path="/directories" element={<SharedDirListPage />} />
           <Route path="/directories/:id/settings" element={<FolderSettingsPage />} />
