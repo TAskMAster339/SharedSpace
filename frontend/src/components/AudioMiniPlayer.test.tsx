@@ -99,8 +99,8 @@ test('opens the full player from the mobile track without a compact-mode control
 });
 
 test.each([
-  [110, 12, false, 1],
-  [-110, 12, false, -1],
+  [110, 12, false, -1],
+  [-110, 12, false, 1],
   [15, 110, false, null],
   [8, 2, false, null],
   [110, 12, true, null],
