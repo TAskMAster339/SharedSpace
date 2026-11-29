@@ -141,7 +141,10 @@ func (m *mockTx) Query(_ context.Context, _ string, _ ...any) (pgx.Rows, error) 
 	return &mockRows{}, nil
 }
 
-func (m *mockTx) Exec(_ context.Context, _ string, _ ...any) (pgconn.CommandTag, error) {
+func (m *mockTx) Exec(_ context.Context, sql string, _ ...any) (pgconn.CommandTag, error) {
+	if sql == `SELECT id FROM files WHERE id = $1 FOR UPDATE` {
+		return pgconn.NewCommandTag("SELECT 1"), nil
+	}
 	return pgconn.CommandTag{}, nil
 }
 

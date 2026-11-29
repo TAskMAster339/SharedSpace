@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"sharedspace/internal/access"
+	"sharedspace/internal/admin"
 	"sharedspace/internal/auth"
 	"sharedspace/internal/config"
 	"sharedspace/internal/database"
@@ -137,7 +138,8 @@ func main() {
 	documentService.StartWorker(ctx)
 	documentHandler := files.NewDocumentHandler(documentService, authService)
 
-	router := server.NewRouter(authHandler, authService, usersHandler, dirsHandler, filesHandler, sharingHandler, favoritesHandler, trashHandler, shareLinksHandler, mylinksHandler, documentHandler)
+	adminHandler := admin.NewHandler(admin.NewService(pool, filesService))
+	router := server.NewRouter(authHandler, authService, usersHandler, dirsHandler, filesHandler, sharingHandler, favoritesHandler, trashHandler, shareLinksHandler, mylinksHandler, documentHandler, adminHandler)
 
 	if err := server.New(cfg.Port, router).Run(); err != nil {
 		log.Fatalf("server: %v", err)

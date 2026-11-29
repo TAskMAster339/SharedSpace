@@ -486,57 +486,42 @@ func toMetadataResponse(f fileRecord, hasShareLinks bool) FileMetadataResponse {
 }
 
 func (s *Service) SoftDelete(ctx context.Context, userID, fileID string) error {
-	file, err := s.repo.FindByIDAnyState(ctx, s.db, fileID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperror.NotFound("файл не найден")
-		}
-		return apperror.WrapInternal("поиск файла", err)
-	}
-	ok, err := s.accessChecker.Can(ctx, userID, file.DirectoryID, access.ActionDelete)
+	tx, file, err := s.beginAuthorizedRemoval(ctx, userID, fileID)
 	if err != nil {
 		return err
 	}
-	if !ok {
-		return apperror.Forbidden("доступ запрещён")
-	}
+	defer tx.Rollback(ctx)
 	if file.DeletedAt != nil {
 		return apperror.Validation("файл уже в корзине")
 	}
-	if err := s.repo.SoftDeleteFile(ctx, s.db, fileID, time.Now().UTC()); err != nil {
+	if err := s.repo.SoftDeleteFile(ctx, tx, fileID, time.Now().UTC()); err != nil {
 		return apperror.WrapInternal("удаление файла в корзину", err)
 	}
-	if err := s.repo.IncrementFilesCount(ctx, s.db, file.DirectoryID, -1); err != nil {
+	if err := s.repo.IncrementFilesCount(ctx, tx, file.DirectoryID, -1); err != nil {
 		return apperror.WrapInternal("обновление счётчика файлов", err)
 	}
 
-	if err := s.shareLinkRepo.SetActiveByFileIDs(ctx, s.db, []string{fileID}, false); err != nil {
+	if err := s.shareLinkRepo.SetActiveByFileIDs(ctx, tx, []string{fileID}, false); err != nil {
 		return apperror.WrapInternal("деактивация ссылок файла", err)
 	}
 
+	if err := tx.Commit(ctx); err != nil {
+		return apperror.WrapInternal("сохранение изменения корзины", err)
+	}
 	return nil
 }
 
 func (s *Service) Restore(ctx context.Context, userID, fileID string) error {
-	file, err := s.repo.FindByIDAnyState(ctx, s.db, fileID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperror.NotFound("файл не найден")
-		}
-		return apperror.WrapInternal("поиск файла", err)
-	}
-	ok, err := s.accessChecker.Can(ctx, userID, file.DirectoryID, access.ActionDelete)
+	tx, file, err := s.beginAuthorizedRemoval(ctx, userID, fileID)
 	if err != nil {
 		return err
 	}
-	if !ok {
-		return apperror.Forbidden("доступ запрещён")
-	}
+	defer tx.Rollback(ctx)
 	if file.DeletedAt == nil {
 		return apperror.Validation("файл не находится в корзине")
 	}
 
-	dir, err := s.repo.FindDirectoryByIDAnyState(ctx, s.db, file.DirectoryID)
+	dir, err := s.repo.FindDirectoryByIDAnyState(ctx, tx, file.DirectoryID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperror.Conflict("родительская директория не найдена")
@@ -553,50 +538,84 @@ func (s *Service) Restore(ctx context.Context, userID, fileID string) error {
 		}
 	}
 
-	if err := s.repo.RestoreFile(ctx, s.db, fileID); err != nil {
+	if err := s.repo.RestoreFile(ctx, tx, fileID); err != nil {
 		return apperror.WrapInternal("восстановление файла", err)
 	}
-	if err := s.repo.IncrementFilesCount(ctx, s.db, file.DirectoryID, +1); err != nil {
+	if err := s.repo.IncrementFilesCount(ctx, tx, file.DirectoryID, +1); err != nil {
 		return apperror.WrapInternal("обновление счётчика файлов", err)
 	}
-	if err := s.shareLinkRepo.SetActiveByFileIDs(ctx, s.db, []string{fileID}, true); err != nil {
+	if err := s.shareLinkRepo.SetActiveByFileIDs(ctx, tx, []string{fileID}, true); err != nil {
 		return apperror.WrapInternal("активация ссылок файла", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return apperror.WrapInternal("сохранение изменения корзины", err)
 	}
 	return nil
 }
 
 func (s *Service) PermanentDelete(ctx context.Context, userID, fileID string) error {
-	file, err := s.repo.FindByIDAnyState(ctx, s.db, fileID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperror.NotFound("файл не найден")
-		}
-		return apperror.WrapInternal("поиск файла", err)
-	}
-	ok, err := s.accessChecker.Can(ctx, userID, file.DirectoryID, access.ActionDelete)
+	tx, file, err := s.beginAuthorizedRemoval(ctx, userID, fileID)
 	if err != nil {
 		return err
 	}
+	defer tx.Rollback(ctx)
+	if err := s.deleteFileRecords(ctx, tx, file); err != nil {
+		return err
+	}
+
+	if err := s.storage.Delete(ctx, file.ObjectKey); err != nil {
+		return apperror.WrapInternal("удаление объекта из хранилища", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return apperror.WrapInternal("сохранение удаления", err)
+	}
+	return nil
+}
+
+func (s *Service) beginAuthorizedRemoval(ctx context.Context, userID, fileID string) (transaction, fileRecord, error) {
+	before, err := s.repo.FindByIDAnyState(ctx, s.db, fileID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fileRecord{}, apperror.NotFound("файл не найден")
+		}
+		return nil, fileRecord{}, apperror.WrapInternal("поиск файла", err)
+	}
+	ok, err := s.accessChecker.Can(ctx, userID, before.DirectoryID, access.ActionDelete)
+	if err != nil {
+		return nil, fileRecord{}, err
+	}
 	if !ok {
-		return apperror.Forbidden("доступ запрещён")
+		return nil, fileRecord{}, apperror.Forbidden("доступ запрещён")
 	}
 
 	tx, err := s.beginTx(ctx, pgx.TxOptions{})
 	if err != nil {
-		return apperror.WrapInternal("начало транзакции", err)
+		return nil, fileRecord{}, apperror.WrapInternal("начало транзакции", err)
 	}
-	defer tx.Rollback(ctx)
 	if err := database.LockDirectoryContents(ctx, tx); err != nil {
-		return apperror.WrapInternal("блокировка дерева директорий", err)
+		_ = tx.Rollback(ctx)
+		return nil, fileRecord{}, apperror.WrapInternal("блокировка дерева директорий", err)
 	}
+	file, err := s.lockedRemovalFile(ctx, tx, fileID)
+	if err != nil {
+		_ = tx.Rollback(ctx)
+		return nil, fileRecord{}, err
+	}
+	if file.DirectoryID != before.DirectoryID {
+		_ = tx.Rollback(ctx)
+		return nil, fileRecord{}, apperror.Conflict("файл перемещён, обновите список")
+	}
+	return tx, file, nil
+}
 
-	if counts, err := s.shareLinkRepo.DeleteByFileIDs(ctx, tx, []string{fileID}); err != nil {
+func (s *Service) deleteFileRecords(ctx context.Context, tx dbTX, file fileRecord) error {
+	if counts, err := s.shareLinkRepo.DeleteByFileIDs(ctx, tx, []string{file.ID}); err != nil {
 		return apperror.WrapInternal("удаление ссылок файла", err)
 	} else if err := s.shareLinkRepo.DecrementShareLinksCounts(ctx, tx, counts); err != nil {
 		return apperror.WrapInternal("обновление счётчика ссылок", err)
 	}
 
-	if err := s.repo.HardDeleteFile(ctx, tx, fileID); err != nil {
+	if err := s.repo.HardDeleteFile(ctx, tx, file.ID); err != nil {
 		return apperror.WrapInternal("удаление метаданных файла", err)
 	}
 	if err := s.repo.AddUserStorageUsed(ctx, tx, file.OwnerID, -file.Size); err != nil {
@@ -608,12 +627,6 @@ func (s *Service) PermanentDelete(ctx context.Context, userID, fileID string) er
 		}
 	}
 
-	if err := s.storage.Delete(ctx, file.ObjectKey); err != nil {
-		return apperror.WrapInternal("удаление объекта из хранилища", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return apperror.WrapInternal("сохранение удаления", err)
-	}
 	return nil
 }
 

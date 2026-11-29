@@ -206,12 +206,19 @@ func (s *DocumentService) cleanupDocumentVersions(ctx context.Context, cursor st
 }
 
 func (s *DocumentService) removeUnreferencedVersion(ctx context.Context, key string) error {
+	return removeUnreferencedObject(ctx, s.db, s.storage, key)
+}
+
+func removeUnreferencedObject(ctx context.Context, db dbTX, storage interface {
+	Delete(context.Context, string) error
+}, key string) error {
 	var referenced bool
-	err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM files WHERE object_key = $1)
+	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM files WHERE object_key = $1)
 		OR EXISTS (SELECT 1 FROM file_versions WHERE object_key = $1)
-		OR EXISTS (SELECT 1 FROM document_edit_sessions WHERE pending_key = $1)`, key).Scan(&referenced)
+		OR EXISTS (SELECT 1 FROM document_edit_sessions WHERE pending_key = $1)
+		OR EXISTS (SELECT 1 FROM file_previews WHERE object_key = $1)`, key).Scan(&referenced)
 	if err != nil || referenced {
 		return err
 	}
-	return s.storage.Delete(ctx, key)
+	return storage.Delete(ctx, key)
 }

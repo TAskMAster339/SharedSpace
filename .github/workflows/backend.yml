@@ -72,6 +72,11 @@ jobs:
       - name: Lint
         run: make lint
 
+      - name: Prepare PostgreSQL extension
+        run: >-
+          docker exec ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U postgres -d postgres
+          -c 'CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public'
+
       - name: Run tests
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
