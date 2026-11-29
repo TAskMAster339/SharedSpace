@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { DesktopAudioMiniPlayer, MobileAudioMiniPlayer } from './AudioMiniPlayer';
 import * as playback from '../store/audioPlaybackStore';
 
@@ -26,6 +26,7 @@ const initialState = playback.useAudioPlayback.getState();
 afterEach(() => {
   playback.useAudioPlayback.setState(initialState);
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
 test('keeps pause and track navigation available in the compact player', () => {
@@ -131,3 +132,62 @@ test.each([
     !cancelled && Math.hypot(dx, dy) > 12 ? 0 : 1,
   );
 });
+
+test.each(['pointerup', 'pointercancel', 'track change'])(
+  'previews a held seek and handles %s',
+  (ending) => {
+    jest.useFakeTimers();
+    const seek = jest.spyOn(playback, 'seekTrack').mockImplementation(() => undefined);
+    const advance = jest.spyOn(playback, 'advanceTrack').mockResolvedValue(undefined);
+    playback.useAudioPlayback.setState({
+      track: { id: 'track', name: 'Трек.mp3', src: '/audio.mp3', directoryId: 'playlist' },
+      duration: 120,
+      position: 30,
+    });
+
+    render(<MobileAudioMiniPlayer hasBottomNav />);
+    const player = screen.getByRole('complementary', { name: 'Мини-плеер' });
+    jest.spyOn(player, 'getBoundingClientRect').mockReturnValue({
+      width: 280,
+      left: 20,
+      right: 300,
+      x: 20,
+      top: 0,
+      bottom: 60,
+      y: 0,
+      height: 60,
+      toJSON: () => ({}),
+    });
+
+    function pointer(type: string, clientX: number) {
+      const event = new MouseEvent(type, { bubbles: true, clientX });
+      Object.defineProperties(event, {
+        isPrimary: { value: true },
+        pointerId: { value: 1 },
+        pointerType: { value: 'touch' },
+      });
+      fireEvent(player, event);
+    }
+
+    pointer('pointerdown', 90);
+    act(() => jest.advanceTimersByTime(450));
+    expect(screen.getByText('0:30')).toBeTruthy();
+    pointer('pointermove', 230);
+    expect(screen.getByText('1:30')).toBeTruthy();
+    expect(seek).not.toHaveBeenCalled();
+
+    if (ending === 'track change') {
+      act(() =>
+        playback.useAudioPlayback.setState({
+          track: { id: 'next', name: 'Следующий.mp3', src: '/next.mp3', directoryId: 'playlist' },
+        }),
+      );
+      pointer('pointerup', 230);
+    } else {
+      pointer(ending, 230);
+    }
+    expect(screen.queryByText('1:30')).toBeNull();
+    expect(seek.mock.calls).toEqual(ending === 'pointerup' ? [[90]] : []);
+    expect(advance).not.toHaveBeenCalled();
+  },
+);
