@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -75,11 +75,16 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
   const gesture = useRef<MobileTrackGesture>();
   const [seekPreview, setSeekPreview] = useState<number>();
   const suppressClick = useRef(false);
-  const direction = useRef<-1 | 1>(1);
+  const swipeDirection = useRef<-1 | 1>();
   const [closingTrack, setClosingTrack] = useState<PlaybackTrack>();
   const track = hasBottomNav || activeTrack?.publicPath ? activeTrack : undefined;
   const displayedTrack = track ?? closingTrack;
   const closing = !track && !!closingTrack;
+  const trackKey = displayedTrack?.publicPath ?? displayedTrack?.id;
+  const entryDirection = useMemo(
+    () => (trackKey === undefined ? undefined : swipeDirection.current),
+    [trackKey],
+  );
 
   useLayoutEffect(() => {
     if (!closingTrack) return;
@@ -88,6 +93,7 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
   }, [closingTrack]);
 
   useLayoutEffect(() => {
+    swipeDirection.current = undefined;
     setSeekPreview(undefined);
     return () => {
       window.clearTimeout(gesture.current?.timer);
@@ -153,9 +159,20 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
     }
     if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     if (!(track?.directoryId || track?.favoriteCursor || track?.loadPublicPlaylist)) return;
-    direction.current = dx > 0 ? 1 : -1;
-    void advanceTrack(direction.current);
+    if (useAudioPlayback.getState().loadingNext) return;
+    const direction = dx < 0 ? 1 : -1;
+    swipeDirection.current = direction;
+    void advanceTrack(direction).finally(() => {
+      if (useAudioPlayback.getState().track === track) swipeDirection.current = undefined;
+    });
   }
+
+  const trackEntryOffset =
+    entryDirection === 1
+      ? '[--mobile-track-offset:100%]'
+      : entryDirection === -1
+        ? '[--mobile-track-offset:-100%]'
+        : '';
 
   return (
     <aside
@@ -193,8 +210,8 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
         className="relative min-w-0 flex-1 overflow-hidden rounded-theme"
       >
         <span
-          key={displayedTrack.id}
-          className={`flex min-w-0 items-center gap-2 motion-safe:animate-[mobile-track-in_200ms_ease-out_both] ${direction.current === -1 ? '[--mobile-track-offset:0.75rem]' : ''}`}
+          key={trackKey}
+          className={`flex min-w-0 items-center gap-2 motion-safe:animate-[mobile-track-in_200ms_ease-out_both] ${trackEntryOffset}`}
         >
           <TrackDetails track={displayedTrack} />
         </span>
