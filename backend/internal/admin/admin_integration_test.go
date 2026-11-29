@@ -54,6 +54,13 @@ type cleanupRecorder struct {
 	fail    bool
 }
 
+func (s *cleanupRecorder) PresignedDownloadURL(_ context.Context, key string, ttl time.Duration, name string) (string, error) {
+	if key != "test/original" || ttl != 5*time.Minute || name != "report.docx" {
+		return "", errors.New("unexpected moderation signing parameters")
+	}
+	return "https://storage.example.net/private-download", nil
+}
+
 func (s *cleanupRecorder) Delete(_ context.Context, key string) error {
 	if s.fail {
 		return errors.New("test storage unavailable")
@@ -216,6 +223,16 @@ func TestAdminAPIOnExistingDatabase(t *testing.T) {
 		t.Fatalf("unexpected overview: %+v", overview)
 	}
 
+	execSQL(t, ctx, pool, `INSERT INTO users(username, email, password_hash, storage_quota, storage_used)
+		SELECT 'page-fixture-' || lpad(n::text, 2, '0'), 'page-fixture-' || n || '@example.net', 'fixture', 1000, 0
+		FROM generate_series(1, 31) n`)
+	pageOne := responseData[Page[Account]](t, adminRequest(t, router, adminID, "GET", "/users?q=page-fixture&page=1", nil, 200))
+	pageTwo := responseData[Page[Account]](t, adminRequest(t, router, adminID, "GET", "/users?q=page-fixture&page=2", nil, 200))
+	if len(pageOne.Items) != 30 || !pageOne.HasMore || len(pageTwo.Items) != 1 || pageTwo.HasMore ||
+		pageTwo.Items[0].Username != "page-fixture-31" {
+		t.Fatal("pagination dropped or duplicated a matching account")
+	}
+
 	resp = adminRequest(t, router, adminID, "GET", "/users?q=member%40example.net", nil, 200)
 	if strings.Contains(resp.Body.String(), "secret-hash") || strings.Contains(resp.Body.String(), "password_hash") {
 		t.Fatal("user listing exposed credentials")
@@ -271,6 +288,20 @@ func TestAdminAPIOnExistingDatabase(t *testing.T) {
 	if len(folder.Items) != 1 || folder.Items[0].ID != fileID || len(folder.Path) != 2 {
 		t.Fatalf("unexpected folder: %+v", folder)
 	}
+	contentPath := "/files/" + fileID + "/content?directory_id="
+	for _, actor := range []string{memberID, premiumID, disabledID} {
+		adminRequest(t, router, actor, "GET", prefix+contentPath+sharedID, nil, 403)
+	}
+	adminRequest(t, router, "", "GET", prefix+contentPath+sharedID, nil, 401)
+	adminRequest(t, router, adminID, "GET", "/users/"+premiumID+contentPath+sharedID, nil, 404)
+	adminRequest(t, router, adminID, "GET", prefix+contentPath+rootID, nil, 404)
+	contentResponse := adminRequest(t, router, adminID, "GET", prefix+contentPath+sharedID, nil, 200)
+	content := responseData[files.ModerationContent](t, contentResponse)
+	if content.URL != "https://storage.example.net/private-download" || content.Filename != "report.docx" ||
+		content.Size != 100 || contentResponse.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("unexpected moderation content: %+v", content)
+	}
+
 	url := prefix + "/files/" + fileID
 	removal := FileRemoval{DirectoryID: sharedID, UpdatedAt: folder.Items[0].UpdatedAt}
 	adminRequest(t, router, adminID, "DELETE", url, removal, 400)
@@ -289,6 +320,7 @@ func TestAdminAPIOnExistingDatabase(t *testing.T) {
 	store.fail = true
 	adminRequest(t, router, adminID, "DELETE", url, removal, 204)
 	adminRequest(t, router, adminID, "DELETE", url, removal, 404)
+	adminRequest(t, router, adminID, "GET", prefix+contentPath+sharedID, nil, 404)
 
 	var used, filesCount, linksCount, queued, sessions int
 	err := pool.QueryRow(ctx, `SELECT

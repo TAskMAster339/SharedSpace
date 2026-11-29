@@ -101,12 +101,14 @@ export function PageControls({
   page,
   hasMore,
   setPage,
+  showSinglePage = false,
 }: {
   page: number;
   hasMore: boolean;
   setPage: (value: number) => void;
+  showSinglePage?: boolean;
 }) {
-  if (page === 1 && !hasMore) return null;
+  if (page === 1 && !hasMore && !showSinglePage) return null;
   return (
     <Group justify="space-between" component="nav" aria-label="Страницы">
       <Button variant="default" disabled={page === 1} onClick={() => setPage(page - 1)}>

@@ -185,6 +185,18 @@ func (s *Service) updateAccount(ctx context.Context, actor, target string, reque
 	return account, err
 }
 
+func (s *Service) fileContent(ctx context.Context, owner, directory, fileID string) (files.ModerationContent, error) {
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return files.ModerationContent{}, apperror.WrapInternal("чтение файла", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := directoryPath(ctx, tx, owner, directory); err != nil {
+		return files.ModerationContent{}, err
+	}
+	return s.files.ContentForModeration(ctx, tx, directory, fileID)
+}
+
 func (s *Service) deleteFile(ctx context.Context, actor, owner, fileID string, request FileRemoval) error {
 	reason := strings.TrimSpace(request.Reason)
 	if !request.Confirmed || reason == "" || utf8.RuneCountInString(reason) > 500 || request.UpdatedAt.IsZero() {

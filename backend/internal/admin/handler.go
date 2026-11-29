@@ -13,6 +13,7 @@ import (
 
 	"sharedspace/internal/apperror"
 	"sharedspace/internal/auth"
+	"sharedspace/internal/files"
 	"sharedspace/internal/middleware"
 )
 
@@ -31,6 +32,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Get("/users", middleware.AppError(h.accounts))
 	r.Patch("/users/{userID}", middleware.AppError(h.updateAccount))
 	r.Get("/users/{userID}/contents", middleware.AppError(h.contents))
+	r.Get("/users/{userID}/files/{fileID}/content", middleware.AppError(h.fileContent))
 	r.Delete("/users/{userID}/files/{fileID}", middleware.AppError(h.deleteFile))
 	r.Get("/audit", middleware.AppError(h.audit))
 }
@@ -152,6 +154,37 @@ func (h *Handler) contents(w http.ResponseWriter, r *http.Request) error {
 	}
 	data, err := h.service.contents(r.Context(), id, directory, offset)
 	return respond(w, data, err)
+}
+
+// @Summary Получить ссылку на содержимое файла для модерации
+// @Tags admin
+// @Security BearerAuth
+// @Produce json
+// @Param userID path string true "UUID владельца корневой директории"
+// @Param fileID path string true "UUID файла"
+// @Param directory_id query string true "UUID папки"
+// @Success 200 {object} files.ModerationContent
+// @Failure 400 {object} apperror.Response
+// @Failure 401 {object} apperror.Response
+// @Failure 403 {object} apperror.Response
+// @Failure 404 {object} apperror.Response
+// @Router /api/v1/admin/users/{userID}/files/{fileID}/content [get]
+func (h *Handler) fileContent(w http.ResponseWriter, r *http.Request) error {
+	owner, err := parseID(chi.URLParam(r, "userID"))
+	if err != nil {
+		return err
+	}
+	fileID, err := parseID(chi.URLParam(r, "fileID"))
+	if err != nil {
+		return err
+	}
+	directory, err := parseID(r.URL.Query().Get("directory_id"))
+	if err != nil {
+		return err
+	}
+	var content files.ModerationContent
+	content, err = h.service.fileContent(r.Context(), owner, directory, fileID)
+	return respond(w, content, err)
 }
 
 // @Summary Окончательно удалить файл по административному решению

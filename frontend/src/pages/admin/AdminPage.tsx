@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, MantineProvider, Stack, Tabs, Title } from '@mantine/core';
+import {
+  Alert,
+  Button,
+  MantineProvider,
+  Stack,
+  Tabs,
+  Title,
+  type CSSVariablesResolver,
+} from '@mantine/core';
 import '@mantine/core/styles/baseline.layer.css';
 import '@mantine/core/styles/default-css-variables.layer.css';
 import '@mantine/core/styles/global.layer.css';
@@ -29,6 +37,7 @@ import '@mantine/core/styles/Popover.css';
 import '@mantine/core/styles/Combobox.css';
 import '@mantine/core/styles/Progress.css';
 import '@mantine/core/styles/Tabs.css';
+import { Shield } from 'lucide-react';
 import { Account } from '../../api/admin';
 import { ApiError } from '../../api/client';
 import { useRootTheme } from '../../hooks/useTheme';
@@ -38,6 +47,48 @@ import { AdminFiles } from './AdminFiles';
 import { AdminOverview } from './AdminOverview';
 import { QueryStatus, useAdminQuery } from './shared';
 
+const adminThemeVariables: CSSVariablesResolver = () => ({
+  variables: {
+    '--mantine-radius-default': 'var(--radius)',
+    '--mantine-primary-color-filled': 'var(--brand)',
+    '--mantine-primary-color-filled-hover': 'var(--brand-hover)',
+    '--mantine-primary-color-light': 'var(--brand-light)',
+    '--mantine-primary-color-light-color': 'var(--brand)',
+  },
+  light: {
+    '--mantine-color-body': 'var(--bg-secondary)',
+    '--mantine-color-text': 'var(--text-primary)',
+    '--mantine-color-dimmed': 'var(--text-secondary)',
+    '--mantine-color-default': 'var(--bg-secondary)',
+    '--mantine-color-default-hover': 'var(--bg-hover)',
+    '--mantine-color-default-border': 'var(--border)',
+    '--mantine-color-default-color': 'var(--text-primary)',
+    '--mantine-color-placeholder': 'var(--text-secondary)',
+    '--mantine-color-gray-0': 'var(--bg-tertiary)',
+    '--mantine-color-gray-1': 'var(--bg-hover)',
+    '--mantine-color-gray-2': 'var(--border)',
+    '--mantine-color-gray-3': 'var(--border)',
+    '--mantine-color-gray-4': 'var(--border-hover)',
+  },
+  dark: {
+    '--mantine-color-body': 'var(--bg-secondary)',
+    '--mantine-color-text': 'var(--text-primary)',
+    '--mantine-color-dimmed': 'var(--text-secondary)',
+    '--mantine-color-default': 'var(--bg-secondary)',
+    '--mantine-color-default-hover': 'var(--bg-hover)',
+    '--mantine-color-default-border': 'var(--border)',
+    '--mantine-color-default-color': 'var(--text-primary)',
+    '--mantine-color-placeholder': 'var(--text-secondary)',
+    '--mantine-color-dark-0': 'var(--text-primary)',
+    '--mantine-color-dark-1': 'var(--text-secondary)',
+    '--mantine-color-dark-3': 'var(--border-hover)',
+    '--mantine-color-dark-4': 'var(--border)',
+    '--mantine-color-dark-5': 'var(--bg-hover)',
+    '--mantine-color-dark-6': 'var(--bg-tertiary)',
+    '--mantine-color-dark-7': 'var(--bg-secondary)',
+  },
+});
+
 export default function AdminPage() {
   const theme = useRootTheme();
   const { data, error, reload } = useAdminQuery<null>('/session');
@@ -45,12 +96,18 @@ export default function AdminPage() {
   return (
     <MantineProvider
       forceColorScheme={theme}
+      cssVariablesResolver={adminThemeVariables}
       theme={{ fontFamily: 'inherit', defaultRadius: 'md' }}
     >
       <Stack gap="lg">
-        <Title order={1} size="h2">
-          Администрирование
-        </Title>
+        <header className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-theme bg-brand-light text-brand">
+            <Shield size={22} aria-hidden="true" />
+          </span>
+          <Title order={1} size="h2" className="text-theme-primary">
+            Администрирование
+          </Title>
+        </header>
         {error instanceof ApiError && error.status === 403 ? (
           <Alert color="red" title="Доступ к панели закрыт">
             <Button component={Link} to="/dashboard" variant="subtle" size="compact-sm">
@@ -70,10 +127,11 @@ export default function AdminPage() {
               <AdminOverview />
             </Tabs.Panel>
             <Tabs.Panel value="accounts" pt="lg">
-              {owner ? (
-                <AdminFiles key={owner.id} account={owner} onBack={() => setOwner(undefined)} />
-              ) : (
+              <div hidden={!!owner}>
                 <AdminAccounts onBrowse={setOwner} />
+              </div>
+              {owner && (
+                <AdminFiles key={owner.id} account={owner} onBack={() => setOwner(undefined)} />
               )}
             </Tabs.Panel>
             <Tabs.Panel value="audit" pt="lg">

@@ -4,6 +4,7 @@ import { ArrowLeft, File, Folder } from 'lucide-react';
 import { Account, Contents, deleteAdminFile, DirectoryEntry } from '../../api/admin';
 import { useAuthStore } from '../../store/authStore';
 import { formatFileSize } from '../../utils/format';
+import { AdminFilePreview } from './AdminFilePreview';
 import { displayDate, errorMessage, PageControls, QueryStatus, useAdminQuery } from './shared';
 
 function DeleteDialog({
@@ -89,6 +90,7 @@ export function AdminFiles({ account, onBack }: { account: Account; onBack: () =
   const [directory, setDirectory] = useState('');
   const [page, setPage] = useState(1);
   const [target, setTarget] = useState<DirectoryEntry>();
+  const [preview, setPreview] = useState<DirectoryEntry>();
   const [notice, setNotice] = useState('');
   const query = new URLSearchParams({ directory_id: directory, page: String(page) }).toString();
   const { data, error, reload } = useAdminQuery<Contents>(`/users/${account.id}/contents`, query);
@@ -174,9 +176,14 @@ export function AdminFiles({ account, onBack }: { account: Account; onBack: () =
                           <Group gap="xs" wrap="nowrap">
                             <File size={17} className="shrink-0" aria-hidden="true" />
                             <div className="min-w-0 break-all">
-                              <Text size="sm" fw={500}>
+                              <button
+                                type="button"
+                                aria-label={`Открыть ${entry.name}`}
+                                className="rounded-theme text-left text-sm font-medium text-brand hover:underline"
+                                onClick={() => setPreview(entry)}
+                              >
                                 {entry.name}
-                              </Text>
+                              </button>
                               <Text size="xs" c="dimmed">
                                 {entry.mime_type} · {displayDate.format(new Date(entry.updated_at))}
                               </Text>
@@ -216,6 +223,14 @@ export function AdminFiles({ account, onBack }: { account: Account; onBack: () =
             </div>
           )}
           <PageControls page={page} hasMore={data.has_more} setPage={setPage} />
+          {preview && current && (
+            <AdminFilePreview
+              file={preview}
+              owner={account.id}
+              directory={current}
+              onClose={() => setPreview(undefined)}
+            />
+          )}
           {target && (
             <DeleteDialog
               file={target}

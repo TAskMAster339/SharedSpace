@@ -410,7 +410,7 @@ export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => vo
               </Table>
             </div>
           )}
-          <PageControls page={page} hasMore={data.has_more} setPage={setPage} />
+          <PageControls page={page} hasMore={data.has_more} setPage={setPage} showSinglePage />
         </>
       )}
       {selected && (

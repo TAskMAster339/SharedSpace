@@ -116,3 +116,42 @@ test('requires a reason and confirmation to delete the selected version of a fil
     confirmed: true,
   });
 });
+
+test('requests only the selected file when the administrator opens it', async () => {
+  const file = {
+    id: 'image-id',
+    kind: 'file',
+    name: 'report.png',
+    owner_id: account.id,
+    owner_username: account.username,
+    size: '12',
+    updated_at: account.updated_at,
+  };
+  const downloadURL = 'https://storage.example.net/signed-download';
+  request.mockImplementation((path: string) => {
+    if (path.includes('/files/')) {
+      return Promise.resolve({
+        url: downloadURL,
+        filename: file.name,
+        mime_type: 'image/png',
+        size: '12',
+      });
+    }
+    return Promise.resolve({
+      items: [file],
+      path: [{ id: 'root-id', name: 'Хранилище' }],
+      has_more: false,
+    });
+  });
+  show(<AdminFiles account={account} onBack={jest.fn()} />);
+  const open = await screen.findByRole('button', { name: 'Открыть report.png' });
+  expect(request).toHaveBeenCalledTimes(1);
+  userEvent.click(open);
+  const preview = await screen.findByRole('img', { name: 'report.png' });
+  expect(preview).toHaveAttribute('src', downloadURL);
+  expect(screen.getByRole('link', { name: 'Скачать файл' })).toHaveAttribute('href', downloadURL);
+  expect(request).toHaveBeenCalledWith(
+    '/admin/users/account-id/files/image-id/content?directory_id=root-id',
+    expect.objectContaining({ token: 'test-session' }),
+  );
+});
