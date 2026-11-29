@@ -50,7 +50,8 @@ function MobilePlaybackProgress({ preview }: { preview?: number }) {
       aria-hidden="true"
     >
       <span
-        className="absolute inset-0 origin-left bg-brand opacity-25"
+        key={preview === undefined ? 'playback' : 'preview'}
+        className={`absolute inset-0 origin-left bg-brand opacity-25 ${preview === undefined ? 'motion-safe:[transition:transform_220ms_linear]' : ''}`}
         style={{ transform: `scaleX(${progress})` }}
       />
     </span>
@@ -169,7 +170,10 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
       }}
       className={`fixed inset-x-4 z-40 flex touch-pan-y touch-pinch-zoom select-none items-center gap-1 rounded-theme border border-theme bg-theme-secondary p-2 [-webkit-touch-callout:none] shadow-theme-dropdown md:hidden ${hasBottomNav ? 'bottom-20' : 'bottom-4'} ${closing ? 'pointer-events-none motion-safe:animate-[mobile-player-close_180ms_ease-in_both]' : ''}`}
     >
-      <MobilePlaybackProgress preview={seekPreview} />
+      <MobilePlaybackProgress
+        key={displayedTrack.publicPath ?? displayedTrack.id}
+        preview={seekPreview}
+      />
       <Link
         to="/player"
         state={{ returnPath: location.pathname + location.search }}
