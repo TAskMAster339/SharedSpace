@@ -29,25 +29,84 @@ const control =
   'inline-grid size-10 shrink-0 place-items-center rounded-theme text-theme-secondary transition-colors hover:bg-theme-hover hover:text-theme-primary disabled:opacity-40 motion-safe:transition motion-safe:active:scale-90';
 
 export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean }) {
-  const track = useAudioPlayback((state) => state.track);
+  const activeTrack = useAudioPlayback((state) => state.track);
   const location = useLocation();
-  if (!track) return null;
+  const gesture = useRef<{ pointerId: number; x: number; y: number }>();
+  const suppressClick = useRef(false);
+  const direction = useRef<-1 | 1>(1);
+  const [closingTrack, setClosingTrack] = useState<PlaybackTrack>();
+  const track = hasBottomNav || activeTrack?.publicPath ? activeTrack : undefined;
+  const displayedTrack = track ?? closingTrack;
+  const closing = !track && !!closingTrack;
+
+  useLayoutEffect(() => {
+    if (!closingTrack) return;
+    const timer = window.setTimeout(() => setClosingTrack(undefined), 180);
+    return () => window.clearTimeout(timer);
+  }, [closingTrack]);
+
+  if (!displayedTrack) return null;
+
+  function startGesture(event: React.PointerEvent<HTMLElement>) {
+    if (!event.isPrimary) return;
+    suppressClick.current = false;
+    if (event.pointerType !== 'touch') return;
+    gesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function finishGesture(event: React.PointerEvent<HTMLElement>) {
+    const start = gesture.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    gesture.current = undefined;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    suppressClick.current = Math.hypot(dx, dy) > 12;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (!(track?.directoryId || track?.favoriteCursor || track?.loadPublicPlaylist)) return;
+    direction.current = dx > 0 ? 1 : -1;
+    void advanceTrack(direction.current);
+  }
 
   return (
     <aside
       aria-label="Мини-плеер"
-      className={`fixed inset-x-4 z-40 flex items-center gap-1 rounded-theme border border-theme bg-theme-secondary p-2 shadow-theme-dropdown md:hidden ${hasBottomNav ? 'bottom-20' : 'bottom-4'}`}
+      aria-hidden={closing || undefined}
+      onPointerDown={startGesture}
+      onPointerUp={finishGesture}
+      onPointerCancel={() => {
+        gesture.current = undefined;
+      }}
+      onClickCapture={(event) => {
+        if (!suppressClick.current || event.detail === 0) return;
+        suppressClick.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      className={`fixed inset-x-4 z-40 flex touch-pan-y touch-pinch-zoom items-center gap-1 rounded-theme border border-theme bg-theme-secondary p-2 shadow-theme-dropdown md:hidden ${hasBottomNav ? 'bottom-20' : 'bottom-4'} ${closing ? 'pointer-events-none motion-safe:animate-[mobile-player-close_180ms_ease-in_both]' : ''}`}
     >
       <Link
         to="/player"
         state={{ returnPath: location.pathname + location.search }}
-        aria-label={`Открыть плеер: ${track.name}`}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-theme"
+        aria-label={`Открыть плеер: ${displayedTrack.name}`}
+        tabIndex={closing ? -1 : undefined}
+        className="min-w-0 flex-1 overflow-hidden rounded-theme"
       >
-        <TrackDetails track={track} />
+        <span
+          key={displayedTrack.id}
+          className={`flex min-w-0 items-center gap-2 motion-safe:animate-[mobile-track-in_200ms_ease-out_both] ${direction.current === -1 ? '[--mobile-track-offset:0.75rem]' : ''}`}
+        >
+          <TrackDetails track={displayedTrack} />
+        </span>
       </Link>
-      <Transport />
-      <StopButton />
+      <StopButton
+        disabled={closing}
+        onStop={() => {
+          if (track && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            setClosingTrack(track);
+          }
+          stopTrack();
+        }}
+      />
     </aside>
   );
 }
@@ -256,14 +315,18 @@ function PlaybackProgress() {
   );
 }
 
-function StopButton() {
+function StopButton({
+  onStop = stopTrack,
+  disabled = false,
+}: { onStop?: () => void; disabled?: boolean } = {}) {
   return (
     <button
       type="button"
       className={control}
       aria-label="Остановить и закрыть плеер"
       title="Остановить и закрыть"
-      onClick={stopTrack}
+      onClick={onStop}
+      disabled={disabled}
     >
       <X size={20} />
     </button>

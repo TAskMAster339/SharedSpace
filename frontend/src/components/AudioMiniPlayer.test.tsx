@@ -90,6 +90,44 @@ test('opens the full player from the mobile track without a compact-mode control
   expect(player.getByRole('link', { name: 'Открыть плеер: Трек.mp3' }).getAttribute('href')).toBe(
     '/player',
   );
-  expect(player.getByRole('button', { name: 'Воспроизвести' })).toBeTruthy();
-  expect(player.queryByRole('button', { name: 'Свернуть мини-плеер' })).toBeNull();
+  expect(player.getAllByRole('button')).toEqual([
+    player.getByRole('button', { name: 'Остановить и закрыть плеер' }),
+  ]);
+});
+
+test.each([
+  [110, 12, false, 1],
+  [-110, 12, false, -1],
+  [15, 110, false, null],
+  [8, 2, false, null],
+  [110, 12, true, null],
+])('handles mobile gestures (%s, %s, %s)', (dx, dy, cancelled, direction) => {
+  const advance = jest.spyOn(playback, 'advanceTrack').mockResolvedValue(undefined);
+  playback.useAudioPlayback.setState({
+    track: { id: 'track', name: 'Трек.mp3', src: '/audio.mp3', directoryId: 'playlist' },
+  });
+  render(<MobileAudioMiniPlayer hasBottomNav />);
+  const link = screen.getByRole('link', { name: 'Открыть плеер: Трек.mp3' });
+  function pointer(type: string, clientX: number, clientY: number) {
+    const event = new MouseEvent(type, { bubbles: true, clientX, clientY });
+    Object.defineProperties(event, {
+      isPrimary: { value: true },
+      pointerId: { value: 1 },
+      pointerType: { value: 'touch' },
+    });
+    fireEvent(link, event);
+  }
+
+  pointer('pointerdown', 140, 20);
+  if (cancelled) pointer('pointercancel', 140 + dx, 20 + dy);
+  pointer('pointerup', 140 + dx, 20 + dy);
+
+  expect(advance.mock.calls).toEqual(direction === null ? [] : [[direction]]);
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+  const preventNativeNavigation = jest.fn((event: Event) => event.preventDefault());
+  link.addEventListener('click', preventNativeNavigation);
+  fireEvent(link, click);
+  expect(preventNativeNavigation).toHaveBeenCalledTimes(
+    !cancelled && Math.hypot(dx, dy) > 12 ? 0 : 1,
+  );
 });

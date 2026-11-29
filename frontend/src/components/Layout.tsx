@@ -141,13 +141,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
         </div>
       </div>
 
-      {audioTrack && !workspace && (isAuthenticated || audioTrack.publicPath) && (
-        <MobileAudioMiniPlayer hasBottomNav={isAuthenticated} />
-      )}
+      {!workspace && <MobileAudioMiniPlayer hasBottomNav={isAuthenticated} />}
       {isAuthenticated && !workspace && <MobileBottomNav />}
       {isAuthenticated && !reader && <StorageUsageModal />}
       {isAuthenticated && <UploadProgressModal />}
-      {!workspace && <ScrollToTopButton />}
+      {!workspace && (
+        <ScrollToTopButton
+          hasBottomNav={isAuthenticated}
+          hasMobilePlayer={!!audioTrack && (isAuthenticated || !!audioTrack.publicPath)}
+        />
+      )}
     </div>
   );
 };

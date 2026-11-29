@@ -5,7 +5,20 @@ import { useToastStore } from '../hooks/useToast';
 const SHOW_AFTER_PX = 300;
 const FOOTER_BUFFER = 100;
 
-export const ScrollToTopButton: React.FC = () => {
+export function ScrollToTopButton({
+  hasBottomNav,
+  hasMobilePlayer,
+}: {
+  hasBottomNav: boolean;
+  hasMobilePlayer: boolean;
+}) {
+  const mobileBottom = hasMobilePlayer
+    ? hasBottomNav
+      ? 'bottom-40'
+      : 'bottom-24'
+    : hasBottomNav
+      ? 'bottom-20'
+      : 'bottom-6';
   const playerOffset = useToastStore((state) => state.toastDesktopBottomPx);
   const toastOffset = useToastStore((state) => state.toastDesktopTopOffsetPx);
   const [visible, setVisible] = useState(false);
@@ -46,9 +59,9 @@ export const ScrollToTopButton: React.FC = () => {
           '--scroll-top-bottom': `${Math.max(nearBottom ? 96 : 24, playerOffset, toastOffset)}px`,
         } as React.CSSProperties
       }
-      className="fixed right-6 top-[4.75rem] z-40 flex size-11 md:top-auto md:bottom-[var(--scroll-top-bottom)] items-center justify-center rounded-theme bg-brand text-theme-on-brand shadow-theme-dropdown hover:bg-brand-hover motion-safe:transition-colors"
+      className={`fixed right-4 z-40 flex size-11 items-center justify-center rounded-theme bg-brand text-theme-on-brand shadow-theme-dropdown hover:bg-brand-hover motion-safe:transition-[bottom,background-color] md:right-6 md:bottom-[var(--scroll-top-bottom)] ${mobileBottom}`}
     >
       <ArrowUp size={20} />
     </button>
   );
-};
+}
