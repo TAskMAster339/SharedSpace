@@ -47,7 +47,9 @@ test('keeps pause and track navigation available in the compact player', () => {
 
   expect(toggle).toHaveBeenCalledTimes(1);
   expect(advance.mock.calls).toEqual([[-1], [1]]);
-  expect(player.queryByRole('slider')).toBeNull();
+  expect(player.getByRole('slider', { name: 'Позиция воспроизведения' })).toBeTruthy();
+  expect(player.queryByRole('slider', { name: 'Громкость' })).toBeNull();
+  expect(player.queryByRole('link', { name: 'Открыть плеер на весь экран' })).toBeNull();
 });
 
 test.each([
@@ -191,3 +193,45 @@ test.each(['pointerup', 'pointercancel', 'track change'])(
     expect(advance).not.toHaveBeenCalled();
   },
 );
+
+test('seeks from the desktop background and changes volume from the vertical range', () => {
+  const seek = jest.spyOn(playback, 'seekTrack').mockImplementation(() => undefined);
+  const volume = jest.spyOn(playback, 'setTrackVolume').mockImplementation(() => undefined);
+  playback.useAudioPlayback.setState({
+    track: { id: 'track', name: 'Трек.mp3', src: '/audio.mp3', directoryId: 'playlist' },
+    compact: false,
+    duration: 120,
+    position: 25,
+    volume: 0.5,
+  });
+
+  render(<DesktopAudioMiniPlayer />);
+
+  const timeline = screen.getByRole('slider', { name: 'Позиция воспроизведения' });
+  const volumeSlider = screen.getByRole('slider', { name: 'Громкость' });
+  expect(timeline.getAttribute('aria-valuetext')).toBe('0:25 из 2:00');
+  expect(volumeSlider.getAttribute('aria-orientation')).toBe('vertical');
+  expect(screen.getByRole('link', { name: 'Открыть плеер на весь экран' })).toBeTruthy();
+  jest.spyOn(timeline, 'getBoundingClientRect').mockReturnValue({
+    x: 20,
+    y: 10,
+    left: 20,
+    right: 380,
+    top: 10,
+    bottom: 80,
+    width: 360,
+    height: 70,
+    toJSON: () => ({}),
+  });
+  const preview = new MouseEvent('pointermove', { bubbles: true, clientX: 170, clientY: 25 });
+  Object.defineProperty(preview, 'pointerId', { value: 1 });
+  fireEvent(timeline, preview);
+  expect(screen.getByText('0:50 / 2:00')).toBeTruthy();
+  expect(seek).not.toHaveBeenCalled();
+
+  fireEvent.change(timeline, { target: { value: '60' } });
+  fireEvent.change(volumeSlider, { target: { value: '0.7' } });
+
+  expect(seek).toHaveBeenCalledWith(60);
+  expect(volume).toHaveBeenCalledWith(0.7);
+});

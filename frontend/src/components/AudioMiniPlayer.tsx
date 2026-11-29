@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronUp,
   Music2,
+  Maximize2,
   Pause,
   Play,
   SkipBack,
@@ -44,14 +45,24 @@ function MobilePlaybackProgress({ preview }: { preview?: number }) {
   const position = useAudioPlayback((state) => state.position);
   const progress = duration > 0 ? Math.min(1, Math.max(0, (preview ?? position) / duration)) : 0;
 
+  return <PlaybackFill progress={progress} previewing={preview !== undefined} />;
+}
+
+function PlaybackFill({
+  progress,
+  previewing = false,
+}: {
+  progress: number;
+  previewing?: boolean;
+}) {
   return (
     <span
       className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
       aria-hidden="true"
     >
       <span
-        key={preview === undefined ? 'playback' : 'preview'}
-        className={`absolute inset-0 origin-left bg-brand opacity-25 ${preview === undefined ? 'motion-safe:[transition:transform_220ms_linear]' : ''}`}
+        key={previewing ? 'preview' : 'playback'}
+        className={`absolute inset-0 origin-left bg-brand opacity-25 ${previewing ? '' : 'motion-safe:[transition:transform_220ms_linear]'}`}
         style={{ transform: `scaleX(${progress})` }}
       />
     </span>
@@ -341,72 +352,95 @@ function TrackLink() {
   );
 }
 
-function PlaybackProgress() {
-  const trackId = useAudioPlayback((state) => state.track?.id);
+function DesktopPlaybackProgress() {
   const duration = useAudioPlayback((state) => state.duration);
   const position = useAudioPlayback((state) => state.position);
-  const progress = duration ? Math.min(1, Math.max(0, position / duration)) : 0;
-  const previous = useRef({ trackId, progress });
-  const trackFill = useRef<HTMLSpanElement>(null);
-  const thumb = useRef<HTMLSpanElement>(null);
+  const [scrubbing, setScrubbing] = useState(false);
+  const [preview, setPreview] = useState<{ x: number; y: number; time: number }>();
+  const seekPointer = useRef<number>();
+  const progress = duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0;
+  const elapsed = formatPlaybackTime(position);
+  const total = formatPlaybackTime(duration);
 
-  useLayoutEffect(() => {
-    const prior = previous.current;
-    previous.current = { trackId, progress };
-    if (
-      prior.trackId === trackId ||
-      !prior.trackId ||
-      !trackId ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return;
-    const motion = { duration: 200, easing: 'cubic-bezier(0.2, 0.7, 0.25, 1)' };
-    trackFill.current?.animate(
-      [{ transform: `scaleX(${prior.progress})` }, { transform: `scaleX(${progress})` }],
-      motion,
-    );
-    thumb.current?.animate(
-      [
-        { transform: `translateX(${prior.progress * 100}%)` },
-        { transform: `translateX(${progress * 100}%)` },
-      ],
-      motion,
-    );
-  }, [progress, trackId]);
+  function previewAtPointer(event: React.PointerEvent<HTMLInputElement>) {
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    if (width <= 0 || duration <= 0) return;
+    const x = Math.min(width, Math.max(0, event.clientX - left));
+    const y = Math.min(height, Math.max(0, event.clientY - top));
+    const time = (x / width) * duration;
+    setPreview({ x, y, time });
+    if (event.pointerId === seekPointer.current) seekTrack(time);
+  }
+
+  function finishScrubbing() {
+    seekPointer.current = undefined;
+    setScrubbing(false);
+    setPreview(undefined);
+  }
 
   return (
-    <div className="flex w-full items-center gap-2 text-xs tabular-nums text-theme-secondary">
-      <span>{formatPlaybackTime(position)}</span>
-      <div className="relative flex min-w-0 flex-1 items-center">
-        <div
+    <>
+      <PlaybackFill progress={progress} previewing={scrubbing} />
+      <PlaybackSlider
+        className="mini-playback-input absolute inset-0 rounded-theme"
+        max={duration || 1}
+        step={0.1}
+        value={Math.min(position, duration)}
+        aria-label="Позиция воспроизведения"
+        aria-valuetext={`${elapsed} из ${total}`}
+        disabled={!duration}
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0 || !duration) return;
+          event.preventDefault();
+          event.currentTarget.focus({ preventScroll: true });
+          event.currentTarget.setPointerCapture(event.pointerId);
+          seekPointer.current = event.pointerId;
+          setScrubbing(true);
+          previewAtPointer(event);
+        }}
+        onPointerEnter={previewAtPointer}
+        onPointerMove={(event) => {
+          if (event.pointerId === seekPointer.current) {
+            if ((event.buttons & 1) === 0) {
+              finishScrubbing();
+            } else if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }
+          }
+          previewAtPointer(event);
+        }}
+        onPointerLeave={() => {
+          if (seekPointer.current === undefined) setPreview(undefined);
+        }}
+        onPointerUp={(event) => {
+          if (event.pointerId !== seekPointer.current) return;
+          previewAtPointer(event);
+          finishScrubbing();
+        }}
+        onPointerCancel={finishScrubbing}
+        onLostPointerCapture={(event) => {
+          if ((event.buttons & 1) === 0) finishScrubbing();
+        }}
+        onBlur={finishScrubbing}
+        onChange={(event) => seekTrack(event.currentTarget.valueAsNumber)}
+      />
+      {preview && (
+        <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-[7px] h-1 rounded-full bg-[var(--border)]"
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%_+_0.625rem)] whitespace-nowrap rounded-theme border border-theme bg-theme-secondary px-2 py-1 text-xs tabular-nums text-theme-primary shadow-theme-dropdown"
+          style={{ left: `clamp(3.5rem, ${preview.x}px, calc(100% - 3.5rem))`, top: preview.y }}
         >
-          <span
-            ref={trackFill}
-            className="absolute inset-0 origin-left rounded-full bg-brand"
-            style={{ transform: `scaleX(${progress})` }}
-          />
-          <span
-            ref={thumb}
-            className="absolute inset-0"
-            style={{ transform: `translateX(${progress * 100}%)` }}
-          >
-            <span className="absolute left-0 top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand" />
-          </span>
-        </div>
-        <PlaybackSlider
-          className="mini-playback-input relative"
-          max={duration || 1}
-          step={0.1}
-          value={position}
-          aria-label="Позиция воспроизведения"
-          disabled={!duration}
-          onChange={(event) => seekTrack(event.currentTarget.valueAsNumber)}
-        />
+          {formatPlaybackTime(preview.time)} / {total}
+        </span>
+      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-3 bottom-1 flex justify-between text-[0.625rem] tabular-nums text-theme-secondary"
+      >
+        <span>{elapsed}</span>
+        <span>{total}</span>
       </div>
-      <span>{formatPlaybackTime(duration)}</span>
-    </div>
+    </>
   );
 }
 
@@ -487,12 +521,7 @@ export function DesktopAudioMiniPlayer() {
         aria-label="Мини-плеер"
         className={`audio-mini-player pointer-events-auto relative ml-auto rounded-theme border border-theme bg-theme-secondary shadow-theme-dropdown ${compact ? 'w-[26rem] max-w-full' : 'w-full'}`}
       >
-        <Link
-          to="/player"
-          state={{ returnPath: location.pathname + location.search }}
-          aria-label="Открыть плеер на весь экран"
-          className="absolute inset-0 rounded-theme motion-safe:transition-colors hover:bg-theme-hover/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
-        />
+        <DesktopPlaybackProgress key={track.publicPath ?? track.id} />
         <div
           className="audio-mini-layout pointer-events-none relative grid h-full items-center gap-x-3 px-3 py-2 sm:px-4 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto"
           data-compact={compact}
@@ -500,17 +529,25 @@ export function DesktopAudioMiniPlayer() {
           <div className="min-w-0 [grid-area:track]">
             <TrackLink />
           </div>
-          <div className="grid min-w-0 justify-items-center gap-0.5 [grid-area:transport]">
-            {!compact && <PlaybackProgress />}
+          <div className="flex justify-center [grid-area:transport]">
             <Transport />
           </div>
-          {!compact && (
-            <div className="flex items-center justify-end [grid-area:options]">
-              <PlaybackModes hasPlaylist={hasPlaylist} />
-              <PlaybackVolume />
-            </div>
-          )}
           <div className="flex items-center justify-end [grid-area:actions]">
+            {!compact && (
+              <>
+                <PlaybackModes hasPlaylist={hasPlaylist} />
+                <PlaybackVolume floating />
+                <Link
+                  to="/player"
+                  state={{ returnPath: location.pathname + location.search }}
+                  aria-label="Открыть плеер на весь экран"
+                  title="На весь экран"
+                  className={control}
+                >
+                  <Maximize2 size={17} />
+                </Link>
+              </>
+            )}
             <button
               type="button"
               aria-expanded={!compact}
