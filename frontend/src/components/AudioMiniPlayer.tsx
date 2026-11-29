@@ -50,7 +50,7 @@ function MobilePlaybackProgress({ preview }: { preview?: number }) {
       aria-hidden="true"
     >
       <span
-        className="absolute inset-0 origin-left bg-brand/20"
+        className="absolute inset-0 origin-left bg-brand opacity-25"
         style={{ transform: `scaleX(${progress})` }}
       />
     </span>
