@@ -32,8 +32,16 @@ function FileAudioControls({ name, src }: { name: string; src: string }) {
   useEffect(() => {
     const audio = ref.current;
     if (!audio) return;
-    audio.volume = useAudioPlayback.getState().volume;
-    return () => audio.pause();
+    const mobile = window.matchMedia?.('(max-width: 767px), (hover: none) and (pointer: coarse)');
+    const updateVolume = () => {
+      audio.volume = mobile?.matches ? 1 : useAudioPlayback.getState().volume;
+    };
+    updateVolume();
+    mobile?.addEventListener?.('change', updateVolume);
+    return () => {
+      mobile?.removeEventListener?.('change', updateVolume);
+      audio.pause();
+    };
   }, []);
 
   return (
@@ -84,33 +92,21 @@ export function AudioPreview({
       className={cn(
         'relative flex flex-col items-center justify-center gap-5 px-4 py-6 sm:px-8 sm:py-8',
         fullScreen
-          ? 'mx-auto min-h-full w-full max-w-5xl gap-6 pb-8 pt-16'
+          ? 'audio-full-preview mx-auto h-full w-full max-w-5xl max-md:gap-3 max-md:py-3 md:gap-6 md:pb-8 md:pt-16'
           : 'rounded-theme border border-theme bg-theme-tertiary',
       )}
     >
-      {(onExpand || (fullScreen && onCollapse)) && (
+      {onExpand && (
         <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
-          {onExpand && (
-            <button
-              type="button"
-              aria-label="Открыть плеер на весь экран"
-              title="На весь экран"
-              className={cn(control, 'bg-theme-secondary')}
-              onClick={onExpand}
-            >
-              <Maximize2 size={20} />
-            </button>
-          )}
-          {fullScreen && onCollapse && (
-            <button
-              type="button"
-              aria-label="Выйти из полноэкранного плеера"
-              className={cn(control, 'bg-theme-secondary')}
-              onClick={onCollapse}
-            >
-              <ChevronDown size={22} />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label="Открыть плеер на весь экран"
+            title="На весь экран"
+            className={cn(control, 'bg-theme-secondary')}
+            onClick={onExpand}
+          >
+            <Maximize2 size={20} />
+          </button>
         </div>
       )}
       <div
@@ -118,15 +114,26 @@ export function AudioPreview({
         className={cn(
           trackMotion,
           'relative grid aspect-square w-full place-items-center overflow-hidden rounded-theme border border-theme bg-brand-light text-brand',
-          fullScreen
-            ? 'max-w-[min(27rem,max(9rem,calc(100dvh-21rem)))] shadow-theme-card'
-            : 'max-w-[14rem] sm:max-w-[20rem]',
+          fullScreen ? 'audio-full-art shadow-theme-card' : 'max-w-[14rem] sm:max-w-[20rem]',
         )}
       >
         {cover ? (
           <img src={cover} alt="" className="size-full object-cover" />
         ) : (
           <Music2 className="size-16" aria-hidden="true" strokeWidth={1.5} />
+        )}
+        {fullScreen && onCollapse && (
+          <button
+            type="button"
+            aria-label="Выйти из полноэкранного плеера"
+            className={cn(
+              control,
+              'absolute right-2 top-2 z-10 bg-theme-secondary shadow-theme-dropdown',
+            )}
+            onClick={onCollapse}
+          >
+            <ChevronDown size={22} />
+          </button>
         )}
       </div>
       <div
@@ -136,12 +143,12 @@ export function AudioPreview({
         <p
           className={cn(
             '[overflow-wrap:anywhere] font-semibold text-theme-primary',
-            fullScreen ? 'text-2xl sm:text-3xl' : 'text-xl',
+            fullScreen ? 'line-clamp-2 text-xl md:text-3xl' : 'text-xl',
           )}
         >
           {name}
         </p>
-        {collection && <p className="text-sm text-theme-secondary">{collection}</p>}
+        {collection && <p className="truncate text-sm text-theme-secondary">{collection}</p>}
       </div>
       {localSrc ? (
         <FileAudioControls key={localSrc} name={name} src={localSrc} />
@@ -159,11 +166,16 @@ export function AudioPreview({
             />
             <span>{formatPlaybackTime(duration)}</span>
           </div>
-          <div className="audio-preview-actions grid items-center gap-2">
-            <div className="flex items-center justify-center gap-2 [grid-area:transport]">
+          <div
+            className={cn(
+              'audio-preview-actions grid items-center gap-2',
+              fullScreen && 'audio-full-actions',
+            )}
+          >
+            <div className="flex items-center justify-center gap-1 md:gap-2 [grid-area:transport] audio-preview-transport">
               <button
                 type="button"
-                className={control}
+                className={cn(control, '[grid-area:previous]')}
                 aria-label="Предыдущий трек"
                 disabled={!active || !canAdvance || playback.loadingNext}
                 onClick={() => void advanceTrack(-1)}
@@ -172,7 +184,7 @@ export function AudioPreview({
               </button>
               <button
                 type="button"
-                className="inline-grid size-14 shrink-0 place-items-center rounded-theme bg-brand text-theme-on-brand transition-colors hover:bg-brand-hover disabled:opacity-40 motion-safe:transition motion-safe:active:scale-95"
+                className="inline-grid size-12 md:size-14 shrink-0 [grid-area:play] place-items-center rounded-theme bg-brand text-theme-on-brand transition-colors hover:bg-brand-hover disabled:opacity-40 motion-safe:transition motion-safe:active:scale-95"
                 aria-label={playing ? 'Пауза' : 'Воспроизвести'}
                 disabled={!session}
                 onClick={() => toggleTrack(session)}
@@ -185,7 +197,7 @@ export function AudioPreview({
               </button>
               <button
                 type="button"
-                className={control}
+                className={cn(control, '[grid-area:next]')}
                 aria-label="Следующий трек"
                 disabled={!active || !canAdvance || playback.loadingNext}
                 onClick={() => void advanceTrack(1)}
@@ -193,10 +205,10 @@ export function AudioPreview({
                 <SkipForward size={21} />
               </button>
             </div>
-            <div className="justify-self-start [grid-area:modes]">
+            <div className="audio-preview-modes justify-self-start [grid-area:modes]">
               <PlaybackModes hasPlaylist={canAdvance} />
             </div>
-            <div className="justify-self-end [grid-area:volume]">
+            <div className="hidden justify-self-end md:block [grid-area:volume]">
               <PlaybackVolume />
             </div>
           </div>

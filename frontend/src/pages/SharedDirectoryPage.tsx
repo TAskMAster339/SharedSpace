@@ -906,6 +906,7 @@ const SharedDirectoryPage: React.FC = () => {
                     ? () => toggleTrack(publicTrack(file))
                     : undefined
                 }
+                playbackSelected={playbackTrack?.id === file.id && !!playbackTrack.publicPath}
                 playing={
                   playbackActive && playbackTrack?.id === file.id && !!playbackTrack.publicPath
                 }

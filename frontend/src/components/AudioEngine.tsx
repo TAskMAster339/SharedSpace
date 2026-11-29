@@ -3,15 +3,18 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   advanceTrack,
   bindAudioPlayer,
+  loadPlaybackSettings,
+  prepareNextTrack,
+  recoverTrack,
   pauseTrack,
   resumeTrack,
   seekTrack,
   stopTrack,
   trackPath,
   useAudioPlayback,
+  watchTrackBuffering,
 } from '../store/audioPlaybackStore';
 import { useAuthStore } from '../store/authStore';
-import { useToastStore } from '../hooks/useToast';
 
 export function AudioEngine() {
   const userId = useAuthStore((state) => state.user?.id);
@@ -22,6 +25,7 @@ export function AudioEngine() {
 
   useEffect(() => {
     stopTrack();
+    loadPlaybackSettings();
   }, [userId]);
 
   useEffect(() => {
@@ -39,8 +43,14 @@ export function AudioEngine() {
   }, [navigate, pathname, search, track]);
 
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !track) return;
+    if (!('mediaSession' in navigator)) return;
     const session = navigator.mediaSession;
+    if (!track) {
+      session.metadata = null;
+      session.playbackState = 'none';
+      session.setPositionState?.();
+      return;
+    }
     if (typeof MediaMetadata !== 'undefined') {
       session.metadata = new MediaMetadata({
         title: track.name,
@@ -77,8 +87,6 @@ export function AudioEngine() {
 
     return () => {
       for (const action of registered) session.setActionHandler(action, null);
-      session.metadata = null;
-      session.playbackState = 'none';
       session.setPositionState?.();
     };
   }, [track]);
@@ -86,7 +94,7 @@ export function AudioEngine() {
   return (
     <audio
       ref={bindAudioPlayer}
-      preload="metadata"
+      preload="auto"
       onPlay={() => {
         if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
         useAudioPlayback.setState({ playing: true });
@@ -119,10 +127,9 @@ export function AudioEngine() {
         useAudioPlayback.setState({ playing: false });
         void advanceTrack(1, true);
       }}
-      onError={() => {
-        if (useAudioPlayback.getState().track)
-          useToastStore.getState().showToast('Не удалось загрузить аудио', 'error');
-      }}
+      onPlaying={prepareNextTrack}
+      onWaiting={watchTrackBuffering}
+      onError={() => void recoverTrack()}
     />
   );
 }

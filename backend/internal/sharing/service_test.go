@@ -822,3 +822,10 @@ func TestServiceRemoveMember(t *testing.T) {
 		}
 	})
 }
+
+func (m *mockRepo) CreateMusicDirectory(_ context.Context, _ dbTX, sharedID string) (MusicDirectoryResponse, error) {
+	if sharedID != "shared-1" {
+		return MusicDirectoryResponse{}, pgx.ErrNoRows
+	}
+	return MusicDirectoryResponse{ID: "music-1", Name: "Музыка"}, nil
+}

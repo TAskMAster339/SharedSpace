@@ -533,66 +533,99 @@
 }
 
 .audio-mini-player {
-  height: 11rem;
+  height: 7.25rem;
 }
 
-@container (min-width: 38rem) {
-  .audio-mini-player {
-    height: 8.25rem;
-  }
-}
-
-@container (min-width: 55rem) {
+@container (min-width: 49rem) {
   .audio-mini-player {
     height: 5.5rem;
   }
 }
 
-@media (pointer: coarse) {
-  .audio-mini-player {
-    height: 12rem;
-  }
-
-  @container (min-width: 38rem) {
-    .audio-mini-player {
-      height: 9.25rem;
-    }
-  }
-
-  @container (min-width: 55rem) {
-    .audio-mini-player {
-      height: 6.5rem;
-    }
-  }
+.audio-mini-player:has(.audio-mini-layout[data-compact='true']) {
+  height: 5.5rem;
 }
 
 .audio-mini-layout {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     'track actions'
-    'transport transport'
-    'options options';
+    'transport transport';
+  padding-bottom: 1.125rem;
 }
 
-@container (min-width: 38rem) {
+@container (min-width: 49rem) {
   .audio-mini-layout {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      'track options actions'
-      'transport transport transport';
-  }
-}
-
-@container (min-width: 55rem) {
-  .audio-mini-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(14rem, 1.2fr) minmax(0, 1fr) auto;
-    grid-template-areas: 'track transport options actions';
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: 'track transport actions';
   }
 }
 
 .audio-mini-layout[data-compact='true'] {
   grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas: 'track transport actions';
+  column-gap: 0.25rem;
+}
+
+.playback-volume-popover {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 140ms ease 220ms,
+    visibility 0s linear 360ms;
+}
+
+.playback-volume-floating:not([data-dismissed='true']):is(
+    :hover,
+    :has(:focus-visible, input:active)
+  )
+  .playback-volume-popover {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 140ms ease;
+}
+
+.playback-volume-floating[data-dismissed='true'] .playback-volume-popover {
+  transition: none;
+}
+
+.playback-slider.playback-volume-slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 1.75rem;
+  height: 7rem;
+}
+
+.playback-volume-slider::-webkit-slider-runnable-track {
+  width: 0.25rem;
+  height: 100%;
+  background: linear-gradient(
+    to top,
+    var(--brand) var(--playback-progress),
+    var(--border) var(--playback-progress)
+  );
+}
+
+.playback-volume-slider::-moz-range-track {
+  width: 0.25rem;
+  height: 100%;
+  background: linear-gradient(
+    to top,
+    var(--brand) var(--playback-progress),
+    var(--border) var(--playback-progress)
+  );
+}
+
+.playback-volume-slider::-webkit-slider-thumb {
+  margin-top: 0;
+  margin-left: -0.3125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playback-volume-floating .playback-volume-popover {
+    transition-duration: 0s;
+  }
 }
 
 .playback-volume-value {
@@ -624,6 +657,14 @@
     opacity: 0;
     transform: translateX(0.75rem);
   }
+}
+
+.playback-slider.mini-playback-input {
+  height: 100%;
+}
+
+.mini-playback-input:focus-visible {
+  outline-offset: -2px;
 }
 
 .mini-playback-input::-webkit-slider-runnable-track,
@@ -658,5 +699,47 @@
   from {
     opacity: 0;
     transform: translateX(-0.75rem);
+  }
+}
+
+.audio-full-art {
+  max-width: min(27rem, max(4rem, calc(100cqh - 13rem)));
+}
+
+@media (width < 48rem) {
+  .audio-full-preview .audio-full-actions {
+    grid-template-columns: repeat(5, auto);
+    grid-template-areas: 'shuffle previous play next repeat';
+    justify-content: center;
+  }
+
+  .audio-full-actions .audio-preview-transport,
+  .audio-full-actions .audio-preview-modes,
+  .audio-full-actions .audio-preview-modes > div {
+    display: contents;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .playback-volume {
+    display: none;
+  }
+}
+
+@keyframes mobile-track-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--mobile-track-offset, -0.75rem));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mobile-player-close {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem);
   }
 }

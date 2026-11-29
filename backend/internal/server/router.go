@@ -185,6 +185,7 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 				if sharingHandler != nil {
 					r.Get("/shared/with-me", middleware.AppError(sharingHandler.GetSharedWithMe))
 					r.Get("/shared/with-me/stats", middleware.AppError(sharingHandler.GetSharedWithMeStats))
+					r.Post("/shared-directories/{id}/music", middleware.AppError(sharingHandler.CreateMusicDirectory))
 					r.Get("/shared-directories/{id}/members", middleware.AppError(sharingHandler.GetMembers))
 					r.Patch("/shared-directories/{id}/members/{userId}", middleware.AppError(sharingHandler.ChangeMemberRole))
 					r.Delete("/shared-directories/{id}/members/{userId}", middleware.AppError(sharingHandler.RemoveMember))

@@ -81,7 +81,8 @@ func (r *Repository) FindByMemberWithStats(ctx context.Context, db dbTX, userID 
 			(SELECT COUNT(*) FROM shared_directory_members sdm2 WHERE sdm2.shared_directory_id = sd.id),
 			d.files_count,
 			sd.created_at,
-			d.size_bytes
+			d.size_bytes,
+			(SELECT child.id FROM directories child WHERE child.parent_id = d.id AND child.is_shared_music_root AND child.deleted_at IS NULL)
 		FROM shared_directories sd
 		JOIN shared_directory_members sdm ON sdm.shared_directory_id = sd.id
 		JOIN directories d ON d.id = sd.directory_id
@@ -97,7 +98,7 @@ func (r *Repository) FindByMemberWithStats(ctx context.Context, db dbTX, userID 
 	var records []sharedDirectoryWithStatsRecord
 	for rows.Next() {
 		var r sharedDirectoryWithStatsRecord
-		if err := rows.Scan(&r.ID, &r.DirectoryID, &r.OwnerID, &r.Name, &r.OwnerName, &r.Role, &r.MemberCount, &r.FileCount, &r.CreatedAt, &r.SizeBytes); err != nil {
+		if err := rows.Scan(&r.ID, &r.DirectoryID, &r.OwnerID, &r.Name, &r.OwnerName, &r.Role, &r.MemberCount, &r.FileCount, &r.CreatedAt, &r.SizeBytes, &r.MusicDirectoryID); err != nil {
 			return nil, err
 		}
 		records = append(records, r)
@@ -402,4 +403,10 @@ func (r *Repository) GetUserSharedDirectories(ctx context.Context, db dbTX, user
 	}
 
 	return result, nil
+}
+
+func (r *Repository) CreateMusicDirectory(ctx context.Context, db dbTX, sharedID string) (MusicDirectoryResponse, error) {
+	var folder MusicDirectoryResponse
+	err := db.QueryRow(ctx, `SELECT id, name FROM provision_shared_music_directory($1)`, sharedID).Scan(&folder.ID, &folder.Name)
+	return folder, err
 }

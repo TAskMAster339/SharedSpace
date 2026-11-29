@@ -41,16 +41,22 @@ type SharedDirectoriesListResponse struct {
 }
 
 type SharedDirectoryWithStatsResponse struct {
-	ID          string    `json:"id"`
-	DirectoryID string    `json:"directory_id"`
-	Name        string    `json:"name"`
-	OwnerID     string    `json:"owner_id"`
-	OwnerName   string    `json:"owner_name"`
-	Role        Role      `json:"role"`
-	MemberCount int       `json:"member_count"`
-	FileCount   int       `json:"file_count"`
-	CreatedAt   time.Time `json:"created_at"`
-	SizeBytes   int64     `json:"size_bytes"`
+	MusicDirectoryID *string   `json:"music_directory_id,omitempty"`
+	ID               string    `json:"id"`
+	DirectoryID      string    `json:"directory_id"`
+	Name             string    `json:"name"`
+	OwnerID          string    `json:"owner_id"`
+	OwnerName        string    `json:"owner_name"`
+	Role             Role      `json:"role"`
+	MemberCount      int       `json:"member_count"`
+	FileCount        int       `json:"file_count"`
+	CreatedAt        time.Time `json:"created_at"`
+	SizeBytes        int64     `json:"size_bytes"`
+}
+
+type MusicDirectoryResponse struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 type MemberResponse struct {
@@ -104,16 +110,17 @@ type sharedDirectoryRecord struct {
 }
 
 type sharedDirectoryWithStatsRecord struct {
-	ID          string
-	DirectoryID string
-	OwnerID     string
-	Name        string
-	OwnerName   string
-	Role        string
-	MemberCount int
-	FileCount   int
-	CreatedAt   time.Time
-	SizeBytes   int64
+	MusicDirectoryID *string
+	ID               string
+	DirectoryID      string
+	OwnerID          string
+	Name             string
+	OwnerName        string
+	Role             string
+	MemberCount      int
+	FileCount        int
+	CreatedAt        time.Time
+	SizeBytes        int64
 }
 
 type memberRecord struct {

@@ -167,10 +167,13 @@ curl -fsS -X POST -H "Authorization: Bearer $ACCESS_TOKEN" \
 | GET | `/api/v1/shared/with-me` | Директории, к которым у меня есть доступ |
 | GET | `/api/v1/shared/with-me/stats` | То же со статистикой |
 | GET | `/api/v1/shared/directories` | Мои общие директории |
+| POST | `/api/v1/shared-directories/{id}/music` | Создать или открыть музыкальную папку общей директории |
 | GET | `/api/v1/shared-directories/{id}/members` | Участники общей директории |
 | PATCH | `/api/v1/shared-directories/{id}/members/{userId}` | Сменить роль |
 | DELETE | `/api/v1/shared-directories/{id}/members/{userId}` | Удалить участника |
 | POST | `/api/v1/shared-directories/{id}/invitations` | Пригласить пользователя |
+
+В `POST /api/v1/shared-directories/{id}/music` передайте ID общей директории из поля `id` в `GET /api/v1/shared/with-me/stats`. Тело запроса не требуется. Владелец или администратор получает `200 OK` с полями `id` и `name` музыкальной папки. Повторный запрос возвращает тот же ID. Для редактора, читателя и постороннего пользователя доступ к созданию закрыт с кодом `403`. После создания статистика общей директории включает `music_directory_id`.
 | GET | `/api/v1/invitations` | Мои приглашения |
 | POST | `/api/v1/invitations/{id}/accept` | Принять приглашение |
 | POST | `/api/v1/invitations/{id}/decline` | Отклонить приглашение |

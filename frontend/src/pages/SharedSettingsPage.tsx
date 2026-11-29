@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, UserPlus, Trash2, Users, Pencil } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, UserPlus, Trash2, Users, Pencil, Music2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import {
   getSharedWithMeStats,
   getMembers,
+  createSharedMusicDirectory,
   inviteToDirectory,
   changeMemberRole,
   removeMember,
@@ -41,6 +42,8 @@ const SharedSettingsPage: React.FC = () => {
   const showToast = useToastStore((s) => s.showToast);
 
   const [sharedDirId, setSharedDirId] = useState<string | null>(null);
+  const [musicDirectoryId, setMusicDirectoryId] = useState<string>();
+  const [creatingMusic, setCreatingMusic] = useState(false);
   const [dirName, setDirName] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const [currentUserRole, setCurrentUserRole] = useState<SharingRole | null>(null);
@@ -82,6 +85,7 @@ const SharedSettingsPage: React.FC = () => {
 
       setSharedDirId(sd.id);
       setDirName(sd.name);
+      setMusicDirectoryId(sd.music_directory_id);
       setOwnerId(sd.owner_id);
       setCurrentUserRole(sd.role as SharingRole);
 
@@ -97,6 +101,22 @@ const SharedSettingsPage: React.FC = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  const handleCreateMusic = async () => {
+    if (!accessToken || !sharedDirId || creatingMusic) return;
+    setCreatingMusic(true);
+    try {
+      const folder = await createSharedMusicDirectory(accessToken, sharedDirId);
+      setMusicDirectoryId(folder.id);
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : 'Не удалось создать папку с музыкой',
+        'error',
+      );
+    } finally {
+      setCreatingMusic(false);
+    }
+  };
 
   const handleInvite = async () => {
     if (!accessToken || !sharedDirId || !inviteUsername.trim()) return;
@@ -258,6 +278,33 @@ const SharedSettingsPage: React.FC = () => {
             </span>
             <Pencil size={18} className="shrink-0 text-theme-muted group-hover:text-brand" />
           </button>
+        </Card>
+      )}
+
+      {(musicDirectoryId || canManage) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Музыка</CardTitle>
+          </CardHeader>
+          {musicDirectoryId ? (
+            <Link
+              to={`/directories/${musicDirectoryId}`}
+              className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"
+            >
+              <Music2 size={18} />
+              Открыть папку с музыкой
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleCreateMusic}
+              disabled={creatingMusic}
+              className="inline-flex items-center gap-2 rounded-theme bg-brand px-4 py-2 text-sm font-medium text-theme-on-brand hover:bg-brand-hover disabled:opacity-50"
+            >
+              <Music2 size={18} />
+              {creatingMusic ? 'Создаём папку…' : 'Создать папку «Музыка»'}
+            </button>
+          )}
         </Card>
       )}
 

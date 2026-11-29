@@ -62,24 +62,85 @@ export const useAudioPlayback = create<PlaybackState>(() => ({
 let player: HTMLAudioElement | null = null;
 let revision = 0;
 let shuffleOrder: string[] = [];
+const mobilePlayback =
+  typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 767px), (hover: none) and (pointer: coarse)')
+    : undefined;
+let mobile = mobilePlayback?.matches ?? false;
 
-export function bindAudioPlayer(element: HTMLAudioElement | null) {
-  player = element;
-  if (player) {
-    const { volume, muted } = useAudioPlayback.getState();
-    player.volume = volume;
-    player.muted = muted;
+function applyTrackVolume() {
+  if (!player) return;
+  const { volume, muted } = useAudioPlayback.getState();
+  player.volume = mobile ? 1 : volume;
+  player.muted = !mobile && muted;
+}
+
+mobilePlayback?.addEventListener?.('change', (event) => {
+  mobile = event.matches;
+  applyTrackVolume();
+});
+
+function playbackSettingsKey() {
+  return `sharedspace-audio-modes:${useAuthStore.getState().user?.id ?? 'guest'}`;
+}
+
+export function loadPlaybackSettings() {
+  let repeat: PlaybackState['repeat'] = 'off';
+  let shuffle = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(playbackSettingsKey()) ?? 'null');
+    if (saved?.repeat === 'track' || saved?.repeat === 'playlist') repeat = saved.repeat;
+    shuffle = saved?.shuffle === true;
+  } catch {
+    repeat = 'off';
+  }
+  useAudioPlayback.setState({ repeat, shuffle });
+  if (player) player.loop = repeat === 'track';
+}
+
+function savePlaybackSettings() {
+  const { repeat, shuffle } = useAudioPlayback.getState();
+  try {
+    localStorage.setItem(playbackSettingsKey(), JSON.stringify({ repeat, shuffle }));
+  } catch {
+    return;
   }
 }
 
+export function bindAudioPlayer(element: HTMLAudioElement | null) {
+  player = element;
+  applyTrackVolume();
+  if (player) player.loop = useAudioPlayback.getState().repeat === 'track';
+}
+
 function reportPlaybackError() {
+  player?.pause();
+  useAudioPlayback.setState({ playing: false });
   useToastStore.getState().showToast('Не удалось воспроизвести трек', 'error');
 }
 
 export function resumeTrack() {
   if (!player || !useAudioPlayback.getState().track) return;
+  intentToPlay = true;
+  const request = revision;
+  const track = useAudioPlayback.getState().track;
+  if (player.error && track) {
+    recoveryAttempts = 0;
+    void recoverTrack();
+    return;
+  }
+  if (player.ended && useAudioPlayback.getState().repeat !== 'track') {
+    void advanceTrack(1, true);
+    return;
+  }
   void player.play().catch((error: DOMException) => {
-    if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') reportPlaybackError();
+    if (request !== revision || !intentToPlay || error.name === 'AbortError') return;
+    if (player?.error && error.name !== 'NotAllowedError') {
+      void recoverTrack();
+      return;
+    }
+    intentToPlay = false;
+    reportPlaybackError();
   });
 }
 
@@ -88,7 +149,9 @@ export function playTrack(track: PlaybackTrack, preserveOrder = false, autoplay 
   if (!player) return;
   const current = useAudioPlayback.getState();
   if (current.track?.id !== track.id || current.track.publicPath !== track.publicPath) {
-    revision++;
+    invalidateTransition();
+    intentToPlay = autoplay;
+    recoveryAttempts = 0;
     useAudioPlayback.setState({
       track,
       playing: false,
@@ -109,24 +172,27 @@ export function toggleTrack(track?: PlaybackTrack) {
   const active = useAudioPlayback.getState().track;
   if (track && (track.id !== active?.id || track.publicPath !== active.publicPath)) {
     playTrack(track);
+  } else if (useAudioPlayback.getState().loadingNext || recoveryRevision === revision) {
+    pauseTrack();
   } else if (player.paused) {
     resumeTrack();
   } else {
-    player.pause();
+    pauseTrack();
   }
 }
 
 export function pauseTrack() {
+  intentToPlay = false;
+  invalidateTransition();
   player?.pause();
 }
 
 export function stopTrack() {
-  revision++;
+  invalidateTransition();
+  intentToPlay = false;
+  recoveryAttempts = 0;
   shuffleOrder = [];
-  if (player) player.loop = false;
   useAudioPlayback.setState({
-    repeat: 'off',
-    shuffle: false,
     track: undefined,
     playing: false,
     position: 0,
@@ -146,11 +212,8 @@ export function seekTrack(position: number) {
 }
 
 export function setTrackVolume(volume: number) {
-  if (player) {
-    player.volume = volume;
-    player.muted = false;
-  }
   useAudioPlayback.setState({ volume, muted: false });
+  applyTrackVolume();
   try {
     localStorage.setItem(volumeStorageKey, String(volume));
   } catch {
@@ -160,8 +223,8 @@ export function setTrackVolume(volume: number) {
 
 export function toggleTrackMute() {
   const muted = !useAudioPlayback.getState().muted;
-  if (player) player.muted = muted;
   useAudioPlayback.setState({ muted });
+  applyTrackVolume();
 }
 
 export function toggleTrackRepeat(hasPlaylist = true) {
@@ -176,11 +239,17 @@ export function toggleTrackRepeat(hasPlaylist = true) {
         : 'off';
   if (player) player.loop = repeat === 'track';
   useAudioPlayback.setState({ repeat });
+  savePlaybackSettings();
+  invalidateTransition();
+  scheduleNextTrackPreparation();
 }
 
 export function toggleTrackShuffle() {
   shuffleOrder = [];
   useAudioPlayback.setState((state) => ({ shuffle: !state.shuffle }));
+  savePlaybackSettings();
+  invalidateTransition();
+  scheduleNextTrackPreparation();
 }
 
 export function trackPath(track: PlaybackTrack) {
@@ -197,92 +266,228 @@ export function playlistPath(track: PlaybackTrack) {
   return undefined;
 }
 
+type AdjacentTrack = { track: PlaybackTrack; shuffleOrder: string[] };
+
+type PendingTrack = {
+  revision: number;
+  result: Promise<AdjacentTrack | undefined>;
+};
+
+let pendingNext: PendingTrack | undefined;
+let preparationTimer: number | undefined;
+let intentToPlay = false;
+let recoveryRevision: number | undefined;
+let recoveryAttempts = 0;
+let bufferingTimer: number | undefined;
+
+function invalidateTransition() {
+  window.clearTimeout(preparationTimer);
+  clearBufferingTimer();
+  revision++;
+  pendingNext = undefined;
+  useAudioPlayback.setState({ loadingNext: false });
+}
+
+function scheduleNextTrackPreparation() {
+  if (!player || player.paused || player.loop) return;
+  preparationTimer = window.setTimeout(prepareNextTrack, 180);
+}
+
+export function prepareNextTrack() {
+  window.clearTimeout(preparationTimer);
+  clearBufferingTimer();
+  const { track, repeat } = useAudioPlayback.getState();
+  if (!track || repeat === 'track' || pendingNext?.revision === revision) return;
+  const request = revision;
+  const result = resolveAdjacent(track, 1, request);
+  const pending = { revision: request, result };
+  pendingNext = pending;
+  void result.catch(() => {
+    if (pendingNext === pending) pendingNext = undefined;
+  });
+}
+
 export async function advanceTrack(direction: -1 | 1, finished = false) {
   const { track, loadingNext } = useAudioPlayback.getState();
-  const accessToken = useAuthStore.getState().accessToken;
-  if (
-    !track ||
-    loadingNext ||
-    (!track.loadPublicPlaylist && (!accessToken || (!track.directoryId && !track.favoriteCursor)))
-  )
-    return;
-  const request = ++revision;
+  if (!track || loadingNext || (finished && !intentToPlay)) return;
+  window.clearTimeout(preparationTimer);
+  const request = revision;
+  const prepared = direction === 1 ? pendingNext : undefined;
   useAudioPlayback.setState({ loadingNext: true });
-  let publicTracks: PlaybackTrack[] = [];
   try {
-    const { repeat, shuffle } = useAudioPlayback.getState();
-    const playlistRepeat = repeat === 'playlist';
-    let entries: Omit<PlaybackTrack, 'src'>[];
-    if (track.loadPublicPlaylist) {
-      publicTracks = await track.loadPublicPlaylist();
-      entries = publicTracks;
-    } else if (track.favoriteCursor && accessToken) {
-      if (!shuffle && !playlistRepeat && direction === 1) {
-        let cursor: string | undefined = track.favoriteCursor;
-        while (cursor && revision === request) {
-          const page = await getFavorites(accessToken, { purpose: 'audio', limit: 20, cursor });
-          if (await playCandidates(page.favorites.map(favoriteTrack))) return;
-          cursor = page.next_cursor;
-        }
-        return;
+    let next: AdjacentTrack | undefined;
+    try {
+      next = await (prepared?.revision === request
+        ? prepared.result
+        : resolveAdjacent(track, direction, request));
+    } catch (error) {
+      if (!finished || !isTransient(error)) throw error;
+      await retryDelay();
+      if (revision === request) next = await resolveAdjacent(track, direction, request);
+    }
+    if (revision !== request) return;
+    if (next) {
+      shuffleOrder = next.shuffleOrder;
+      if (next.track.id === track.id) {
+        pendingNext = undefined;
+        seekTrack(0);
       }
-      const { favorites } = await getFavorites(accessToken, { purpose: 'audio' });
-      entries = favorites.map(favoriteTrack);
-    } else if (track.directoryId && accessToken) {
-      const directory = await getDirectoryContents(accessToken, track.directoryId);
-      entries = directory.files
-        .filter((entry) => entry.mime_type.startsWith('audio/'))
-        .map((entry) => ({
-          id: entry.id,
-          name: entry.filename,
-          cover: entry.cover_url ?? directory.cover_url,
-          collection: directory.name,
-          directoryId: track.directoryId,
-        }));
-    } else {
+      playTrack(next.track, true);
+      useAudioPlayback.setState({ loadingNext: false });
+    } else if (finished && useAudioPlayback.getState().repeat === 'off') {
+      stopTrack();
+    }
+  } catch {
+    if (revision === request) {
+      intentToPlay = false;
+      useToastStore.getState().showToast('Не удалось открыть соседний трек', 'error');
+    }
+  } finally {
+    if (revision === request) useAudioPlayback.setState({ loadingNext: false });
+  }
+}
+
+function isTransient(error: unknown) {
+  return !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+}
+
+function retryDelay() {
+  return new Promise<void>((resolve) => {
+    function finish() {
+      window.clearTimeout(timer);
+      window.removeEventListener('online', finish);
+      resolve();
+    }
+    const timer = window.setTimeout(finish, navigator.onLine ? 1000 : 8000);
+    window.addEventListener('online', finish, { once: true });
+  });
+}
+
+export function watchTrackBuffering() {
+  if (bufferingTimer !== undefined || !intentToPlay || !player || player.paused) return;
+  const audio = player;
+  bufferingTimer = window.setTimeout(() => {
+    bufferingTimer = undefined;
+    if (player === audio && !audio.paused && audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+      void recoverTrack();
+    }
+  }, 10000);
+}
+
+function clearBufferingTimer() {
+  window.clearTimeout(bufferingTimer);
+  bufferingTimer = undefined;
+}
+
+export async function recoverTrack() {
+  const { track, position } = useAudioPlayback.getState();
+  const audio = player;
+  const request = revision;
+  if (!audio || !track || recoveryRevision === request || !intentToPlay) return;
+  if (recoveryAttempts >= 2 || audio.error?.code === 3) {
+    intentToPlay = false;
+    reportPlaybackError();
+    return;
+  }
+  recoveryRevision = request;
+  try {
+    while (recoveryAttempts < 2 && request === revision && intentToPlay) {
+      recoveryAttempts++;
+      await retryDelay();
+      if (request !== revision || !intentToPlay) return;
+      try {
+        const token = useAuthStore.getState().accessToken;
+        const publicTracks = track.loadPublicPlaylist
+          ? await track.loadPublicPlaylist()
+          : undefined;
+        const src =
+          publicTracks?.find((entry) => entry.id === track.id)?.src ??
+          (!track.publicPath && token ? (await getFileContentUrl(token, track.id)).url : track.src);
+        if (request !== revision || !intentToPlay) return;
+        useAudioPlayback.setState({ track: { ...track, src } });
+        audio.src = src;
+        audio.currentTime = position;
+        await audio.play();
+        return;
+      } catch (error) {
+        if (request !== revision || !intentToPlay) return;
+        if (error instanceof DOMException && error.name === 'NotAllowedError') break;
+        if (!isTransient(error)) break;
+      }
+    }
+    if (request === revision && intentToPlay) {
+      intentToPlay = false;
+      reportPlaybackError();
+    }
+  } finally {
+    if (recoveryRevision === request) recoveryRevision = undefined;
+  }
+}
+
+async function resolveAdjacent(
+  track: PlaybackTrack,
+  direction: -1 | 1,
+  request: number,
+): Promise<AdjacentTrack | undefined> {
+  const accessToken = useAuthStore.getState().accessToken;
+  let order = shuffleOrder;
+  let publicTracks: PlaybackTrack[] = [];
+  const { repeat, shuffle } = useAudioPlayback.getState();
+  const playlistRepeat = repeat === 'playlist';
+  let entries: Omit<PlaybackTrack, 'src'>[];
+  if (track.loadPublicPlaylist) {
+    publicTracks = await track.loadPublicPlaylist();
+    entries = publicTracks;
+  } else if (track.favoriteCursor && accessToken) {
+    if (!shuffle && !playlistRepeat && direction === 1) {
+      let cursor: string | undefined = track.favoriteCursor;
+      while (cursor && revision === request) {
+        const page = await getFavorites(accessToken, { purpose: 'audio', limit: 20, cursor });
+        const candidate = await resolveCandidates(page.favorites.map(favoriteTrack));
+        if (candidate) return candidate;
+        cursor = page.next_cursor;
+      }
       return;
     }
-
-    if (revision !== request) return;
-    const tracks = new Map(entries.map((entry) => [entry.id, entry]));
-    const ids = [...tracks.keys()];
-    let candidates = trackCandidates(ids, track.id, direction, playlistRepeat);
-    if (shuffle) {
-      if (!shuffleOrder.includes(track.id)) {
-        shuffleOrder = [track.id, ...shuffleTracks(ids.filter((id) => id !== track.id))];
-      }
-      const pending = ids.filter((id) => !shuffleOrder.includes(id));
-      shuffleOrder = [
-        ...shuffleOrder.filter((id) => id === track.id || tracks.has(id)),
-        ...shuffleTracks(pending),
-      ];
-      candidates = trackCandidates(
-        shuffleOrder,
-        track.id,
-        direction,
-        playlistRepeat && direction === -1,
-      );
-      if (playlistRepeat && direction === 1 && candidates.length === 0) {
-        shuffleOrder = shuffleTracks(ids, track.id);
-        candidates = shuffleOrder;
-      }
-    }
-    await playCandidates(
-      candidates.flatMap((id) => {
-        const candidate = tracks.get(id);
-        return candidate ? [candidate] : [];
-      }),
-    );
-  } catch {
-    if (revision === request)
-      useToastStore.getState().showToast('Не удалось открыть соседний трек', 'error');
-  } finally {
-    if (revision === request) {
-      if (finished && useAudioPlayback.getState().repeat === 'off') stopTrack();
-      else useAudioPlayback.setState({ loadingNext: false });
-    }
+    const { favorites } = await getFavorites(accessToken, { purpose: 'audio' });
+    entries = favorites.map(favoriteTrack);
+  } else if (track.directoryId && accessToken) {
+    const directory = await getDirectoryContents(accessToken, track.directoryId);
+    entries = directory.files
+      .filter((entry) => entry.mime_type.startsWith('audio/'))
+      .map((entry) => ({
+        id: entry.id,
+        name: entry.filename,
+        cover: entry.cover_url ?? directory.cover_url,
+        collection: directory.name,
+        directoryId: track.directoryId,
+      }));
+  } else {
+    return;
   }
 
+  if (revision !== request) return;
+  const tracks = new Map(entries.map((entry) => [entry.id, entry]));
+  const ids = [...tracks.keys()];
+  let candidates = trackCandidates(ids, track.id, direction, playlistRepeat);
+  if (shuffle) {
+    if (!order.includes(track.id)) {
+      order = [track.id, ...shuffleTracks(ids.filter((id) => id !== track.id))];
+    }
+    const pending = ids.filter((id) => !order.includes(id));
+    order = [...order.filter((id) => id === track.id || tracks.has(id)), ...shuffleTracks(pending)];
+    candidates = trackCandidates(order, track.id, direction, playlistRepeat && direction === -1);
+    if (playlistRepeat && direction === 1 && candidates.length === 0) {
+      order = shuffleTracks(ids, track.id);
+      candidates = order;
+    }
+  }
+  return resolveCandidates(
+    candidates.flatMap((id) => {
+      const candidate = tracks.get(id);
+      return candidate ? [candidate] : [];
+    }),
+  );
   function favoriteTrack(entry: Awaited<ReturnType<typeof getFavorites>>['favorites'][number]) {
     return {
       id: entry.id,
@@ -293,23 +498,19 @@ export async function advanceTrack(direction: -1 | 1, finished = false) {
     };
   }
 
-  async function playCandidates(entries: Omit<PlaybackTrack, 'src'>[]) {
+  async function resolveCandidates(entries: Omit<PlaybackTrack, 'src'>[]) {
     for (const entry of entries) {
-      if (revision !== request) return false;
+      if (revision !== request) return;
       try {
         const publicTrack = publicTracks.find((item) => item.id === entry.id);
         let url = publicTrack?.src;
         if (!url && accessToken) ({ url } = await getFileContentUrl(accessToken, entry.id));
-        if (!url) return false;
-        if (revision !== request) return false;
-        if (entry.id === track?.id) seekTrack(0);
-        playTrack({ ...entry, src: url }, true);
-        return true;
+        if (!url || revision !== request) return;
+        return { track: { ...entry, src: url }, shuffleOrder: order };
       } catch (error) {
         if (!(error instanceof ApiError && (error.status === 403 || error.status === 404)))
           throw error;
       }
     }
-    return false;
   }
 }

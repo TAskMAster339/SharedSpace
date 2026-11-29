@@ -8,6 +8,7 @@ export interface SharedDirectoryWithStats {
   name: string;
   owner_id: string;
   role: string;
+  music_directory_id?: string;
   member_count: number;
   file_count: number;
   member_usernames: string[];
@@ -165,5 +166,15 @@ export function removeMember(
   return apiRequest<void>(`/shared-directories/${sharedDirectoryId}/members/${userId}`, {
     method: 'DELETE',
     token: accessToken,
+  });
+}
+
+export function createSharedMusicDirectory(
+  token: string,
+  sharedDirectoryId: string,
+): Promise<{ id: string; name: string }> {
+  return apiRequest(`/shared-directories/${sharedDirectoryId}/music`, {
+    method: 'POST',
+    token,
   });
 }
