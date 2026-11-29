@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useId } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Settings,
-  Shield,
+  ShieldCheck,
   LogOut,
   ChevronDown,
   MoonStar,
@@ -302,7 +302,12 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                         navigateFromHeader(event, '/admin');
                       }}
                     >
-                      <Shield size={16} className="text-theme-muted" /> Администрирование
+                      <ShieldCheck
+                        size={16}
+                        className="shrink-0 text-theme-muted"
+                        aria-hidden="true"
+                      />
+                      Админка
                     </Link>
                   )}
 

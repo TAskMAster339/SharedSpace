@@ -2,6 +2,8 @@
 import React from 'react';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { adminGet } from '../api/admin';
+import { useAuthStore } from '../store/authStore';
 import { useStorageUsageStore } from '../store/storageUsageStore';
 import { Layout } from './Layout';
 
@@ -23,6 +25,7 @@ jest.mock(
   { virtual: true },
 );
 
+jest.mock('../api/admin', () => ({ adminGet: jest.fn() }));
 jest.mock('../hooks/useAuth', () => ({
   useAuth: () => ({ isAuthenticated: true, user: { username: 'fixture' } }),
 }));
@@ -100,4 +103,18 @@ test('a full-viewport preview leaves the sidebar toggle out', () => {
   render(<Layout fillViewport>Предпросмотр</Layout>);
   expect(screen.queryByRole('navigation', { name: 'Боковое меню' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Свернуть боковое меню' })).toBeNull();
+});
+
+test('shows the short admin link for an administrator', async () => {
+  jest.mocked(adminGet).mockResolvedValue(null);
+  useAuthStore.setState({ accessToken: 'admin-test' });
+  const { unmount } = render(<Layout>Панель</Layout>);
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Меню аккаунта' }));
+    const link = await screen.findByRole('link', { name: 'Админка' });
+    expect(link).toHaveAttribute('href', '/admin');
+  } finally {
+    unmount();
+    useAuthStore.setState({ accessToken: null });
+  }
 });
