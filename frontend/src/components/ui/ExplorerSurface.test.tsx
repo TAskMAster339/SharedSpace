@@ -1,0 +1,172 @@
+import React, { useState } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useExplorerSelection } from '../../hooks/useExplorerSelection';
+import { ExplorerSurface } from './ExplorerSurface';
+
+const keys = ['directory:a', 'file:a', 'file:b'];
+
+function Explorer({
+  scope,
+  onContextMenu,
+}: {
+  scope: string;
+  onContextMenu?: React.MouseEventHandler<HTMLDivElement>;
+}) {
+  const { selected, select, clear, replace } = useExplorerSelection(scope, keys);
+  const [opened, setOpened] = useState(false);
+  if (opened) return <h1>Открыто</h1>;
+  return (
+    <ExplorerSurface
+      disabled={false}
+      hasSelection={selected.size > 0}
+      onSelect={select}
+      onClear={clear}
+      onSelectAll={() => replace(keys)}
+      onSelectBox={replace}
+      onContextMenu={onContextMenu}
+    >
+      {keys.map((key) => (
+        <div key={key} data-explorer-item={key} data-testid={key}>
+          <a
+            href="/open"
+            onClick={(event) => {
+              event.preventDefault();
+              setOpened(true);
+            }}
+          >
+            {key}
+          </a>
+        </div>
+      ))}
+      <div data-explorer-background data-testid="background" />
+      <output aria-label="Выбор">{[...selected].join(', ')}</output>
+    </ExplorerSurface>
+  );
+}
+
+test('selects a range across folders and files and toggles an individual item', () => {
+  const { rerender } = render(<Explorer scope="one" />);
+  const folder = screen.getByRole('link', { name: 'directory:a' });
+  const firstFile = screen.getByRole('link', { name: 'file:a' });
+  const lastFile = screen.getByRole('link', { name: 'file:b' });
+  const selected = screen.getByLabelText('Выбор');
+
+  fireEvent.click(folder, { detail: 1 });
+  expect(selected.textContent).toBe('directory:a');
+
+  fireEvent.click(lastFile, { detail: 1, shiftKey: true });
+  expect(selected.textContent).toBe(keys.join(', '));
+
+  fireEvent.click(firstFile, { detail: 1, ctrlKey: true });
+  expect(selected.textContent).toBe('directory:a, file:b');
+  fireEvent.click(firstFile, { detail: 2, ctrlKey: true });
+  expect(selected.textContent).toBe('directory:a, file:b, file:a');
+
+  fireEvent.keyDown(firstFile, { key: 'Escape' });
+  expect(selected.textContent).toBe('');
+  fireEvent.keyDown(firstFile, { key: 'a', ctrlKey: true });
+  expect(selected.textContent).toBe(keys.join(', '));
+
+  rerender(<Explorer scope="two" />);
+  expect(selected.textContent).toBe('');
+});
+
+test('opens an item on double click', () => {
+  render(<Explorer scope="one" />);
+  const link = screen.getByRole('link', { name: 'directory:a' });
+  fireEvent.click(link, { detail: 1 });
+  fireEvent.click(link, { detail: 2 });
+  expect(screen.queryByRole('heading', { name: 'Открыто' })).toBeNull();
+  fireEvent.doubleClick(link);
+  expect(screen.getByRole('heading', { name: 'Открыто' })).toBeTruthy();
+});
+
+function touch(target: Element, type: string, x = 0) {
+  fireEvent(
+    target,
+    Object.assign(new MouseEvent(type, { bubbles: true, clientX: x }), {
+      pointerType: 'touch',
+    }),
+  );
+}
+
+test('cancels a hold during scroll and consumes the release click after a hold', () => {
+  jest.useFakeTimers();
+  try {
+    render(<Explorer scope="one" />);
+    const link = screen.getByRole('link', { name: 'directory:a' });
+    const other = screen.getByRole('link', { name: 'file:a' });
+    const selected = screen.getByLabelText('Выбор');
+
+    touch(link, 'pointerdown');
+    touch(link, 'pointermove', 20);
+    act(() => jest.advanceTimersByTime(600));
+    touch(link, 'pointercancel');
+    expect(selected.textContent).toBe('');
+
+    touch(link, 'pointerdown');
+    act(() => jest.advanceTimersByTime(600));
+    touch(link, 'pointerup');
+    fireEvent.click(link, { detail: 1 });
+    expect(selected.textContent).toBe('directory:a');
+
+    touch(other, 'pointerdown');
+    touch(other, 'pointerup');
+    fireEvent.click(other, { detail: 1 });
+    expect(selected.textContent).toBe('directory:a, file:a');
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+function mousePointer(target: Element, type: string, x: number, y: number, button = 0) {
+  fireEvent(
+    target,
+    Object.assign(new MouseEvent(type, { bubbles: true, button, clientX: x, clientY: y }), {
+      pointerType: 'mouse',
+      pointerId: 1,
+    }),
+  );
+}
+
+test('selects only items intersecting a marquee and preserves a plain context click', () => {
+  const onContextMenu = jest.fn();
+  render(<Explorer scope="one" onContextMenu={onContextMenu} />);
+  const background = screen.getByTestId('background');
+  const selected = screen.getByLabelText('Выбор');
+
+  keys.forEach((key, index) => {
+    const item = screen.getByTestId(key);
+    const left = 10 + index * 30;
+    const rect = { left, top: 10, right: left + 20, bottom: 30 } as DOMRect;
+    jest.spyOn(item, 'getBoundingClientRect').mockReturnValue(rect);
+  });
+
+  mousePointer(background, 'pointerdown', 0, 0);
+  mousePointer(background, 'pointermove', 55, 20);
+  expect(selected.textContent).toBe('directory:a, file:a');
+  const marquee = screen.getByTestId('explorer-marquee');
+  expect(marquee?.style.width).toBe('55px');
+  expect(marquee?.style.height).toBe('20px');
+
+  mousePointer(background, 'pointerup', 55, 20);
+  expect(screen.queryByTestId('explorer-marquee')).toBeNull();
+  fireEvent.click(background, { detail: 1 });
+  expect(selected.textContent).toBe('directory:a, file:a');
+
+  const last = screen.getByRole('link', { name: 'file:b' });
+  mousePointer(last, 'pointerdown', 75, 20);
+  fireEvent.click(last, { detail: 1, shiftKey: true });
+  expect(selected.textContent).toBe(keys.join(', '));
+
+  mousePointer(background, 'pointerdown', 0, 0, 2);
+  mousePointer(background, 'pointermove', 1, 1, 2);
+  fireEvent.contextMenu(background, { clientX: 0, clientY: 0, button: 2 });
+  mousePointer(background, 'pointerup', 0, 0, 2);
+  expect(onContextMenu).toHaveBeenCalledTimes(1);
+  expect(selected.textContent).toBe(keys.join(', '));
+
+  mousePointer(background, 'pointerdown', 0, 0);
+  mousePointer(background, 'pointerup', 0, 0);
+  expect(selected.textContent).toBe('');
+});

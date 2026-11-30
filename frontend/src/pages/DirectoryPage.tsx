@@ -26,6 +26,16 @@ import { Modal } from '../components/ui/Modal';
 import { DropZone } from '../components/ui/DropZone';
 import { ViewToggle, ViewMode } from '../components/ui/ViewToggle';
 import { ContextMenu } from '../components/ui/ContextMenu';
+import { ExplorerSurface } from '../components/ui/ExplorerSurface';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { useExplorerSelection } from '../hooks/useExplorerSelection';
+import { downloadExplorerArchive, saveExplorerDownload } from '../utils/explorerArchive';
+import {
+  explorerKey,
+  getExplorerDragGroup,
+  runExplorerBatch,
+  type ExplorerEntry,
+} from '../utils/explorerBatch';
 import { ItemGroup } from '../components/ui/ItemGroup';
 import { Button } from '../components/ui/Button';
 import { FolderGridItem } from '../components/ui/FolderGridItem';
@@ -69,6 +79,7 @@ import { useFavorites } from '../hooks/useFavorites';
 import { useToastStore } from '../hooks/useToast';
 import SEOHead from '../components/SEOHead';
 import { resolveFileIconType } from '../utils/fileType';
+import { cn } from '../utils/cn';
 
 interface BreadcrumbItem {
   id: string;
@@ -149,7 +160,7 @@ const DirectoryPage: React.FC = () => {
   const [allFiles, setAllFiles] = useState<DirectoryFile[]>([]);
   const playbackTrackId = useAudioPlayback((state) => state.track?.id);
   const playbackActive = useAudioPlayback((state) => state.playing);
-  const playbackRequest = useRef<AbortController>();
+  const playbackRequest = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => playbackRequest.current?.abort(), [id]);
 
   const [filesCursor, setFilesCursor] = useState<string | undefined>();
@@ -562,14 +573,8 @@ const DirectoryPage: React.FC = () => {
       try {
         const { url } = await getFileContentUrl(accessToken, fileId);
         const response = await fetch(url);
-        const blob = await response.blob();
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = file.filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(link.href), 100);
+        if (!response.ok) throw new Error('Не удалось скачать файл');
+        saveExplorerDownload(await response.blob(), file.filename);
       } catch (err) {
         console.error('Ошибка скачивания:', err);
         showToast('Не удалось скачать файл', 'error');
@@ -727,75 +732,187 @@ const DirectoryPage: React.FC = () => {
     [allSubdirectories],
   );
 
-  const handleFileDragStart = useCallback(
-    (e: React.DragEvent, fileId: string, fileName: string) => {
-      e.dataTransfer.setData('application/x-sharedspace-file-id', fileId);
-      e.dataTransfer.setData('application/x-sharedspace-file-name', fileName);
-      e.dataTransfer.effectAllowed = 'move';
-    },
-    [],
-  );
+  const explorerItems: ExplorerEntry[] = [
+    ...filteredSubdirectories.map(
+      (folder): ExplorerEntry => ({
+        id: folder.id,
+        name: folder.name,
+        kind: 'directory',
+      }),
+    ),
+    ...allFiles.map(
+      (file): ExplorerEntry => ({
+        id: file.id,
+        name: file.filename,
+        kind: 'file',
+        size: file.size,
+      }),
+    ),
+  ];
+  const explorerKeys = explorerItems.map(explorerKey);
+  const selection = useExplorerSelection(id ?? '', explorerKeys);
+  const selectedItems = explorerItems.filter((item) => selection.selected.has(explorerKey(item)));
+  const [batchModal, setBatchModal] = useState<'move' | 'trash'>();
+  const [batchBusy, setBatchBusy] = useState(false);
+  const archiveController = useRef<AbortController | undefined>(undefined);
+  const activeScope = useRef(0);
 
-  const handleDirectoryDragStart = useCallback(
-    (e: React.DragEvent, dirId: string, dirName: string) => {
-      e.dataTransfer.setData('application/x-sharedspace-dir-id', dirId);
-      e.dataTransfer.setData('application/x-sharedspace-dir-name', dirName);
-      e.dataTransfer.effectAllowed = 'move';
-    },
-    [],
-  );
+  useEffect(() => {
+    setBatchModal(undefined);
+    setBatchBusy(false);
+    const scope = activeScope.current;
+    return () => {
+      activeScope.current = scope + 1;
+      archiveController.current?.abort();
+      archiveController.current = undefined;
+    };
+  }, [id]);
 
-  const handleFolderDrop = useCallback(
-    async (e: React.DragEvent, folderId: string) => {
-      const fileId = e.dataTransfer.getData('application/x-sharedspace-file-id');
-      const fileName = e.dataTransfer.getData('application/x-sharedspace-file-name');
-      const dirId = e.dataTransfer.getData('application/x-sharedspace-dir-id');
-      const dirName = e.dataTransfer.getData('application/x-sharedspace-dir-name');
+  const closeBatchModal = useCallback(() => setBatchModal(undefined), []);
+  const canMoveSelected =
+    selectedItems.length > 0 &&
+    selectedItems.every((item) => {
+      if (item.kind === 'file') return !!perms?.delete;
+      const folder = filteredSubdirectories.find((candidate) => candidate.id === item.id);
+      return !!folder && !folder.is_music_root && (folder.permissions?.delete ?? !!perms?.delete);
+    });
+  const canTrashSelected =
+    canMoveSelected &&
+    selectedItems.every(
+      (item) => item.kind === 'file' || (!isLoadingShared && !checkIsShared(item.id)),
+    );
+  const canDownloadSelected =
+    selectedItems.length > 0 &&
+    selectedItems.every((item) => {
+      if (item.kind === 'file') return !!perms?.download;
+      const folder = filteredSubdirectories.find((candidate) => candidate.id === item.id);
+      return folder?.permissions?.download ?? !!perms?.download;
+    });
 
-      if (dirId) {
-        if (!accessToken || !actualId || dirId === folderId) return;
-        try {
-          await updateDirectory(accessToken, dirId, { parent_id: folderId });
-          await loadDirectory(actualId, true);
-          let undoing = false;
-          showToast(`Папка «${dirName}» перемещена`, 'move', 'Отменить', async () => {
-            if (undoing || isUndoingRef.current) return;
-            undoing = true;
-            isUndoingRef.current = true;
-            try {
-              await updateDirectory(accessToken, dirId, { parent_id: actualId });
-              await loadDirectory(actualId, true);
-              showToast(`Папка «${dirName}» возвращена`, 'success');
-            } catch (err) {
-              const message =
-                err instanceof Error ? err.message : 'Не удалось отменить перемещение';
-              showToast(message, 'error');
-            } finally {
-              isUndoingRef.current = false;
-            }
-          });
-        } catch (err) {
-          console.error('Failed to move directory via drag & drop:', err);
-          const message = err instanceof Error ? err.message : 'Не удалось переместить папку';
-          showToast(message, 'error');
-        }
-        return;
+  async function mutateSelected(action: 'move' | 'trash', destination?: string) {
+    if (
+      !accessToken ||
+      !actualId ||
+      batchBusy ||
+      (action === 'move' ? !canMoveSelected || !destination : !canTrashSelected)
+    ) {
+      return;
+    }
+    setBatchBusy(true);
+    const scope = activeScope.current;
+    try {
+      const succeeded = await runExplorerBatch(
+        accessToken,
+        selectedItems,
+        action === 'move' && destination ? { kind: 'move', destination } : { kind: 'trash' },
+      );
+      const failed = selectedItems.length - succeeded.size;
+      if (succeeded.size && action === 'trash') void refreshUser();
+      const result = action === 'move' ? 'Перемещено' : 'Отправлено в корзину';
+      showToast(
+        `${result}: ${succeeded.size}${failed ? `. Не удалось: ${failed}` : ''}`,
+        failed ? 'error' : 'success',
+      );
+      if (activeScope.current !== scope) return;
+      selection.setSelected(
+        (previous) => new Set([...previous].filter((key) => !succeeded.has(key))),
+      );
+      if (succeeded.size) {
+        setAllFiles((files) => files.filter((file) => !succeeded.has('file:' + file.id)));
+        setAllSubdirectories((folders) =>
+          folders.filter((folder) => !succeeded.has('directory:' + folder.id)),
+        );
       }
+    } finally {
+      if (activeScope.current === scope) {
+        setBatchBusy(false);
+        setBatchModal(undefined);
+      }
+    }
+  }
 
-      if (!fileId || !accessToken || !actualId) return;
+  function handleItemDragStart(
+    event: React.DragEvent,
+    kind: ExplorerEntry['kind'],
+    itemId: string,
+    name: string,
+  ) {
+    const type = kind === 'file' ? 'file' : 'dir';
+    event.dataTransfer.setData(`application/x-sharedspace-${type}-id`, itemId);
+    event.dataTransfer.setData(`application/x-sharedspace-${type}-name`, name);
+    event.dataTransfer.effectAllowed = 'move';
 
+    const group = getExplorerDragGroup({ kind, id: itemId }, selectedItems);
+    if (!group.length) return;
+
+    const preview = document.createElement('div');
+    preview.className =
+      'pointer-events-none fixed left-0 top-0 z-[100] w-48 rounded-theme border border-brand bg-theme-secondary p-2 text-sm text-theme-primary shadow-theme-dropdown';
+    const title = document.createElement('div');
+    title.className = 'mb-1 font-semibold text-brand';
+    title.textContent = `Выбрано: ${group.length}`;
+    preview.appendChild(title);
+    for (const item of group.slice(0, 3)) {
+      const row = document.createElement('div');
+      row.className = 'mt-1 truncate rounded-theme bg-theme-tertiary px-2 py-1';
+      row.textContent = `${item.kind === 'directory' ? '📁' : '📄'} ${item.name}`;
+      preview.appendChild(row);
+    }
+    if (group.length > 3) {
+      const remaining = document.createElement('div');
+      remaining.className = 'px-2 pt-1 text-xs text-theme-secondary';
+      remaining.textContent = `Ещё ${group.length - 3}`;
+      preview.appendChild(remaining);
+    }
+    document.body.appendChild(preview);
+    event.dataTransfer.setDragImage(preview, 12, 12);
+    requestAnimationFrame(() => preview.remove());
+  }
+
+  function handleFileDragStart(event: React.DragEvent, itemId: string, name: string) {
+    handleItemDragStart(event, 'file', itemId, name);
+  }
+
+  function handleDirectoryDragStart(event: React.DragEvent, itemId: string, name: string) {
+    handleItemDragStart(event, 'directory', itemId, name);
+  }
+
+  async function handleFolderDrop(e: React.DragEvent, folderId: string) {
+    const fileId = e.dataTransfer.getData('application/x-sharedspace-file-id');
+    const fileName = e.dataTransfer.getData('application/x-sharedspace-file-name');
+    const dirId = e.dataTransfer.getData('application/x-sharedspace-dir-id');
+    const dirName = e.dataTransfer.getData('application/x-sharedspace-dir-name');
+
+    if (batchBusy || batchModal || (!fileId && !dirId)) return;
+    const group = getExplorerDragGroup(
+      dirId ? { kind: 'directory', id: dirId } : { kind: 'file', id: fileId },
+      selectedItems,
+    );
+    if (group.length > 0) {
+      if (group.some((item) => item.kind === 'directory' && item.id === folderId)) {
+        showToast('Выберите папку вне выделения', 'error');
+      } else if (canMoveSelected) {
+        await mutateSelected('move', folderId);
+      } else {
+        showToast('Недостаточно прав для перемещения выделенных элементов', 'error');
+      }
+      return;
+    }
+
+    if (dirId) {
+      if (!accessToken || !actualId || dirId === folderId) return;
       try {
-        await moveFile(accessToken, fileId, folderId);
+        await updateDirectory(accessToken, dirId, { parent_id: folderId });
         await loadDirectory(actualId, true);
         let undoing = false;
-        showToast(`Файл «${fileName}» перемещён`, 'move', 'Отменить', async () => {
+        showToast(`Папка «${dirName}» перемещена`, 'move', 'Отменить', async () => {
           if (undoing || isUndoingRef.current) return;
           undoing = true;
           isUndoingRef.current = true;
           try {
-            await moveFile(accessToken, fileId, actualId);
+            await updateDirectory(accessToken, dirId, { parent_id: actualId });
             await loadDirectory(actualId, true);
-            showToast(`Файл «${fileName}» возвращён`, 'success');
+            showToast(`Папка «${dirName}» возвращена`, 'success');
           } catch (err) {
             const message = err instanceof Error ? err.message : 'Не удалось отменить перемещение';
             showToast(message, 'error');
@@ -804,13 +921,64 @@ const DirectoryPage: React.FC = () => {
           }
         });
       } catch (err) {
-        console.error('Failed to move file via drag & drop:', err);
-        const message = err instanceof Error ? err.message : 'Не удалось переместить файл';
+        console.error('Failed to move directory via drag & drop:', err);
+        const message = err instanceof Error ? err.message : 'Не удалось переместить папку';
         showToast(message, 'error');
       }
-    },
-    [accessToken, actualId, loadDirectory, showToast],
-  );
+      return;
+    }
+
+    if (!fileId || !accessToken || !actualId) return;
+
+    try {
+      await moveFile(accessToken, fileId, folderId);
+      await loadDirectory(actualId, true);
+      let undoing = false;
+      showToast(`Файл «${fileName}» перемещён`, 'move', 'Отменить', async () => {
+        if (undoing || isUndoingRef.current) return;
+        undoing = true;
+        isUndoingRef.current = true;
+        try {
+          await moveFile(accessToken, fileId, actualId);
+          await loadDirectory(actualId, true);
+          showToast(`Файл «${fileName}» возвращён`, 'success');
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Не удалось отменить перемещение';
+          showToast(message, 'error');
+        } finally {
+          isUndoingRef.current = false;
+        }
+      });
+    } catch (err) {
+      console.error('Failed to move file via drag & drop:', err);
+      const message = err instanceof Error ? err.message : 'Не удалось переместить файл';
+      showToast(message, 'error');
+    }
+  }
+
+  async function downloadSelected() {
+    if (!accessToken || batchBusy || !canDownloadSelected) return;
+    setBatchBusy(true);
+    const scope = activeScope.current;
+    const controller = new AbortController();
+    if (selectedItems.length !== 1 || selectedItems[0].kind !== 'file') {
+      archiveController.current = controller;
+    }
+    try {
+      if (selectedItems.length === 1 && selectedItems[0].kind === 'file') {
+        await handleDownload(selectedItems[0].id);
+      } else {
+        await downloadExplorerArchive(accessToken, selectedItems, controller.signal);
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        showToast(err instanceof Error ? err.message : 'Не удалось скачать архив', 'error');
+      }
+    } finally {
+      if (archiveController.current === controller) archiveController.current = undefined;
+      if (activeScope.current === scope) setBatchBusy(false);
+    }
+  }
 
   const renderBreadcrumbs = () => {
     if (isLoadingShared) {
@@ -960,8 +1128,262 @@ const DirectoryPage: React.FC = () => {
   };
   const titleName = isPersonal ? 'Личное хранилище' : directoryContents.name;
 
+  const renderFolder = (folder: Directory) =>
+    isAudioDirectory || viewMode === 'grid' ? (
+      <FolderGridItem
+        showProperties
+        key={folder.id}
+        id={folder.id}
+        sizeBytes={folder.size_bytes}
+        name={folder.name}
+        coverUrl={folder.cover_url}
+        isMusicRoot={folder.is_music_root}
+        isPlaylist={folder.purpose === 'audio' && !folder.is_music_root}
+        onCover={
+          folder.purpose === 'audio' && (folder.permissions?.upload ?? perms?.upload)
+            ? () => setCoverTarget({ id: folder.id, url: folder.cover_url })
+            : undefined
+        }
+        to={`/directories/${folder.id}`}
+        hasShareLinks={folder.has_share_links}
+        onRename={
+          !folder.is_music_root && (folder.permissions?.rename ?? perms?.rename)
+            ? (id: string) => {
+                const f = filteredSubdirectories.find((d) => d.id === id);
+                if (f) setRenameState({ id: f.id, name: f.name, type: 'directory' });
+              }
+            : undefined
+        }
+        onMove={
+          !folder.is_music_root && (folder.permissions?.delete ?? perms?.delete)
+            ? handleMoveDirectory
+            : undefined
+        }
+        onDelete={
+          !folder.is_music_root &&
+          (folder.permissions?.delete ?? perms?.delete) &&
+          !checkIsShared(folder.id)
+            ? handleDeleteFolder
+            : undefined
+        }
+        onShare={
+          folder.is_music_root
+            ? undefined
+            : (id) => {
+                const f = filteredSubdirectories.find((d) => d.id === id);
+                if (f)
+                  setShareModalState({
+                    itemId: f.id,
+                    itemName: f.name,
+                    itemType: 'directory',
+                  });
+              }
+        }
+        onDrop={handleFolderDrop}
+        onDragStart={folder.is_music_root ? undefined : handleDirectoryDragStart}
+      />
+    ) : (
+      <FolderItem
+        showProperties
+        key={folder.id}
+        id={folder.id}
+        name={folder.name}
+        coverUrl={folder.cover_url}
+        isMusicRoot={folder.is_music_root}
+        isPlaylist={folder.purpose === 'audio' && !folder.is_music_root}
+        onCover={
+          folder.purpose === 'audio' && (folder.permissions?.upload ?? perms?.upload)
+            ? () => setCoverTarget({ id: folder.id, url: folder.cover_url })
+            : undefined
+        }
+        sizeBytes={folder.size_bytes}
+        to={`/directories/${folder.id}`}
+        hasShareLinks={folder.has_share_links}
+        onRename={
+          !folder.is_music_root && (folder.permissions?.rename ?? perms?.rename)
+            ? (id: string) => {
+                const f = filteredSubdirectories.find((d) => d.id === id);
+                if (f) setRenameState({ id: f.id, name: f.name, type: 'directory' });
+              }
+            : undefined
+        }
+        onMove={
+          !folder.is_music_root && (folder.permissions?.delete ?? perms?.delete)
+            ? handleMoveDirectory
+            : undefined
+        }
+        onDelete={
+          !folder.is_music_root &&
+          (folder.permissions?.delete ?? perms?.delete) &&
+          !checkIsShared(folder.id)
+            ? handleDeleteFolder
+            : undefined
+        }
+        onShare={
+          folder.is_music_root
+            ? undefined
+            : (id) => {
+                const f = filteredSubdirectories.find((d) => d.id === id);
+                if (f)
+                  setShareModalState({
+                    itemId: f.id,
+                    itemName: f.name,
+                    itemType: 'directory',
+                  });
+              }
+        }
+        onDrop={handleFolderDrop}
+        onDragStart={folder.is_music_root ? undefined : handleDirectoryDragStart}
+      />
+    );
+  const renderFile = (file: (typeof formattedFiles)[number]) =>
+    !isAudioDirectory && viewMode === 'grid' ? (
+      <FileGridItem
+        showProperties
+        key={file.id}
+        id={file.id}
+        name={file.name}
+        coverUrl={isAudioDirectory ? (file.coverUrl ?? directoryContents.cover_url) : undefined}
+        size={file.size}
+        type={file.type}
+        to={`/files/${file.id}`}
+        isFavorite={file.isFavorite}
+        hasShareLinks={file.has_share_links}
+        onToggleFavorite={handleToggleFavorite}
+        onRename={
+          perms?.rename
+            ? (id: string) => {
+                const f = allFiles.find((d) => d.id === id);
+                if (f)
+                  setRenameState({
+                    id: f.id,
+                    name: f.filename,
+                    extension: f.extension,
+                    type: 'file',
+                  });
+              }
+            : undefined
+        }
+        onDelete={perms?.delete ? handleDeleteFile : undefined}
+        onMove={handleMoveFile}
+        onDownload={handleDownload}
+        onConvert={handleConvert}
+        onShare={(id) => {
+          const f = formattedFiles.find((d) => d.id === id);
+          if (f)
+            setShareModalState({
+              itemId: f.id,
+              itemName: f.name,
+              itemType: 'file',
+            });
+        }}
+        onDragStart={handleFileDragStart}
+      />
+    ) : (
+      <FileItem
+        showProperties
+        key={file.id}
+        id={file.id}
+        name={file.name}
+        coverUrl={isAudioDirectory ? (file.coverUrl ?? directoryContents.cover_url) : undefined}
+        date={file.date}
+        size={file.size}
+        type={file.type}
+        to={`/files/${file.id}`}
+        onPlaybackToggle={
+          isAudioDirectory && file.type === 'audio'
+            ? () => void startTrack(file.id, true)
+            : undefined
+        }
+        playbackSelected={playbackTrackId === file.id}
+        playing={playbackActive && playbackTrackId === file.id}
+        isFavorite={file.isFavorite}
+        hasShareLinks={file.has_share_links}
+        onToggleFavorite={handleToggleFavorite}
+        onRename={
+          perms?.rename
+            ? (id: string) => {
+                const f = allFiles.find((d) => d.id === id);
+                if (f)
+                  setRenameState({
+                    id: f.id,
+                    name: f.filename,
+                    extension: f.extension,
+                    type: 'file',
+                  });
+              }
+            : undefined
+        }
+        onDelete={perms?.delete ? handleDeleteFile : undefined}
+        onMove={handleMoveFile}
+        onDownload={handleDownload}
+        onConvert={handleConvert}
+        onShare={(id) => {
+          const f = formattedFiles.find((d) => d.id === id);
+          if (f)
+            setShareModalState({
+              itemId: f.id,
+              itemName: f.name,
+              itemType: 'file',
+            });
+        }}
+        onDragStart={handleFileDragStart}
+      />
+    );
+
+  function renderExplorerItem(
+    kind: ExplorerEntry['kind'],
+    itemId: string,
+    name: string,
+    content: React.ReactNode,
+  ) {
+    const key = kind + ':' + itemId;
+    const selected = selection.selected.has(key);
+    return (
+      <div
+        key={key}
+        data-explorer-item={key}
+        className={cn(
+          'group/explorer relative min-w-0 select-none rounded-theme [&_a]:[-webkit-touch-callout:none]',
+          viewMode === 'list' && 'pl-8',
+          selected &&
+            'outline outline-2 -outline-offset-2 outline-brand after:pointer-events-none after:absolute after:inset-0 after:rounded-theme after:bg-brand/10',
+        )}
+      >
+        <button
+          type="button"
+          aria-label={`Выбор: «${name}»`}
+          aria-pressed={selected}
+          disabled={batchBusy}
+          onClick={(event) =>
+            selection.select(key, event.shiftKey, !event.shiftKey || event.ctrlKey || event.metaKey)
+          }
+          className={cn(
+            'absolute left-1 z-10 h-6 w-6 rounded-theme border text-xs focus:opacity-100',
+            viewMode === 'list' ? 'top-1/2 -translate-y-1/2' : 'top-1',
+            selected
+              ? 'border-brand bg-brand text-theme-on-brand'
+              : 'border-theme bg-theme-secondary text-theme-primary',
+            !selected && selectedItems.length === 0 && 'opacity-0 group-hover/explorer:opacity-100',
+          )}
+        >
+          {selected ? '✓' : '+'}
+        </button>
+        {content}
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col flex-1" onContextMenu={handleContextMenu}>
+    <ExplorerSurface
+      disabled={batchBusy || !!batchModal || isAudioDirectory}
+      hasSelection={selectedItems.length > 0}
+      onSelect={selection.select}
+      onClear={selection.clear}
+      onSelectAll={() => selection.replace(explorerKeys)}
+      onSelectBox={selection.replace}
+      onContextMenu={handleContextMenu}
+    >
       <SEOHead
         title={titleName}
         description={
@@ -1100,247 +1522,148 @@ const DirectoryPage: React.FC = () => {
               </p>
             </div>
           </div>
-        ) : (
+        ) : isAudioDirectory ? (
           <div className="space-y-6">
             {filteredSubdirectories.length > 0 && (
               <ItemGroup
-                title={isAudioDirectory ? 'Плейлисты' : 'Папки'}
-                viewMode={isAudioDirectory ? 'grid' : viewMode}
+                title="Плейлисты"
+                viewMode="grid"
                 hasMore={hasMoreDirs}
                 isLoadingMore={isLoadingMoreDirs}
                 sentinelRef={dirsSentinelRef}
               >
-                {filteredSubdirectories.map((folder) =>
-                  isAudioDirectory || viewMode === 'grid' ? (
-                    <FolderGridItem
-                      showProperties
-                      key={folder.id}
-                      id={folder.id}
-                      sizeBytes={folder.size_bytes}
-                      name={folder.name}
-                      coverUrl={folder.cover_url}
-                      isMusicRoot={folder.is_music_root}
-                      isPlaylist={folder.purpose === 'audio' && !folder.is_music_root}
-                      onCover={
-                        folder.purpose === 'audio' && (folder.permissions?.upload ?? perms?.upload)
-                          ? () => setCoverTarget({ id: folder.id, url: folder.cover_url })
-                          : undefined
-                      }
-                      to={`/directories/${folder.id}`}
-                      hasShareLinks={folder.has_share_links}
-                      onRename={
-                        !folder.is_music_root && (folder.permissions?.rename ?? perms?.rename)
-                          ? (id: string) => {
-                              const f = filteredSubdirectories.find((d) => d.id === id);
-                              if (f) setRenameState({ id: f.id, name: f.name, type: 'directory' });
-                            }
-                          : undefined
-                      }
-                      onMove={
-                        !folder.is_music_root && (folder.permissions?.delete ?? perms?.delete)
-                          ? handleMoveDirectory
-                          : undefined
-                      }
-                      onDelete={
-                        !folder.is_music_root &&
-                        (folder.permissions?.delete ?? perms?.delete) &&
-                        !checkIsShared(folder.id)
-                          ? handleDeleteFolder
-                          : undefined
-                      }
-                      onShare={
-                        folder.is_music_root
-                          ? undefined
-                          : (id) => {
-                              const f = filteredSubdirectories.find((d) => d.id === id);
-                              if (f)
-                                setShareModalState({
-                                  itemId: f.id,
-                                  itemName: f.name,
-                                  itemType: 'directory',
-                                });
-                            }
-                      }
-                      onDrop={handleFolderDrop}
-                      onDragStart={folder.is_music_root ? undefined : handleDirectoryDragStart}
-                    />
-                  ) : (
-                    <FolderItem
-                      showProperties
-                      key={folder.id}
-                      id={folder.id}
-                      name={folder.name}
-                      coverUrl={folder.cover_url}
-                      isMusicRoot={folder.is_music_root}
-                      isPlaylist={folder.purpose === 'audio' && !folder.is_music_root}
-                      onCover={
-                        folder.purpose === 'audio' && (folder.permissions?.upload ?? perms?.upload)
-                          ? () => setCoverTarget({ id: folder.id, url: folder.cover_url })
-                          : undefined
-                      }
-                      sizeBytes={folder.size_bytes}
-                      to={`/directories/${folder.id}`}
-                      hasShareLinks={folder.has_share_links}
-                      onRename={
-                        !folder.is_music_root && (folder.permissions?.rename ?? perms?.rename)
-                          ? (id: string) => {
-                              const f = filteredSubdirectories.find((d) => d.id === id);
-                              if (f) setRenameState({ id: f.id, name: f.name, type: 'directory' });
-                            }
-                          : undefined
-                      }
-                      onMove={
-                        !folder.is_music_root && (folder.permissions?.delete ?? perms?.delete)
-                          ? handleMoveDirectory
-                          : undefined
-                      }
-                      onDelete={
-                        !folder.is_music_root &&
-                        (folder.permissions?.delete ?? perms?.delete) &&
-                        !checkIsShared(folder.id)
-                          ? handleDeleteFolder
-                          : undefined
-                      }
-                      onShare={
-                        folder.is_music_root
-                          ? undefined
-                          : (id) => {
-                              const f = filteredSubdirectories.find((d) => d.id === id);
-                              if (f)
-                                setShareModalState({
-                                  itemId: f.id,
-                                  itemName: f.name,
-                                  itemType: 'directory',
-                                });
-                            }
-                      }
-                      onDrop={handleFolderDrop}
-                      onDragStart={folder.is_music_root ? undefined : handleDirectoryDragStart}
-                    />
-                  ),
-                )}
+                {filteredSubdirectories.map(renderFolder)}
               </ItemGroup>
             )}
-
-            {allFiles.length > 0 && (
+            {formattedFiles.length > 0 && (
               <ItemGroup
-                title={isAudioDirectory ? 'Треки' : 'Файлы'}
-                viewMode={isAudioDirectory ? 'list' : viewMode}
+                title="Треки"
+                viewMode="list"
                 hasMore={hasMoreFiles}
                 isLoadingMore={isLoadingMoreFiles}
                 sentinelRef={filesSentinelRef}
               >
-                {formattedFiles.map((file) =>
-                  !isAudioDirectory && viewMode === 'grid' ? (
-                    <FileGridItem
-                      showProperties
-                      key={file.id}
-                      id={file.id}
-                      name={file.name}
-                      coverUrl={
-                        isAudioDirectory
-                          ? (file.coverUrl ?? directoryContents.cover_url)
-                          : undefined
-                      }
-                      size={file.size}
-                      type={file.type}
-                      to={`/files/${file.id}`}
-                      isFavorite={file.isFavorite}
-                      hasShareLinks={file.has_share_links}
-                      onToggleFavorite={handleToggleFavorite}
-                      onRename={
-                        perms?.rename
-                          ? (id: string) => {
-                              const f = allFiles.find((d) => d.id === id);
-                              if (f)
-                                setRenameState({
-                                  id: f.id,
-                                  name: f.filename,
-                                  extension: f.extension,
-                                  type: 'file',
-                                });
-                            }
-                          : undefined
-                      }
-                      onDelete={perms?.delete ? handleDeleteFile : undefined}
-                      onMove={handleMoveFile}
-                      onDownload={handleDownload}
-                      onConvert={handleConvert}
-                      onShare={(id) => {
-                        const f = formattedFiles.find((d) => d.id === id);
-                        if (f)
-                          setShareModalState({
-                            itemId: f.id,
-                            itemName: f.name,
-                            itemType: 'file',
-                          });
-                      }}
-                      onDragStart={handleFileDragStart}
-                    />
-                  ) : (
-                    <FileItem
-                      showProperties
-                      key={file.id}
-                      id={file.id}
-                      name={file.name}
-                      coverUrl={
-                        isAudioDirectory
-                          ? (file.coverUrl ?? directoryContents.cover_url)
-                          : undefined
-                      }
-                      date={file.date}
-                      size={file.size}
-                      type={file.type}
-                      to={`/files/${file.id}`}
-                      onPlaybackToggle={
-                        isAudioDirectory && file.type === 'audio'
-                          ? () => void startTrack(file.id, true)
-                          : undefined
-                      }
-                      playbackSelected={playbackTrackId === file.id}
-                      playing={playbackActive && playbackTrackId === file.id}
-                      isFavorite={file.isFavorite}
-                      hasShareLinks={file.has_share_links}
-                      onToggleFavorite={handleToggleFavorite}
-                      onRename={
-                        perms?.rename
-                          ? (id: string) => {
-                              const f = allFiles.find((d) => d.id === id);
-                              if (f)
-                                setRenameState({
-                                  id: f.id,
-                                  name: f.filename,
-                                  extension: f.extension,
-                                  type: 'file',
-                                });
-                            }
-                          : undefined
-                      }
-                      onDelete={perms?.delete ? handleDeleteFile : undefined}
-                      onMove={handleMoveFile}
-                      onDownload={handleDownload}
-                      onConvert={handleConvert}
-                      onShare={(id) => {
-                        const f = formattedFiles.find((d) => d.id === id);
-                        if (f)
-                          setShareModalState({
-                            itemId: f.id,
-                            itemName: f.name,
-                            itemType: 'file',
-                          });
-                      }}
-                      onDragStart={handleFileDragStart}
-                    />
-                  ),
-                )}
+                {formattedFiles.map(renderFile)}
               </ItemGroup>
+            )}
+          </div>
+        ) : (
+          <div
+            data-explorer-background
+            className="space-y-3 rounded-theme border border-theme bg-theme-secondary p-4 shadow-theme-card"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span aria-live="polite" className="mr-2 text-sm text-theme-secondary">
+                {selectedItems.length ? `Выбрано: ${selectedItems.length}` : 'Файлы и папки'}
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={batchBusy}
+                onClick={() => selection.replace(explorerKeys)}
+              >
+                Выбрать всё загруженное
+              </Button>
+              {selectedItems.length > 0 && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={batchBusy || !canMoveSelected}
+                    onClick={() => setBatchModal('move')}
+                  >
+                    Переместить
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={batchBusy || !canDownloadSelected}
+                    onClick={() => void downloadSelected()}
+                  >
+                    Скачать
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={batchBusy || !canTrashSelected}
+                    onClick={() => setBatchModal('trash')}
+                  >
+                    В корзину
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={batchBusy}
+                    onClick={selection.clear}
+                  >
+                    Снять выделение
+                  </Button>
+                </>
+              )}
+              {batchBusy && archiveController.current && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => archiveController.current?.abort()}
+                >
+                  Отменить скачивание
+                </Button>
+              )}
+            </div>
+            <div
+              className={
+                viewMode === 'grid'
+                  ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
+                  : 'space-y-1'
+              }
+            >
+              {filteredSubdirectories.map((item) =>
+                renderExplorerItem('directory', item.id, item.name, renderFolder(item)),
+              )}
+              {formattedFiles.map((item) =>
+                renderExplorerItem('file', item.id, item.name, renderFile(item)),
+              )}
+            </div>
+            {hasMoreDirs && <div ref={dirsSentinelRef} className="h-2" />}
+            {hasMoreFiles && <div ref={filesSentinelRef} className="h-2" />}
+            {(isLoadingMoreDirs || isLoadingMoreFiles) && (
+              <p role="status" className="text-sm text-theme-muted">
+                Загрузка…
+              </p>
             )}
           </div>
         )}
       </div>
+      <div className="min-h-16 flex-1" data-explorer-background={!isAudioDirectory || undefined} />
 
-      {/* Заполнитель для ПКМ в пустом пространстве */}
-      <div className="flex-1" />
+      <ConfirmModal
+        isOpen={batchModal === 'trash'}
+        onClose={() => {
+          if (!batchBusy) closeBatchModal();
+        }}
+        onConfirm={() => void mutateSelected('trash')}
+        isConfirming={batchBusy}
+        title={`Отправить в корзину? Выбрано: ${selectedItems.length}`}
+        description="Элементы можно восстановить из корзины."
+        confirmLabel="В корзину"
+      />
+      {batchModal === 'move' && (
+        <MoveFileModal
+          isOpen
+          onClose={closeBatchModal}
+          fileId=""
+          fileName=""
+          currentDirectoryId={actualId || ''}
+          batch={{
+            count: selectedItems.length,
+            hasFiles: selectedItems.some((item) => item.kind === 'file'),
+            folderIds: selectedItems
+              .filter((item) => item.kind === 'directory')
+              .map((item) => item.id),
+            move: (destination) => mutateSelected('move', destination),
+          }}
+        />
+      )}
 
       <ContextMenu isOpen={!!contextMenuPos} onClose={closeContextMenu} position={contextMenuPos}>
         <div>
@@ -1596,7 +1919,7 @@ const DirectoryPage: React.FC = () => {
           extension={convertFileData.extension}
         />
       )}
-    </div>
+    </ExplorerSurface>
   );
 };
 

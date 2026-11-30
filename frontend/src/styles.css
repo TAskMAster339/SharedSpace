@@ -187,6 +187,11 @@
     background-color: var(--brand);
   }
 
+  .explorer-marquee {
+    border: 1px solid var(--brand);
+    background-color: color-mix(in srgb, var(--brand) 30%, transparent);
+  }
+
   .bg-brand-hover {
     background-color: var(--brand-hover);
   }

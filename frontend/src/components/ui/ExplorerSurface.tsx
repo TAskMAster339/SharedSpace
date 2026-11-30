@@ -1,0 +1,241 @@
+import React, { useEffect, useRef, useState } from 'react';
+
+interface Props {
+  children: React.ReactNode;
+  hasSelection: boolean;
+  onSelect: (key: string, range?: boolean, toggle?: boolean) => void;
+  onClear: () => void;
+  onSelectAll: () => void;
+  onSelectBox: (keys: string[]) => void;
+  disabled: boolean;
+  onContextMenu?: React.MouseEventHandler<HTMLDivElement>;
+}
+
+type Point = { x: number; y: number };
+type Box = { left: number; top: number; width: number; height: number };
+
+function itemKey(target: EventTarget) {
+  return (target as HTMLElement).closest<HTMLElement>('[data-explorer-item]')?.dataset.explorerItem;
+}
+
+function itemLink(target: EventTarget) {
+  const element = target as HTMLElement;
+  if (element.closest('button, input, [role="menuitem"]')) return null;
+  return (
+    element.closest<HTMLAnchorElement>('a[href]') ??
+    element.closest('[data-explorer-item]')?.querySelector<HTMLAnchorElement>('a[href]')
+  );
+}
+
+export function ExplorerSurface({
+  children,
+  hasSelection,
+  onSelect,
+  onClear,
+  onSelectAll,
+  onSelectBox,
+  disabled,
+  onContextMenu,
+}: Props) {
+  const touchStart = useRef<Point | undefined>(undefined);
+  const touchTimer = useRef<number | undefined>(undefined);
+  const touchClick = useRef(false);
+  const held = useRef(false);
+  const start = useRef<Point | undefined>(undefined);
+  const dragged = useRef(false);
+  const [box, setBox] = useState<Box>();
+
+  function stopHold() {
+    window.clearTimeout(touchTimer.current);
+    touchStart.current = undefined;
+  }
+
+  useEffect(() => () => window.clearTimeout(touchTimer.current), []);
+
+  return (
+    <div
+      className="relative flex flex-1 flex-col focus:outline-none"
+      tabIndex={disabled ? undefined : -1}
+      onContextMenu={onContextMenu}
+      onPointerDownCapture={(event) => {
+        if (event.pointerType === 'mouse') {
+          touchClick.current = false;
+          dragged.current = false;
+        }
+        if (disabled) return;
+        const key = itemKey(event.target);
+        if (
+          event.pointerType === 'mouse' &&
+          event.button === 0 &&
+          !key &&
+          (event.target as HTMLElement).closest('[data-explorer-background]') &&
+          !(event.target as HTMLElement).closest('button, input, a, [role="menuitem"]')
+        ) {
+          start.current = { x: event.clientX, y: event.clientY };
+          event.preventDefault();
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+        }
+        if (event.pointerType !== 'touch' || !key || !itemLink(event.target)) return;
+        event.stopPropagation();
+        stopHold();
+        touchClick.current = true;
+        held.current = false;
+        touchStart.current = { x: event.clientX, y: event.clientY };
+        touchTimer.current = window.setTimeout(() => {
+          held.current = true;
+          onSelect(key, false, true);
+        }, 500);
+      }}
+      onPointerMove={(event) => {
+        const touch = touchStart.current;
+        if (touch && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 8) stopHold();
+        const origin = start.current;
+        if (!origin) return;
+        if (
+          !dragged.current &&
+          Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < 5
+        ) {
+          return;
+        }
+        dragged.current = true;
+        const left = Math.min(origin.x, event.clientX);
+        const top = Math.min(origin.y, event.clientY);
+        const width = Math.abs(origin.x - event.clientX);
+        const height = Math.abs(origin.y - event.clientY);
+        setBox({ left, top, width, height });
+        const hits = Array.from(
+          event.currentTarget.querySelectorAll<HTMLElement>('[data-explorer-item]'),
+        )
+          .filter((item) => {
+            const rect = item.getBoundingClientRect();
+            return (
+              rect.left <= left + width &&
+              rect.right >= left &&
+              rect.top <= top + height &&
+              rect.bottom >= top
+            );
+          })
+          .map((item) => item.dataset.explorerItem!);
+        onSelectBox(hits);
+      }}
+      onPointerUp={(event) => {
+        stopHold();
+        if (!start.current) return;
+        start.current = undefined;
+        setBox(undefined);
+        if (!dragged.current) onClear();
+        event.currentTarget.focus({ preventScroll: true });
+      }}
+      onPointerCancel={() => {
+        stopHold();
+        start.current = undefined;
+        dragged.current = false;
+        setBox(undefined);
+      }}
+      onContextMenuCapture={(event) => {
+        if (!touchClick.current || !itemKey(event.target)) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onClickCapture={(event) => {
+        if (dragged.current && event.detail > 0) {
+          dragged.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        const key = itemKey(event.target);
+        if (!key) {
+          if (
+            !disabled &&
+            (event.target as HTMLElement).closest('[data-explorer-background]') &&
+            !(event.target as HTMLElement).closest('button, input, a')
+          ) {
+            onClear();
+            event.currentTarget.focus({ preventScroll: true });
+          }
+          return;
+        }
+        const link = itemLink(event.target);
+        if (!link) return;
+        if (event.detail === 0) {
+          if (disabled) event.preventDefault();
+          return;
+        }
+        const touch =
+          touchClick.current || (event.nativeEvent as PointerEvent).pointerType === 'touch';
+        if (touch && !held.current && !hasSelection && !disabled) {
+          if (!link.contains(event.target as Node)) link.click();
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        if (disabled || (touch && held.current)) return;
+        if (!touch && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.detail > 1)
+          return;
+        if (!touch) link.focus({ preventScroll: true });
+        onSelect(key, event.shiftKey, touch || event.ctrlKey || event.metaKey);
+      }}
+      onDoubleClickCapture={(event) => {
+        const link = itemLink(event.target);
+        if (
+          disabled ||
+          touchClick.current ||
+          !link ||
+          !itemKey(event.target) ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey
+        ) {
+          return;
+        }
+        link.focus();
+        link.click();
+      }}
+      onKeyDown={(event) => {
+        if (
+          disabled ||
+          (event.target as HTMLElement).closest(
+            'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]',
+          )
+        ) {
+          return;
+        }
+        const key = itemKey(event.target);
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+          event.preventDefault();
+          onSelectAll();
+        } else if (event.key === 'Escape' && hasSelection && !event.defaultPrevented) {
+          onClear();
+        } else if (event.key === ' ' && key && itemLink(event.target)) {
+          event.preventDefault();
+          onSelect(key, event.shiftKey, !event.shiftKey || event.ctrlKey || event.metaKey);
+        }
+      }}
+    >
+      {!disabled && (
+        <>
+          <div
+            aria-hidden
+            data-explorer-background
+            className="absolute inset-y-0 right-full w-screen"
+          />
+          <div
+            aria-hidden
+            data-explorer-background
+            className="absolute inset-y-0 left-full w-screen"
+          />
+        </>
+      )}
+      {children}
+      {box && (
+        <div
+          aria-hidden
+          data-testid="explorer-marquee"
+          className="explorer-marquee pointer-events-none fixed z-40"
+          style={box}
+        />
+      )}
+    </div>
+  );
+}
