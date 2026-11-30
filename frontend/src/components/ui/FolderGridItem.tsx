@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Folder, FolderOpen, ListMusic, AudioLines } from 'lucide-react';
+import { Folder, Images, ListMusic, AudioLines } from 'lucide-react';
 import { GridItemCaption } from './GridItemCaption';
 import { ItemStatusBadges } from './ItemStatusBadges';
 import { useGridItemMenu } from './useGridItemMenu';
@@ -58,7 +58,7 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
     : isPlaylist
       ? ListMusic
       : isPhotoFolder
-        ? FolderOpen
+        ? Images
         : Folder;
   const [isDragOver, setIsDragOver] = useState(false);
   const dragCounter = useRef(0);
@@ -139,7 +139,7 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
           <FolderIcon
             size={64}
             strokeWidth={1.5}
-            className={isMusicRoot ? 'text-brand' : undefined}
+            className={isMusicRoot || isPhotoFolder ? 'text-brand' : undefined}
           />
         )}
         <ItemStatusBadges grid shared={hasShareLinks} />

@@ -100,7 +100,9 @@ export const Modal: React.FC<ModalProps> = ({
         onContextMenu={preventModalContextMenu}
         aria-labelledby={titleId}
         {...{ closedby: 'any' }}
-        onClose={onClose}
+        onClose={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
         className={cn(
           panelClassName,
           'm-auto w-[calc(100%_-_2rem)] p-0 open:flex overscroll-contain backdrop:bg-black/50 backdrop:overflow-hidden backdrop:overscroll-contain',

@@ -32,6 +32,7 @@ import { useAuthStore } from '../../store/authStore';
 
 interface ShareLinkModalProps {
   isOpen: boolean;
+  native?: boolean;
   onClose: () => void;
   itemId: string;
   itemName: string;
@@ -89,6 +90,7 @@ function isExpired(dateStr: string | null): boolean {
 
 export const ShareLinkModal: React.FC<ShareLinkModalProps> = ({
   isOpen,
+  native,
   onClose,
   itemId,
   itemName,
@@ -238,7 +240,13 @@ export const ShareLinkModal: React.FC<ShareLinkModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Ссылки общего доступа" maxWidth="lg">
+    <Modal
+      native={native}
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Ссылки общего доступа"
+      maxWidth="lg"
+    >
       <div className="flex items-center gap-2 mb-5 p-3 bg-theme-tertiary rounded-theme border border-theme">
         {isFile ? (
           <Link2 size={16} className="text-theme-muted shrink-0" />
@@ -482,6 +490,7 @@ export const ShareLinkModal: React.FC<ShareLinkModalProps> = ({
       </div>
 
       <EditShareLinkModal
+        native={native}
         isOpen={editingLink !== null}
         onClose={() => setEditingLink(null)}
         link={editingLink}

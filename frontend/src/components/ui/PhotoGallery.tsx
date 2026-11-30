@@ -38,7 +38,6 @@ function PhotoTile({
 }) {
   const tile = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState(photo.cover_url ?? photo.url);
-  const [shape, setShape] = useState('square');
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -82,7 +81,6 @@ function PhotoTile({
       ref={tile}
       type="button"
       className="photo-gallery__tile"
-      data-shape={shape}
       onClick={onOpen}
       aria-label={photo.filename}
       title={photo.filename}
@@ -94,10 +92,6 @@ function PhotoTile({
           loading="lazy"
           decoding="async"
           draggable={false}
-          onLoad={({ currentTarget: img }) => {
-            const ratio = img.naturalWidth / img.naturalHeight;
-            setShape(ratio > 1.35 ? 'wide' : ratio < 0.8 ? 'tall' : 'square');
-          }}
           onError={() => {
             if (photo.url && preview !== photo.url) setPreview(photo.url);
             else setFailed(true);
@@ -205,14 +199,7 @@ function PhotoViewer({
             </button>
           )}
           {onShare && (
-            <button
-              type="button"
-              aria-label="Поделиться"
-              onClick={() => {
-                onClose();
-                onShare(photo);
-              }}
-            >
+            <button type="button" aria-label="Поделиться" onClick={() => onShare(photo)}>
               <Share2 size={20} />
             </button>
           )}

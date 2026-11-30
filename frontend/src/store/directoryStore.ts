@@ -6,6 +6,7 @@ export type DirectorySection = 'personal' | 'shared' | null;
 interface DirectoryState {
   personalStorageId: string;
   musicDirectoryId?: string;
+  photoDirectoryId?: string;
   isLoading: boolean;
   // В каком разделе находится открытая директория: личное хранилище или общая.
   // Определить это по URL нельзя (обе — /directories/<id>), поэтому значение
@@ -31,17 +32,28 @@ export const useDirectoryStore = create<DirectoryState>((set) => ({
       set({
         personalStorageId: rootId,
         musicDirectoryId: contents.subdirectories.find((directory) => directory.is_music_root)?.id,
+        photoDirectoryId: contents.subdirectories.find((directory) => directory.is_photo_root)?.id,
         isLoading: false,
       });
     } catch (error) {
       console.error('Failed to get root directory:', error);
       localStorage.removeItem('rootDirectoryId');
-      set({ personalStorageId: 'personal', musicDirectoryId: undefined, isLoading: false });
+      set({
+        personalStorageId: 'personal',
+        musicDirectoryId: undefined,
+        photoDirectoryId: undefined,
+        isLoading: false,
+      });
     }
   },
 
   reset: () => {
-    set({ personalStorageId: 'personal', musicDirectoryId: undefined, isLoading: true });
+    set({
+      personalStorageId: 'personal',
+      musicDirectoryId: undefined,
+      photoDirectoryId: undefined,
+      isLoading: true,
+    });
     localStorage.removeItem('rootDirectoryId');
   },
 }));

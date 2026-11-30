@@ -61,6 +61,7 @@ const FavoritesPage: React.FC = () => {
   const [shareModalState, setShareModalState] = useState<{
     itemId: string;
     itemName: string;
+    fromViewer?: boolean;
   } | null>(null);
   const [renameState, setRenameState] = useState<{
     id: string;
@@ -358,7 +359,9 @@ const FavoritesPage: React.FC = () => {
             token={accessToken}
             favorites={new Set(files.map((file) => file.id))}
             onFavorite={handleToggleFavorite}
-            onShare={(photo) => setShareModalState({ itemId: photo.id, itemName: photo.filename })}
+            onShare={(photo) =>
+              setShareModalState({ itemId: photo.id, itemName: photo.filename, fromViewer: true })
+            }
           />
           {hasMore && <div ref={sentinelRef} />}
           {isLoadingMore && <p role="status">Загрузка фотографий…</p>}
@@ -501,7 +504,8 @@ const FavoritesPage: React.FC = () => {
 
       {shareModalState && accessToken && (
         <ShareLinkModal
-          isOpen={true}
+          isOpen
+          native={shareModalState.fromViewer}
           onClose={() => setShareModalState(null)}
           itemId={shareModalState.itemId}
           itemName={shareModalState.itemName}

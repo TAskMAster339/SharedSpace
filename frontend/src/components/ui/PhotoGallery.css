@@ -9,8 +9,8 @@
 }
 
 .photo-gallery[data-layout='collage'] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: clamp(5rem, 12vw, 10rem);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: clamp(6.5rem, 23vw, 12rem);
 }
 
 .photo-gallery__tile {
@@ -26,14 +26,23 @@
 
 .photo-gallery[data-layout='collage'] .photo-gallery__tile {
   aspect-ratio: auto;
+  grid-column: span 6;
 }
 
-.photo-gallery[data-layout='collage'] [data-shape='wide'] {
-  grid-column: span 2;
+.photo-gallery[data-layout='collage'] .photo-gallery__tile:nth-child(4n + 1),
+.photo-gallery[data-layout='collage'] .photo-gallery__tile:nth-child(4n + 4) {
+  grid-column: span 7;
 }
 
-.photo-gallery[data-layout='collage'] [data-shape='tall'] {
-  grid-row: span 2;
+.photo-gallery[data-layout='collage'] .photo-gallery__tile:nth-child(4n + 2),
+.photo-gallery[data-layout='collage'] .photo-gallery__tile:nth-child(4n + 3) {
+  grid-column: span 5;
+}
+
+@media (width < 800px) {
+  .photo-gallery[data-layout='collage'] .photo-gallery__tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .photo-gallery__tile img {
@@ -45,7 +54,41 @@
 
 @media (min-width: 800px) {
   .photo-gallery[data-layout='collage'] {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: clamp(9rem, 18vw, 16rem);
+  }
+
+  .photo-gallery[data-layout='collage'] .photo-gallery__tile:nth-child(5n + 1) {
+    grid-column: span 7;
+  }
+
+  .photo-gallery[data-layout='collage'] .photo-gallery__tile:nth-child(5n + 2) {
+    grid-column: span 5;
+  }
+
+  .photo-gallery[data-layout='collage'] .photo-gallery__tile:nth-child(5n + 3) {
+    grid-column: span 4;
+  }
+
+  .photo-gallery[data-layout='collage'] .photo-gallery__tile:nth-child(5n + 4) {
+    grid-column: span 5;
+  }
+
+  .photo-gallery[data-layout='collage'] .photo-gallery__tile:nth-child(5n + 5) {
+    grid-column: span 3;
+  }
+
+  .photo-gallery[data-layout='collage'] .photo-gallery__tile:last-child:nth-child(5n + 1) {
+    grid-column: 1 / -1;
+  }
+
+  .photo-gallery[data-layout='collage']
+    .photo-gallery__tile:nth-last-child(-n + 2):nth-child(5n + 3),
+  .photo-gallery[data-layout='collage'] .photo-gallery__tile:last-child:nth-child(5n + 4) {
+    grid-column: span 6;
+  }
+
+  .photo-gallery[data-layout='collage'] .photo-gallery__tile:last-child:nth-child(5n + 3) {
+    grid-column: 1 / -1;
   }
 }
 

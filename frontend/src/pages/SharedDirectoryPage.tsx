@@ -15,6 +15,7 @@ import {
   Eye,
   EyeOff,
   Home,
+  Images,
   ChevronRight,
   Link as LinkIcon,
 } from 'lucide-react';
@@ -229,7 +230,9 @@ const SharedDirectoryPage: React.FC = () => {
 
         // Rebuild breadcrumbs from stored names
         setBreadcrumbs(() => {
-          const rootName = dirNamesRef.current['root'] || result.name;
+          const rootName =
+            dirNamesRef.current['root'] ||
+            (subDirId && result.purpose === 'image' ? 'Галерея' : result.name);
           const crumbs: Breadcrumb[] = [{ id: '', name: rootName }];
           pathIds.forEach((id) => {
             crumbs.push({
@@ -766,7 +769,11 @@ const SharedDirectoryPage: React.FC = () => {
       />
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold text-theme-primary flex items-center gap-2 min-w-0">
-          <Folder size={28} className="text-brand shrink-0" />
+          {data.purpose === 'image' ? (
+            <Images size={28} className="text-brand shrink-0" />
+          ) : (
+            <Folder size={28} className="text-brand shrink-0" />
+          )}
           <span className="truncate">{data.name}</span>
         </h1>
         <p className="text-sm text-theme-muted mt-0.5">Директория, полученная по ссылке</p>
@@ -774,17 +781,21 @@ const SharedDirectoryPage: React.FC = () => {
 
       <nav className="flex items-center gap-1 text-sm min-w-0 flex-wrap" aria-label="Breadcrumb">
         <div className="flex items-center gap-1 min-w-0 flex-wrap">
-          <Link
-            to={accessToken ? '/dashboard' : '/'}
-            className="text-theme-secondary hover:text-brand transition-colors shrink-0"
-          >
-            <Home size={14} />
-          </Link>
+          {data.purpose !== 'image' && (
+            <Link
+              to={accessToken ? '/dashboard' : '/'}
+              className="text-theme-secondary hover:text-brand transition-colors shrink-0"
+            >
+              <Home size={14} />
+            </Link>
+          )}
           {crumbs.map((crumb, i) => {
             const isLast = i === crumbs.length - 1;
             return (
               <React.Fragment key={crumb.id}>
-                <ChevronRight size={14} className="text-theme-muted shrink-0" />
+                {(i > 0 || data.purpose !== 'image') && (
+                  <ChevronRight size={14} className="text-theme-muted shrink-0" />
+                )}
                 {isLast ? (
                   <span className="text-theme-primary font-medium truncate max-w-[200px]">
                     {crumb.name}

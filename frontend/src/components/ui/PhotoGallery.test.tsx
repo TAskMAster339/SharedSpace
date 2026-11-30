@@ -45,3 +45,15 @@ test('persists the selected layout and hides navigation for one photo', () => {
   fireEvent.click(screen.getByRole('button', { name: 'one.png' }));
   expect(screen.queryByRole('button', { name: 'Следующее фото' })).toBeNull();
 });
+
+test('keeps the active photo and zoom when sharing', () => {
+  const onShare = jest.fn();
+  render(<PhotoGallery photos={photos} onShare={onShare} />);
+  fireEvent.click(screen.getByRole('button', { name: 'two.png' }));
+  const viewer = within(screen.getByRole('dialog'));
+  fireEvent.click(viewer.getByRole('button', { name: 'Увеличить' }));
+  fireEvent.click(viewer.getByRole('button', { name: 'Поделиться' }));
+  expect(onShare).toHaveBeenCalledWith(photos[1]);
+  expect(viewer.getByRole('img', { name: 'two.png' })).toBeTruthy();
+  expect(viewer.getByText('150%')).toBeTruthy();
+});

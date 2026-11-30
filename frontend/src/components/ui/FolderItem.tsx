@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Folder, FolderOpen, ListMusic, AudioLines } from 'lucide-react';
+import { Folder, Images, ListMusic, AudioLines } from 'lucide-react';
 import { ItemStatusBadges } from './ItemStatusBadges';
 import { ItemActionsMenu } from './ItemActionsMenu';
 import { formatFileSize } from '../../utils/format';
@@ -56,7 +56,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
     : isPlaylist
       ? ListMusic
       : isPhotoFolder
-        ? FolderOpen
+        ? Images
         : Folder;
   const [isDragOver, setIsDragOver] = useState(false);
   const dragCounter = useRef(0);

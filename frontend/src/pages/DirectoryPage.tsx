@@ -8,6 +8,7 @@ import {
   Music,
   Play,
   Image,
+  Images,
   Settings,
   ChevronRight,
   Home,
@@ -119,6 +120,7 @@ const DirectoryPage: React.FC = () => {
     itemId: string;
     itemName: string;
     itemType: 'file' | 'directory';
+    fromViewer?: boolean;
   } | null>(null);
   const [renameState, setRenameState] = useState<{
     id: string;
@@ -947,7 +949,7 @@ const DirectoryPage: React.FC = () => {
     }
   };
   const createFolderLabel = isAudioDirectory ? 'Новый плейлист' : 'Новая папка';
-  const DirectoryIcon = isAudioDirectory ? Music : isPhotoDirectory ? Image : Folder;
+  const DirectoryIcon = isAudioDirectory ? Music : isPhotoDirectory ? Images : Folder;
   const changeCover = async (photo?: globalThis.File) => {
     if (!accessToken || !actualId || !coverTarget) return;
     setIsSavingCover(true);
@@ -1290,6 +1292,7 @@ const DirectoryPage: React.FC = () => {
                     setShareModalState({
                       itemId: photo.id,
                       itemName: photo.filename,
+                      fromViewer: true,
                       itemType: 'file',
                     })
                   }
@@ -1582,7 +1585,8 @@ const DirectoryPage: React.FC = () => {
 
       {shareModalState && accessToken && (
         <ShareLinkModal
-          isOpen={true}
+          isOpen
+          native={shareModalState.fromViewer}
           onClose={() => setShareModalState(null)}
           itemId={shareModalState.itemId}
           itemName={shareModalState.itemName}

@@ -18,6 +18,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
   const openStorage = useStorageUsageStore((s) => s.open);
   const currentPath = location.pathname;
   const musicDirectoryId = useDirectoryStore((s) => s.musicDirectoryId);
+  const photoDirectoryId = useDirectoryStore((s) => s.photoDirectoryId);
   const currentSection = useDirectoryStore((s) => s.currentSection);
   const { menuItems, storageUsed, storageQuota, shareLinksUsed, shareLinksQuota, isLoading } =
     useSidebarMenu();
@@ -52,9 +53,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
             {menuItems.map((item) => {
               const personal = item.path.startsWith('/directories/');
               const musicPath = musicDirectoryId ? `/directories/${musicDirectoryId}` : undefined;
+              const photoPath = photoDirectoryId ? `/directories/${photoDirectoryId}` : undefined;
               const isActive =
                 currentPath === item.path ||
-                (personal && currentPath === musicPath) ||
+                (personal && (currentPath === musicPath || currentPath === photoPath)) ||
                 isSidebarItemActive(item.path, currentPath, currentSection);
               const showStorageChildren = personal && !collapsed && isActive;
               return (
@@ -122,19 +124,26 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                             </Link>
                           </li>
                         )}
-                        {[
-                          { icon: Film, label: 'Видео' },
-                          { icon: Images, label: 'Картинки' },
-                        ].map(({ icon: Icon, label }) => (
-                          <li
-                            key={label}
-                            className="flex min-h-9 items-center gap-2 px-3 text-theme-muted"
-                          >
-                            <Icon size={16} aria-hidden="true" />
-                            {label}
-                            <span className="ml-auto text-xs">Скоро</span>
+                        <li className="flex min-h-9 items-center gap-2 px-3 text-theme-muted">
+                          <Film size={16} aria-hidden="true" />
+                          Видео
+                          <span className="ml-auto text-xs">Скоро</span>
+                        </li>
+                        {photoPath && (
+                          <li>
+                            <Link
+                              to={photoPath}
+                              aria-current={currentPath === photoPath ? 'page' : undefined}
+                              className={cn(
+                                'flex min-h-9 items-center gap-2 rounded-theme px-3 hover:bg-theme-hover',
+                                currentPath === photoPath ? 'text-brand' : 'text-theme-secondary',
+                              )}
+                            >
+                              <Images size={16} aria-hidden="true" />
+                              Картинки
+                            </Link>
                           </li>
-                        ))}
+                        )}
                       </ul>
                     </div>
                   )}
