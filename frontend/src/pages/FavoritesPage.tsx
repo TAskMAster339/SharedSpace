@@ -359,9 +359,28 @@ const FavoritesPage: React.FC = () => {
             token={accessToken}
             favorites={new Set(files.map((file) => file.id))}
             onFavorite={handleToggleFavorite}
-            onShare={(photo) =>
-              setShareModalState({ itemId: photo.id, itemName: photo.filename, fromViewer: true })
-            }
+            getActions={(photo, inViewer) => ({
+              properties: { kind: 'file', id: photo.id },
+              onDownload: () => void handleDownload(photo.id),
+              onConvert: () => handleConvert(photo.id),
+              onShare: () =>
+                setShareModalState({
+                  itemId: photo.id,
+                  itemName: photo.filename,
+                  fromViewer: inViewer,
+                }),
+              onRename: () => {
+                const file = files.find((entry) => entry.id === photo.id);
+                if (file)
+                  setRenameState({
+                    id: file.id,
+                    name: file.filename,
+                    extension: file.extension,
+                    type: 'file',
+                  });
+              },
+              onDelete: () => void handleDeleteFile(photo.id),
+            })}
           />
           {hasMore && <div ref={sentinelRef} />}
           {isLoadingMore && <p role="status">Загрузка фотографий…</p>}

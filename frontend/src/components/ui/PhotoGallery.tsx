@@ -1,7 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Image, Minus, Plus, Share2, Star, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Image, Star, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getFileContentUrl, getFilePreviewUrl } from '../../api/files';
+import { ItemActionsMenu, ItemActionsMenuProps } from './ItemActionsMenu';
+import { usePhotoGestures } from './usePhotoGestures';
 import './PhotoGallery.css';
 
 interface Photo {
@@ -16,7 +18,8 @@ interface Props {
   token?: string | null;
   favorites?: ReadonlySet<string>;
   onFavorite?: (id: string) => void;
-  onShare?: (photo: Photo) => void;
+  getActions?: (photo: Photo, inViewer: boolean) => ItemActionsMenuProps;
+  getFilePath?: (photo: Photo) => string;
   pagination?: { hasMore: boolean; loading: boolean; load: () => Promise<boolean> };
 }
 
@@ -31,10 +34,12 @@ function PhotoTile({
   photo,
   token,
   onOpen,
+  onContextMenu,
 }: {
   photo: Photo;
   token?: string | null;
   onOpen: () => void;
+  onContextMenu: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   const tile = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState(photo.cover_url ?? photo.url);
@@ -82,6 +87,7 @@ function PhotoTile({
       type="button"
       className="photo-gallery__tile"
       onClick={onOpen}
+      onContextMenu={onContextMenu}
       aria-label={photo.filename}
       title={photo.filename}
     >
@@ -115,7 +121,8 @@ function PhotoViewer({
   navigationMessage,
   favorites,
   onFavorite,
-  onShare,
+  getActions,
+  getFilePath,
 }: Omit<Props, 'photos' | 'pagination'> & {
   photo: Photo;
   index: number;
@@ -126,12 +133,29 @@ function PhotoViewer({
   navigationMessage?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const viewport = useRef<HTMLDivElement>(null);
-  const gesture = useRef<{ x: number; y: number; left: number; top: number }>();
+  const hideTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [arrowsVisible, setArrowsVisible] = useState(true);
+  const [contextPosition, setContextPosition] = useState<{ x: number; y: number }>();
   const [source, setSource] = useState<{ id: string; url: string }>();
   const [failed, setFailed] = useState<string>();
-  const [transform, setTransform] = useState({ id: photo.id, zoom: 1, x: 0, y: 0 });
-  const position = transform.id === photo.id ? transform : { id: photo.id, zoom: 1, x: 0, y: 0 };
+  const reveal = useCallback(() => {
+    setArrowsVisible(true);
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setArrowsVisible(false), 1600);
+  }, []);
+  const gestures = usePhotoGestures((offset) => {
+    reveal();
+    onStep(offset);
+  }, reveal);
+  const { position, reset } = gestures;
+  const filePath = getFilePath?.(photo) ?? (token ? `/files/${photo.id}` : undefined);
+  const actions = getActions?.(photo, true);
+  const closeFirst = (action?: () => void) =>
+    action &&
+    (() => {
+      onClose();
+      action();
+    });
   const url = photo.url ?? (source?.id === photo.id ? source.url : undefined);
 
   useEffect(() => {
@@ -153,14 +177,15 @@ function PhotoViewer({
     return () => controller.abort();
   }, [photo.id, photo.url, token]);
 
-  const step = (offset: number) => {
-    setTransform({ id: photo.id, zoom: 1, x: 0, y: 0 });
-    onStep(offset);
-  };
+  useEffect(() => {
+    reset();
+    reveal();
+    return () => clearTimeout(hideTimer.current);
+  }, [photo.id, reset, reveal]);
 
-  const changeZoom = (change: number) => {
-    const zoom = Math.min(4, Math.max(1, position.zoom + change));
-    setTransform({ id: photo.id, zoom, x: 0, y: 0 });
+  const step = (offset: number) => {
+    reveal();
+    onStep(offset);
   };
 
   return (
@@ -173,9 +198,18 @@ function PhotoViewer({
         onClose();
       }}
       onKeyDown={(event) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        event.preventDefault();
-        step(event.key === 'ArrowLeft' ? -1 : 1);
+        if (event.altKey || (event.target as HTMLElement).closest('[role="menu"]')) return;
+        const key = event.key;
+        if (key === 'ArrowLeft' || key === 'ArrowRight') {
+          if (event.ctrlKey || event.metaKey) return;
+          event.preventDefault();
+          step(key === 'ArrowLeft' ? -1 : 1);
+        } else if (['+', '=', '-', '−', '0'].includes(key)) {
+          event.preventDefault();
+          gestures.setZoom(
+            key === '0' ? 1 : position.zoom + (key === '-' || key === '−' ? -0.5 : 0.5),
+          );
+        }
       }}
     >
       <div className="photo-viewer__header">
@@ -198,60 +232,44 @@ function PhotoViewer({
               <Star size={20} fill={favorites?.has(photo.id) ? 'currentColor' : 'none'} />
             </button>
           )}
-          {onShare && (
-            <button type="button" aria-label="Поделиться" onClick={() => onShare(photo)}>
-              <Share2 size={20} />
-            </button>
-          )}
+          <ItemActionsMenu
+            {...actions}
+            className="photo-viewer__menu"
+            openFilePath={filePath}
+            portalTarget={dialog.current}
+            dropdown={!contextPosition}
+            openMenu={!!contextPosition}
+            menuPosition={contextPosition}
+            onCloseMenu={() => setContextPosition(undefined)}
+            onToggleFavorite={onFavorite ? () => onFavorite(photo.id) : undefined}
+            isFavorite={favorites?.has(photo.id)}
+            onRename={closeFirst(actions?.onRename)}
+            onMove={closeFirst(actions?.onMove)}
+            onConvert={closeFirst(actions?.onConvert)}
+            onDelete={closeFirst(actions?.onDelete)}
+          />
           <button type="button" aria-label="Закрыть" onClick={onClose}>
             <X size={24} />
           </button>
         </div>
       </div>
-      <div className="photo-viewer__body">
+      <div className="photo-viewer__body" data-arrows-visible={arrowsVisible}>
         <div
           className="photo-viewer__image"
-          ref={viewport}
-          onPointerDown={(event) => {
-            if (event.button !== 0) return;
-            gesture.current = {
-              x: event.clientX,
-              y: event.clientY,
-              left: position.x,
-              top: position.y,
-            };
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-          onPointerMove={(event) => {
-            const start = gesture.current;
-            if (!start || position.zoom === 1) return;
-            const image = viewport.current?.querySelector('img');
-            if (!image) return;
-            const maxX = Math.max(
-              0,
-              (image.offsetWidth * position.zoom - event.currentTarget.clientWidth) / 2,
-            );
-            const maxY = Math.max(
-              0,
-              (image.offsetHeight * position.zoom - event.currentTarget.clientHeight) / 2,
-            );
-            setTransform({
-              ...position,
-              x: Math.max(-maxX, Math.min(maxX, start.left + event.clientX - start.x)),
-              y: Math.max(-maxY, Math.min(maxY, start.top + event.clientY - start.y)),
-            });
-          }}
-          onPointerUp={(event) => {
-            const start = gesture.current;
-            gesture.current = undefined;
-            if (!start || position.zoom !== 1 || event.pointerType === 'mouse') return;
-            const delta = event.clientX - start.x;
-            if (Math.abs(delta) > 40 && Math.abs(delta) > Math.abs(event.clientY - start.y)) {
-              step(delta > 0 ? -1 : 1);
-            }
-          }}
-          onPointerCancel={() => {
-            gesture.current = undefined;
+          ref={gestures.viewport}
+          onPointerDown={gestures.onPointerDown}
+          onPointerMove={gestures.onPointerMove}
+          onPointerUp={gestures.onPointerUp}
+          onPointerCancel={gestures.onPointerCancel}
+          onLostPointerCapture={gestures.onPointerCancel}
+          onClick={reveal}
+          onDoubleClick={(event) =>
+            gestures.setZoom(position.zoom === 1 ? 2 : 1, { x: event.clientX, y: event.clientY })
+          }
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setContextPosition({ x: event.clientX, y: event.clientY });
           }}
         >
           {failed === photo.id ? (
@@ -259,6 +277,7 @@ function PhotoViewer({
           ) : url ? (
             <img
               key={photo.id}
+              ref={gestures.image}
               src={url}
               alt={photo.filename}
               draggable={false}
@@ -293,35 +312,18 @@ function PhotoViewer({
         )}
       </div>
       <div className="photo-viewer__footer">
-        <div className="photo-viewer__controls">
-          <button
-            type="button"
-            aria-label="Уменьшить"
-            disabled={position.zoom === 1}
-            onClick={() => changeZoom(-0.5)}
-          >
-            <Minus size={20} />
-          </button>
-          <button
-            type="button"
-            aria-label="Сбросить масштаб"
-            onClick={() => changeZoom(1 - position.zoom)}
-          >
-            {Math.round(position.zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            aria-label="Увеличить"
-            disabled={position.zoom === 4}
-            onClick={() => changeZoom(0.5)}
-          >
-            <Plus size={20} />
-          </button>
-        </div>
-        {token && (
+        <button
+          type="button"
+          className="photo-viewer__zoom"
+          aria-label="Сбросить масштаб"
+          onClick={gestures.reset}
+        >
+          {Math.round(position.zoom * 100)}%
+        </button>
+        {filePath && (
           <Link
-            className="photo-viewer__file-link underline underline-offset-4"
-            to={`/files/${photo.id}`}
+            className="photo-viewer__file-link rounded-theme bg-brand px-4 font-medium text-theme-on-brand hover:bg-brand-hover"
+            to={filePath}
           >
             Открыть файл
           </Link>
@@ -331,7 +333,15 @@ function PhotoViewer({
   );
 }
 
-export function PhotoGallery({ photos, token, favorites, onFavorite, onShare, pagination }: Props) {
+export function PhotoGallery({
+  photos,
+  token,
+  favorites,
+  onFavorite,
+  getActions,
+  getFilePath,
+  pagination,
+}: Props) {
   const [layout, setLayout] = useState<Layout>(() => {
     const saved = localStorage.getItem('photoGalleryLayout');
     return layouts.find(([value]) => value === saved)?.[0] ?? 'collage';
@@ -341,6 +351,9 @@ export function PhotoGallery({ photos, token, favorites, onFavorite, onShare, pa
   const [navigationError, setNavigationError] = useState(false);
   const paginationRequest = useRef(false);
   const opener = useRef<HTMLElement>();
+  const tileAnchor = useRef<HTMLElement | null>(null);
+  const [tileMenu, setTileMenu] = useState<{ photo: Photo; x: number; y: number }>();
+  const contextActions = tileMenu && getActions?.(tileMenu.photo, false);
   const index = photos.findIndex((photo) => photo.id === selected);
   useEffect(() => {
     if (pendingStep === undefined || index < 0) return;
@@ -396,20 +409,48 @@ export function PhotoGallery({ photos, token, favorites, onFavorite, onShare, pa
             key={photo.id}
             photo={photo}
             token={token}
+            onContextMenu={(event) => {
+              if (!getActions) return;
+              event.preventDefault();
+              event.stopPropagation();
+              tileAnchor.current = event.currentTarget;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              setTileMenu({
+                photo,
+                x: event.clientX || bounds.left,
+                y: event.clientY || bounds.bottom,
+              });
+            }}
             onOpen={() => {
               opener.current = document.activeElement as HTMLElement;
+              setTileMenu(undefined);
               setSelected(photo.id);
             }}
           />
         ))}
       </div>
+      {tileMenu && (
+        <ItemActionsMenu
+          {...contextActions}
+          contextAnchor={tileAnchor}
+          openMenu
+          menuPosition={tileMenu}
+          onCloseMenu={() => setTileMenu(undefined)}
+          openFilePath={
+            getFilePath?.(tileMenu.photo) ?? (token ? `/files/${tileMenu.photo.id}` : undefined)
+          }
+          isFavorite={favorites?.has(tileMenu.photo.id)}
+          onToggleFavorite={onFavorite ? () => onFavorite(tileMenu.photo.id) : undefined}
+        />
+      )}
       {index >= 0 && (
         <PhotoViewer
           photo={photos[index]}
           token={token}
           favorites={favorites}
           onFavorite={onFavorite}
-          onShare={onShare}
+          getActions={getActions}
+          getFilePath={getFilePath}
           index={index}
           total={photos.length}
           canNavigate={photos.length > 1 || !!pagination?.hasMore}

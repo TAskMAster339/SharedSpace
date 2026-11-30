@@ -331,17 +331,23 @@ const SharedDirectoryPage: React.FC = () => {
   );
 
   const handleCopyLink = useCallback(
-    (id: string, type: 'file' | 'dir') => {
+    async (id: string, type: 'file' | 'dir') => {
       if (!token) return;
+      const params = new URLSearchParams();
       if (type === 'file') {
-        const url = `${window.location.origin}/share/dir/${token}?file=${id}${pathParam ? '&path=' + pathParam : ''}`;
-        navigator.clipboard.writeText(url);
+        params.set('file', id);
+        if (pathParam) params.set('path', pathParam);
       } else {
-        const newPath = pathIds.length > 0 ? [...pathIds, id] : [id];
-        const url = `${window.location.origin}/share/dir/${token}?path=${encodePath(newPath)}`;
-        navigator.clipboard.writeText(url);
+        params.set('path', [...pathIds, id].join(','));
       }
-      showToast('Ссылка скопирована в буфер обмена', 'success');
+      try {
+        await navigator.clipboard.writeText(
+          `${window.location.origin}/share/dir/${token}?${params}`,
+        );
+        showToast('Ссылка скопирована в буфер обмена', 'success');
+      } catch {
+        showToast('Не удалось скопировать ссылку', 'error');
+      }
       setContextMenuItem(null);
       setContextMenuPos(null);
     },
@@ -887,7 +893,17 @@ const SharedDirectoryPage: React.FC = () => {
             pagination={{ hasMore: hasMoreFiles, loading: isLoadingMoreFiles, load: loadMoreFiles }}
             key={data.id}
             photos={allFiles}
-            onShare={(photo) => void handleCopyLink(photo.id, 'file')}
+            getFilePath={(photo) =>
+              `/share/dir/${token}?${new URLSearchParams({
+                ...(pathParam ? { path: pathParam } : {}),
+                file: photo.id,
+              })}`
+            }
+            getActions={({ id, url, filename }) => ({
+              onDownload: url ? () => void handleDownload(url, filename) : undefined,
+              onShare: () => handleCopyLink(id, 'file'),
+              shareLabel: 'Скопировать ссылку',
+            })}
           />
           {hasMoreFiles && <div ref={filesSentinelRef} />}
           {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}

@@ -1,13 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MoreVertical, Star, Trash2, Move, Share2, Download, Image, Pencil } from 'lucide-react';
+import {
+  MoreVertical,
+  ExternalLink,
+  Star,
+  Trash2,
+  Move,
+  Share2,
+  Download,
+  Image,
+  Pencil,
+} from 'lucide-react';
 import { cn } from '../../utils/cn';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getDocumentHistory } from '../../api/documents';
 import { useAuthStore } from '../../store/authStore';
 import { ContextMenu } from './ContextMenu';
 import { ItemPropertiesAction, PropertiesTarget } from './ItemProperties';
 
-interface ItemActionsMenuProps {
+export interface ItemActionsMenuProps {
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
   onRename?: () => void;
@@ -21,7 +31,11 @@ interface ItemActionsMenuProps {
   documentId?: string;
   className?: string;
   iconSize?: number;
-  contextAnchor?: React.RefObject<HTMLAnchorElement>;
+  contextAnchor?: React.RefObject<HTMLElement>;
+  portalTarget?: HTMLElement | null;
+  dropdown?: boolean;
+  openFilePath?: string;
+  shareLabel?: string;
   openMenu?: boolean;
   onCloseMenu?: () => void;
   menuPosition?: { x: number; y: number } | null;
@@ -81,6 +95,10 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
   className,
   iconSize = 18,
   contextAnchor,
+  portalTarget,
+  dropdown,
+  openFilePath,
+  shareLabel = 'Поделиться ссылкой',
   openMenu,
   onCloseMenu,
   menuPosition,
@@ -89,6 +107,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const getTrigger = () => contextAnchor?.current ?? triggerRef.current;
+  const menuWidth = dropdown ? 248 : MENU_WIDTH;
 
   useEffect(() => {
     if (!openMenu) return;
@@ -99,8 +118,8 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    setPosition({ x: rect.right - MENU_WIDTH, y: rect.bottom + GAP });
-  }, []);
+    setPosition({ x: rect.right - menuWidth, y: rect.bottom + GAP });
+  }, [menuWidth]);
 
   const handleClose = useCallback(() => {
     setIsOpen(false);
@@ -122,19 +141,35 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
     onShare ||
     onDownload ||
     onConvert ||
-    onCover;
+    onCover ||
+    openFilePath;
   if (!hasOtherActions && !properties) return null;
 
   const handleSelect = (e: React.MouseEvent, action: () => void) => {
     e.preventDefault();
     e.stopPropagation();
-    action();
+    if (portalTarget || openFilePath) getTrigger()?.focus({ preventScroll: true });
     handleClose();
+    action();
   };
 
   const menuItems = (
     <div>
       {isOpen && documentId && <EditDocumentMenuItem id={documentId} onSelect={handleClose} />}
+      {openFilePath && (
+        <Link
+          role="menuitem"
+          to={openFilePath}
+          onClick={(event) => {
+            event.stopPropagation();
+            handleClose();
+          }}
+          className="flex items-center gap-3 px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover sm:px-3 sm:py-2 sm:text-sm"
+        >
+          <ExternalLink size={18} aria-hidden="true" />
+          Открыть файл
+        </Link>
+      )}
       {onDownload && (
         <button
           type="button"
@@ -184,7 +219,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
           className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
         >
           <Share2 size={18} className="group-hover:text-green-500 transition-colors" />
-          Поделиться ссылкой
+          {shareLabel}
         </button>
       )}
       {onRename && (
@@ -278,8 +313,10 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
         isOpen={isOpen}
         onClose={handleClose}
         position={position}
-        width={MENU_WIDTH}
-        trigger={contextAnchor || properties ? getTrigger() : null}
+        width={menuWidth}
+        trigger={contextAnchor || properties || portalTarget || openFilePath ? getTrigger() : null}
+        portalTarget={portalTarget}
+        dropdown={dropdown}
       >
         {menuItems}
       </ContextMenu>

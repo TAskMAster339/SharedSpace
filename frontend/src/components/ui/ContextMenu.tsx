@@ -8,6 +8,8 @@ interface ContextMenuProps {
   children: React.ReactNode;
   width?: number;
   trigger?: HTMLElement | null;
+  portalTarget?: HTMLElement | null;
+  dropdown?: boolean;
 }
 
 const MENU_WIDTH = 224;
@@ -20,6 +22,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   children,
   width = MENU_WIDTH,
   trigger,
+  portalTarget,
+  dropdown = false,
 }) => {
   const [isMobile, setIsMobile] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -37,14 +41,18 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     if (!isOpen) return;
 
     const onPointerDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node) &&
+        !trigger?.contains(e.target as Node)
+      ) {
         onClose();
       }
     };
 
     document.addEventListener('mousedown', onPointerDown);
     return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, trigger]);
 
   useEffect(() => {
     if (!isOpen || isMobile) return;
@@ -62,7 +70,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   }, [isOpen, isMobile, onClose]);
 
   useLayoutEffect(() => {
-    if (!isOpen || !position || isMobile || !menuRef.current) {
+    if (!isOpen || !position || dropdown || isMobile || !menuRef.current) {
       setAdjustedY(null);
       return;
     }
@@ -85,7 +93,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
     y = Math.max(EDGE, y);
     setAdjustedY(y);
-  }, [isOpen, position, isMobile]);
+  }, [isOpen, position, isMobile, dropdown]);
 
   useLayoutEffect(() => {
     if (isOpen && position && trigger) {
@@ -102,7 +110,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       event.stopPropagation();
       onClose();
       trigger.focus({ preventScroll: true });
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
       event.preventDefault();
       const items = Array.from(
         event.currentTarget.querySelectorAll<HTMLElement>(
@@ -111,7 +119,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       );
       const current = items.indexOf(document.activeElement as HTMLElement);
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      items[(current + step + items.length) % items.length]?.focus({ preventScroll: true });
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? items.length - 1
+            : (current + step + items.length) % items.length;
+      items[next]?.focus();
     }
   };
 
@@ -121,7 +135,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   const displayY = adjustedY !== null ? adjustedY : Math.min(position.y, window.innerHeight - EDGE);
 
   return createPortal(
-    isMobile ? (
+    isMobile && !dropdown ? (
       <>
         <div
           className="fixed inset-0 z-[60] bg-black/40"
@@ -156,12 +170,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           left: clampedX,
           width,
           zIndex: 61,
+          maxHeight: dropdown ? `calc(100dvh - ${displayY + EDGE}px)` : undefined,
         }}
-        className="rounded-theme border border-theme bg-theme-secondary shadow-theme-dropdown max-h-[calc(100dvh_-_1rem)] overflow-y-auto"
+        className={`rounded-theme border border-theme bg-theme-secondary shadow-theme-dropdown max-h-[calc(100dvh_-_1rem)] overflow-y-auto ${dropdown ? 'photo-actions-dropdown' : ''}`}
       >
         {children}
       </div>
     ),
-    document.body,
+    portalTarget ?? document.body,
   );
 };

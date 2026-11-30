@@ -1288,14 +1288,34 @@ const DirectoryPage: React.FC = () => {
                     new Set(formattedFiles.filter((file) => file.isFavorite).map((file) => file.id))
                   }
                   onFavorite={handleToggleFavorite}
-                  onShare={(photo) =>
-                    setShareModalState({
-                      itemId: photo.id,
-                      itemName: photo.filename,
-                      fromViewer: true,
-                      itemType: 'file',
-                    })
-                  }
+                  getActions={(photo, inViewer) => ({
+                    properties: { kind: 'file', id: photo.id },
+                    onDownload: perms?.download ? () => void handleDownload(photo.id) : undefined,
+                    onConvert: perms?.download ? () => handleConvert(photo.id) : undefined,
+                    onShare: perms?.create_link
+                      ? () =>
+                          setShareModalState({
+                            itemId: photo.id,
+                            itemName: photo.filename,
+                            fromViewer: inViewer,
+                            itemType: 'file',
+                          })
+                      : undefined,
+                    onRename: perms?.rename
+                      ? () => {
+                          const file = allFiles.find((entry) => entry.id === photo.id);
+                          if (file)
+                            setRenameState({
+                              id: file.id,
+                              name: file.filename,
+                              extension: file.extension,
+                              type: 'file',
+                            });
+                        }
+                      : undefined,
+                    onMove: perms?.rename ? () => handleMoveFile(photo.id) : undefined,
+                    onDelete: perms?.delete ? () => void handleDeleteFile(photo.id) : undefined,
+                  })}
                 />
                 {hasMoreFiles && <div ref={filesSentinelRef} />}
                 {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
