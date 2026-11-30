@@ -184,6 +184,12 @@
   background: #353841;
 }
 
+@media (hover: none), (pointer: coarse) {
+  .photo-viewer__controls > .photo-viewer__desktop-zoom {
+    display: none;
+  }
+}
+
 .photo-viewer button:disabled {
   opacity: 0.45;
 }

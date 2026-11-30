@@ -54,12 +54,20 @@ test('persists the selected layout and hides navigation for one photo', () => {
 test('keeps the active photo and zoom when sharing from the viewer menu', () => {
   const onShare = jest.fn();
   render(
-    <PhotoGallery photos={photos} getActions={(photo) => ({ onShare: () => onShare(photo) })} />,
+    <PhotoGallery
+      photos={photos}
+      getFilePath={(photo) => `/files/${photo.id}`}
+      onFavorite={jest.fn()}
+      getActions={(photo) => ({ onShare: () => onShare(photo) })}
+    />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'two.png' }));
   const viewer = within(screen.getByRole('dialog'));
   fireEvent.keyDown(screen.getByRole('dialog'), { key: '+', ctrlKey: true });
   fireEvent.click(viewer.getByRole('button', { name: 'Открыть меню действий' }));
+  expect(viewer.queryByRole('menuitem', { name: 'Открыть файл' })).toBeNull();
+  expect(viewer.queryByRole('menuitem', { name: 'Добавить в избранное' })).toBeNull();
+  expect(viewer.getByRole('button', { name: 'Избранное' })).toBeTruthy();
   fireEvent.click(viewer.getByRole('menuitem', { name: 'Поделиться ссылкой' }));
   expect(onShare).toHaveBeenCalledWith(photos[1]);
   expect(viewer.getByRole('img', { name: 'two.png' })).toBeTruthy();

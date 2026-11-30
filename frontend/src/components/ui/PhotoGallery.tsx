@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Image, Star, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Image, Minus, Plus, Star, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getFileContentUrl, getFilePreviewUrl } from '../../api/files';
 import { ItemActionsMenu, ItemActionsMenuProps } from './ItemActionsMenu';
+import { useToastStore } from '../../hooks/useToast';
 import { usePhotoGestures } from './usePhotoGestures';
 import './PhotoGallery.css';
 
@@ -150,18 +151,17 @@ function PhotoViewer({
   const { position, reset } = gestures;
   const filePath = getFilePath?.(photo) ?? (token ? `/files/${photo.id}` : undefined);
   const actions = getActions?.(photo, true);
-  const closeFirst = (action?: () => void) =>
-    action &&
-    (() => {
-      onClose();
-      action();
-    });
   const url = photo.url ?? (source?.id === photo.id ? source.url : undefined);
 
   useEffect(() => {
     const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
+    if (!element) return;
+    element.showModal();
+    const unregister = useToastStore.getState().registerDialog(element);
+    return () => {
+      unregister();
+      element.close();
+    };
   }, []);
 
   useEffect(() => {
@@ -235,18 +235,11 @@ function PhotoViewer({
           <ItemActionsMenu
             {...actions}
             className="photo-viewer__menu"
-            openFilePath={filePath}
             portalTarget={dialog.current}
             dropdown={!contextPosition}
             openMenu={!!contextPosition}
             menuPosition={contextPosition}
             onCloseMenu={() => setContextPosition(undefined)}
-            onToggleFavorite={onFavorite ? () => onFavorite(photo.id) : undefined}
-            isFavorite={favorites?.has(photo.id)}
-            onRename={closeFirst(actions?.onRename)}
-            onMove={closeFirst(actions?.onMove)}
-            onConvert={closeFirst(actions?.onConvert)}
-            onDelete={closeFirst(actions?.onDelete)}
           />
           <button type="button" aria-label="Закрыть" onClick={onClose}>
             <X size={24} />
@@ -312,14 +305,34 @@ function PhotoViewer({
         )}
       </div>
       <div className="photo-viewer__footer">
-        <button
-          type="button"
-          className="photo-viewer__zoom"
-          aria-label="Сбросить масштаб"
-          onClick={gestures.reset}
-        >
-          {Math.round(position.zoom * 100)}%
-        </button>
+        <div className="photo-viewer__controls" role="group" aria-label="Масштаб">
+          <button
+            type="button"
+            className="photo-viewer__desktop-zoom"
+            aria-label="Уменьшить"
+            disabled={position.zoom <= 1}
+            onClick={() => gestures.setZoom(position.zoom - 0.5)}
+          >
+            <Minus size={20} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="photo-viewer__zoom"
+            aria-label="Сбросить масштаб"
+            onClick={gestures.reset}
+          >
+            {Math.round(position.zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            className="photo-viewer__desktop-zoom"
+            aria-label="Увеличить"
+            disabled={position.zoom >= 4}
+            onClick={() => gestures.setZoom(position.zoom + 0.5)}
+          >
+            <Plus size={20} aria-hidden="true" />
+          </button>
+        </div>
         {filePath && (
           <Link
             className="photo-viewer__file-link rounded-theme bg-brand px-4 font-medium text-theme-on-brand hover:bg-brand-hover"

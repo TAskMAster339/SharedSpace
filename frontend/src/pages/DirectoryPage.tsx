@@ -115,6 +115,7 @@ const DirectoryPage: React.FC = () => {
   const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
   const [moveFileId, setMoveFileId] = useState<string>('');
   const [moveFileName, setMoveFileName] = useState<string>('');
+  const [moveFromViewer, setMoveFromViewer] = useState(false);
   const [moveItemType, setMoveItemType] = useState<'file' | 'directory'>('file');
   const [shareModalState, setShareModalState] = useState<{
     itemId: string;
@@ -126,6 +127,7 @@ const DirectoryPage: React.FC = () => {
     id: string;
     name: string;
     extension?: string;
+    fromViewer?: boolean;
     type: 'file' | 'directory';
   } | null>(null);
   const [shareLinkRefreshKey, setShareLinkRefreshKey] = useState(0);
@@ -678,12 +680,13 @@ const DirectoryPage: React.FC = () => {
   );
 
   const handleMoveFile = useCallback(
-    (fileId: string) => {
+    (fileId: string, fromViewer = false) => {
       const file = allFiles.find((f) => f.id === fileId);
       if (file) {
         setMoveFileId(fileId);
         setMoveFileName(file.filename);
         setMoveItemType('file');
+        setMoveFromViewer(fromViewer);
         setIsMoveModalOpen(true);
       }
     },
@@ -729,6 +732,7 @@ const DirectoryPage: React.FC = () => {
         setMoveFileId(dirId);
         setMoveFileName(folder.name);
         setMoveItemType('directory');
+        setMoveFromViewer(false);
         setIsMoveModalOpen(true);
       }
     },
@@ -1309,11 +1313,12 @@ const DirectoryPage: React.FC = () => {
                               id: file.id,
                               name: file.filename,
                               extension: file.extension,
+                              fromViewer: inViewer,
                               type: 'file',
                             });
                         }
                       : undefined,
-                    onMove: perms?.rename ? () => handleMoveFile(photo.id) : undefined,
+                    onMove: perms?.rename ? () => handleMoveFile(photo.id, inViewer) : undefined,
                     onDelete: perms?.delete ? () => void handleDeleteFile(photo.id) : undefined,
                   })}
                 />
@@ -1594,6 +1599,7 @@ const DirectoryPage: React.FC = () => {
 
       {renameState && accessToken && (
         <RenameModal
+          native={renameState.fromViewer}
           isOpen={true}
           onClose={() => setRenameState(null)}
           currentName={renameState.name}
@@ -1681,6 +1687,7 @@ const DirectoryPage: React.FC = () => {
       )}
 
       <MoveFileModal
+        native={moveFromViewer}
         isOpen={isMoveModalOpen}
         onClose={() => setIsMoveModalOpen(false)}
         fileId={moveFileId}

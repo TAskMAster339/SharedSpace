@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Toast, ToastVariant } from './Toast';
 import { useToastStore } from '../../hooks/useToast';
 import { useUploadStore } from '../../store/uploadStore';
@@ -19,6 +20,7 @@ type ToastPopover = HTMLDivElement & {
 };
 
 export const ToastContainer: React.FC = () => {
+  const dialog = useToastStore((state) => state.dialogLayers[state.dialogLayers.length - 1]);
   const toasts = useToastStore((state) => state.toasts);
   const onRemove = useToastStore((state) => state.removeToast);
   const toastDesktopBottomPx = useToastStore((s) => s.toastDesktopBottomPx);
@@ -38,7 +40,7 @@ export const ToastContainer: React.FC = () => {
     if (!element || !supportsPopover) return;
     if (shown && !element.matches(':popover-open')) element.showPopover();
     if (!shown && element.matches(':popover-open')) element.hidePopover();
-  }, [shown, supportsPopover]);
+  }, [shown, supportsPopover, dialog]);
 
   React.useLayoutEffect(() => {
     const element = stack.current;
@@ -60,9 +62,9 @@ export const ToastContainer: React.FC = () => {
       window.removeEventListener('resize', update);
       useToastStore.getState().setToastDesktopTopOffsetPx(0);
     };
-  }, [shown, toastDesktopBottomPx, uploadsMinimized]);
+  }, [shown, toastDesktopBottomPx, uploadsMinimized, dialog]);
 
-  return (
+  const content = (
     <>
       <div className="sr-only" role="status" aria-relevant="additions">
         {toasts.map(({ id, message }) => (
@@ -74,7 +76,7 @@ export const ToastContainer: React.FC = () => {
         {...(supportsPopover ? { popover: 'manual' } : {})}
         role="region"
         aria-label="Уведомления"
-        className={`pointer-events-none fixed m-0 max-w-none top-20 md:top-auto right-4 left-4 md:left-auto lg:right-6 z-[60] flex-col gap-2 md:w-96 border-0 bg-transparent p-0 max-h-[min(50dvh,24rem)] overflow-y-auto ${bottomClass} ${shown ? 'flex' : 'hidden'}`}
+        className={`pointer-events-none fixed m-0 max-w-none top-20 md:top-auto right-4 left-4 md:left-auto lg:right-6 z-[60] flex-col gap-2 w-[calc(100%_-_2rem)] md:w-96 border-0 bg-transparent p-0 max-h-[min(50dvh,24rem)] overflow-y-auto ${bottomClass} ${shown ? 'flex' : 'hidden'}`}
         style={
           {
             '--toast-desktop-bottom': `${toastDesktopBottomPx}px`,
@@ -96,4 +98,5 @@ export const ToastContainer: React.FC = () => {
       </div>
     </>
   );
+  return dialog ? createPortal(content, dialog) : content;
 };

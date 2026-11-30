@@ -67,6 +67,7 @@ const FavoritesPage: React.FC = () => {
     id: string;
     name: string;
     extension?: string;
+    fromViewer?: boolean;
     type: 'file' | 'directory';
   } | null>(null);
   const [itemsWithLinks, setItemsWithLinks] = useState<Set<string>>(new Set());
@@ -376,6 +377,7 @@ const FavoritesPage: React.FC = () => {
                     id: file.id,
                     name: file.filename,
                     extension: file.extension,
+                    fromViewer: inViewer,
                     type: 'file',
                   });
               },
@@ -512,6 +514,7 @@ const FavoritesPage: React.FC = () => {
 
       {renameState && accessToken && (
         <RenameModal
+          native={renameState.fromViewer}
           isOpen={true}
           onClose={() => setRenameState(null)}
           currentName={renameState.name}

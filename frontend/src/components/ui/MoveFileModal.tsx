@@ -37,6 +37,7 @@ interface BreadcrumbItem {
 
 interface MoveFileModalProps {
   isOpen: boolean;
+  native?: boolean;
   onClose: () => void;
   fileId: string;
   fileName: string;
@@ -47,6 +48,7 @@ interface MoveFileModalProps {
 
 export const MoveFileModal: React.FC<MoveFileModalProps> = ({
   isOpen,
+  native,
   onClose,
   fileId,
   fileName,
@@ -270,6 +272,7 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
 
   return (
     <Modal
+      native={native}
       isOpen={isOpen}
       onClose={onClose}
       title={`Переместить${itemType === 'directory' ? ' папку' : ' файл'} «${fileName}»`}

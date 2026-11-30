@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { preventModalContextMenu } from './preventModalContextMenu';
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
+import { useToastStore } from '../../hooks/useToast';
 
 interface ModalProps {
   isOpen: boolean;
@@ -31,6 +32,7 @@ export const Modal: React.FC<ModalProps> = ({
     const dialog = dialogRef.current;
     if (native && isOpen && dialog && !dialog.open) {
       dialog.showModal();
+      return useToastStore.getState().registerDialog(dialog);
     }
   }, [isOpen, native]);
 
