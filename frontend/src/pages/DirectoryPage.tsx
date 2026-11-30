@@ -1,3 +1,4 @@
+import { PhotoGallery } from '../components/ui/PhotoGallery';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -14,6 +15,7 @@ import {
   ArrowLeft,
   LayoutGrid,
   List,
+  Share2,
 } from 'lucide-react';
 import { playTrack, resumeTrack, toggleTrack, useAudioPlayback } from '../store/audioPlaybackStore';
 import { useAuthStore } from '../store/authStore';
@@ -623,10 +625,10 @@ const DirectoryPage: React.FC = () => {
       .finally(() => setIsLoadingMoreDirs(false));
   }, [accessToken, actualId, dirsCursor, isLoadingMoreDirs]);
 
-  const loadMoreFiles = useCallback(() => {
-    if (!accessToken || !actualId || !filesCursor || isLoadingMoreFiles) return;
+  const loadMoreFiles = useCallback(async () => {
+    if (!accessToken || !actualId || !filesCursor || isLoadingMoreFiles) return false;
     setIsLoadingMoreFiles(true);
-    getDirectoryContents(accessToken, actualId, {
+    return getDirectoryContents(accessToken, actualId, {
       files_limit: PAGE_LIMIT,
       files_cursor: filesCursor,
     })
@@ -634,8 +636,12 @@ const DirectoryPage: React.FC = () => {
         setAllFiles((p) => [...p, ...c.files]);
         setFilesCursor(c.next_files_cursor);
         setHasMoreFiles(!!c.next_files_cursor);
+        return true;
       })
-      .catch((e) => console.error('loadMoreFiles', e))
+      .catch((e) => {
+        console.error('loadMoreFiles', e);
+        return false;
+      })
       .finally(() => setIsLoadingMoreFiles(false));
   }, [accessToken, actualId, filesCursor, isLoadingMoreFiles]);
 
@@ -904,6 +910,7 @@ const DirectoryPage: React.FC = () => {
   const isEmpty = filteredSubdirectories.length === 0 && allFiles.length === 0;
   const isSharedRootDirectory = isDirectlyShared;
 
+  const isPhotoDirectory = directoryInfo?.purpose === 'image';
   const isAudioDirectory = directoryInfo?.purpose === 'audio';
   const firstTrack = isAudioDirectory
     ? allFiles.find((file) => file.mime_type.startsWith('audio/'))
@@ -940,7 +947,7 @@ const DirectoryPage: React.FC = () => {
     }
   };
   const createFolderLabel = isAudioDirectory ? 'Новый плейлист' : 'Новая папка';
-  const DirectoryIcon = isAudioDirectory ? Music : Folder;
+  const DirectoryIcon = isAudioDirectory ? Music : isPhotoDirectory ? Image : Folder;
   const changeCover = async (photo?: globalThis.File) => {
     if (!accessToken || !actualId || !coverTarget) return;
     setIsSavingCover(true);
@@ -1006,7 +1013,7 @@ const DirectoryPage: React.FC = () => {
             <div className="mt-2">{renderBreadcrumbs()}</div>
           </div>
           <div className="flex items-center gap-2 mt-1 flex-wrap justify-end md:justify-start md:shrink-0">
-            {!isAudioDirectory && (
+            {!isAudioDirectory && !isPhotoDirectory && (
               <ViewToggle viewMode={viewMode} onViewModeChange={handleViewModeChange} />
             )}
             {perms?.upload && (
@@ -1031,6 +1038,23 @@ const DirectoryPage: React.FC = () => {
                 <span className="hidden sm:inline">{createFolderLabel}</span>
               </button>
             )}
+            {isPhotoDirectory && perms?.create_link && actualId && (
+              <button
+                type="button"
+                aria-label="Поделиться галереей"
+                className="inline-flex items-center gap-2 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                onClick={() =>
+                  setShareModalState({
+                    itemId: actualId,
+                    itemName: titleName,
+                    itemType: 'directory',
+                  })
+                }
+              >
+                <Share2 size={16} aria-hidden="true" />
+                <span className="hidden sm:inline">Поделиться</span>
+              </button>
+            )}
             {isAudioDirectory && perms?.upload && (
               <button
                 type="button"
@@ -1044,7 +1068,7 @@ const DirectoryPage: React.FC = () => {
                 <span className="hidden sm:inline">Обложка</span>
               </button>
             )}
-            {!isPersonal && !directoryInfo?.is_music_root && (
+            {!isPersonal && !directoryInfo?.is_music_root && !directoryInfo?.is_photo_root && (
               <button
                 onClick={() =>
                   navigate(
@@ -1110,13 +1134,13 @@ const DirectoryPage: React.FC = () => {
             {filteredSubdirectories.length > 0 && (
               <ItemGroup
                 title={isAudioDirectory ? 'Плейлисты' : 'Папки'}
-                viewMode={isAudioDirectory ? 'grid' : viewMode}
+                viewMode={isAudioDirectory || isPhotoDirectory ? 'grid' : viewMode}
                 hasMore={hasMoreDirs}
                 isLoadingMore={isLoadingMoreDirs}
                 sentinelRef={dirsSentinelRef}
               >
                 {filteredSubdirectories.map((folder) =>
-                  isAudioDirectory || viewMode === 'grid' ? (
+                  isAudioDirectory || isPhotoDirectory || viewMode === 'grid' ? (
                     <FolderGridItem
                       showProperties
                       key={folder.id}
@@ -1125,6 +1149,7 @@ const DirectoryPage: React.FC = () => {
                       name={folder.name}
                       coverUrl={folder.cover_url}
                       isMusicRoot={folder.is_music_root}
+                      isPhotoFolder={folder.purpose === 'image'}
                       isPlaylist={folder.purpose === 'audio' && !folder.is_music_root}
                       onCover={
                         folder.purpose === 'audio' && (folder.permissions?.upload ?? perms?.upload)
@@ -1134,7 +1159,9 @@ const DirectoryPage: React.FC = () => {
                       to={`/directories/${folder.id}`}
                       hasShareLinks={folder.has_share_links}
                       onRename={
-                        !folder.is_music_root && (folder.permissions?.rename ?? perms?.rename)
+                        !folder.is_music_root &&
+                        !folder.is_photo_root &&
+                        (folder.permissions?.rename ?? perms?.rename)
                           ? (id: string) => {
                               const f = filteredSubdirectories.find((d) => d.id === id);
                               if (f) setRenameState({ id: f.id, name: f.name, type: 'directory' });
@@ -1142,12 +1169,15 @@ const DirectoryPage: React.FC = () => {
                           : undefined
                       }
                       onMove={
-                        !folder.is_music_root && (folder.permissions?.delete ?? perms?.delete)
+                        !folder.is_music_root &&
+                        !folder.is_photo_root &&
+                        (folder.permissions?.delete ?? perms?.delete)
                           ? handleMoveDirectory
                           : undefined
                       }
                       onDelete={
                         !folder.is_music_root &&
+                        !folder.is_photo_root &&
                         (folder.permissions?.delete ?? perms?.delete) &&
                         !checkIsShared(folder.id)
                           ? handleDeleteFolder
@@ -1167,7 +1197,11 @@ const DirectoryPage: React.FC = () => {
                             }
                       }
                       onDrop={handleFolderDrop}
-                      onDragStart={folder.is_music_root ? undefined : handleDirectoryDragStart}
+                      onDragStart={
+                        folder.is_music_root || folder.is_photo_root
+                          ? undefined
+                          : handleDirectoryDragStart
+                      }
                     />
                   ) : (
                     <FolderItem
@@ -1177,6 +1211,7 @@ const DirectoryPage: React.FC = () => {
                       name={folder.name}
                       coverUrl={folder.cover_url}
                       isMusicRoot={folder.is_music_root}
+                      isPhotoFolder={folder.purpose === 'image'}
                       isPlaylist={folder.purpose === 'audio' && !folder.is_music_root}
                       onCover={
                         folder.purpose === 'audio' && (folder.permissions?.upload ?? perms?.upload)
@@ -1187,7 +1222,9 @@ const DirectoryPage: React.FC = () => {
                       to={`/directories/${folder.id}`}
                       hasShareLinks={folder.has_share_links}
                       onRename={
-                        !folder.is_music_root && (folder.permissions?.rename ?? perms?.rename)
+                        !folder.is_music_root &&
+                        !folder.is_photo_root &&
+                        (folder.permissions?.rename ?? perms?.rename)
                           ? (id: string) => {
                               const f = filteredSubdirectories.find((d) => d.id === id);
                               if (f) setRenameState({ id: f.id, name: f.name, type: 'directory' });
@@ -1195,12 +1232,15 @@ const DirectoryPage: React.FC = () => {
                           : undefined
                       }
                       onMove={
-                        !folder.is_music_root && (folder.permissions?.delete ?? perms?.delete)
+                        !folder.is_music_root &&
+                        !folder.is_photo_root &&
+                        (folder.permissions?.delete ?? perms?.delete)
                           ? handleMoveDirectory
                           : undefined
                       }
                       onDelete={
                         !folder.is_music_root &&
+                        !folder.is_photo_root &&
                         (folder.permissions?.delete ?? perms?.delete) &&
                         !checkIsShared(folder.id)
                           ? handleDeleteFolder
@@ -1220,14 +1260,45 @@ const DirectoryPage: React.FC = () => {
                             }
                       }
                       onDrop={handleFolderDrop}
-                      onDragStart={folder.is_music_root ? undefined : handleDirectoryDragStart}
+                      onDragStart={
+                        folder.is_music_root || folder.is_photo_root
+                          ? undefined
+                          : handleDirectoryDragStart
+                      }
                     />
                   ),
                 )}
               </ItemGroup>
             )}
 
-            {allFiles.length > 0 && (
+            {isPhotoDirectory && allFiles.length > 0 && (
+              <>
+                <PhotoGallery
+                  pagination={{
+                    hasMore: hasMoreFiles,
+                    loading: isLoadingMoreFiles,
+                    load: loadMoreFiles,
+                  }}
+                  key={actualId}
+                  photos={allFiles}
+                  token={accessToken}
+                  favorites={
+                    new Set(formattedFiles.filter((file) => file.isFavorite).map((file) => file.id))
+                  }
+                  onFavorite={handleToggleFavorite}
+                  onShare={(photo) =>
+                    setShareModalState({
+                      itemId: photo.id,
+                      itemName: photo.filename,
+                      itemType: 'file',
+                    })
+                  }
+                />
+                {hasMoreFiles && <div ref={filesSentinelRef} />}
+                {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
+              </>
+            )}
+            {!isPhotoDirectory && allFiles.length > 0 && (
               <ItemGroup
                 title={isAudioDirectory ? 'Треки' : 'Файлы'}
                 viewMode={isAudioDirectory ? 'list' : viewMode}
@@ -1392,7 +1463,7 @@ const DirectoryPage: React.FC = () => {
             )}
             Сменить вид
           </button>
-          {!isPersonal && (
+          {!isPersonal && !directoryInfo?.is_photo_root && (
             <button
               type="button"
               role="menuitem"
@@ -1419,7 +1490,10 @@ const DirectoryPage: React.FC = () => {
         title="Загрузить файл"
         maxWidth="lg"
       >
-        <DropZone onFilesDrop={handleFilesDrop} />
+        <DropZone
+          onFilesDrop={handleFilesDrop}
+          accept={isPhotoDirectory ? 'image/jpeg,image/png,image/gif,image/webp' : undefined}
+        />
       </Modal>
 
       <Modal

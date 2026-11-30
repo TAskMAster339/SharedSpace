@@ -103,6 +103,24 @@ func (s *Service) Upload(ctx context.Context, userID, directoryID string, upload
 		}
 	}
 
+	if directory.Purpose == "image" {
+		uploads = append([]FileUpload(nil), uploads...)
+		for i := range uploads {
+			input, ok := uploads[i].Content.(io.ReadSeeker)
+			if !ok {
+				return UploadFilesResponse{}, apperror.Internal("загруженный файл не поддерживает перемотку")
+			}
+			mimeType, err := inspectPhoto(input)
+			if err != nil {
+				return UploadFilesResponse{}, err
+			}
+			if _, err := input.Seek(0, io.SeekStart); err != nil {
+				return UploadFilesResponse{}, apperror.WrapInternal("подготовка загрузки изображения", err)
+			}
+			uploads[i].MimeType = mimeType
+		}
+	}
+
 	used, quota, err := s.repo.GetUserStorage(ctx, s.db, userID)
 	if err != nil {
 		return UploadFilesResponse{}, apperror.WrapInternal("получение данных о хранилище", err)
@@ -354,6 +372,7 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 	}
 
 	var verifiedAudio audioInfo
+	var verifiedMIME string
 	targetParent := file.DirectoryID
 	if req.ParentID != nil {
 		targetParent = *req.ParentID
@@ -378,8 +397,16 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 		if !ok {
 			return FileMetadataResponse{}, apperror.Forbidden("доступ к целевой директории запрещён")
 		}
+		if directory.Purpose == "image" && targetParent != file.DirectoryID {
+			verifiedMIME, err = s.inspectStoredPhoto(ctx, file.ObjectKey)
+			if err != nil {
+				return FileMetadataResponse{}, err
+			}
+		}
+
 		if directory.Purpose == "audio" && targetParent != file.DirectoryID {
 			verifiedAudio, err = s.probeStoredAudio(ctx, file.ObjectKey)
+			verifiedMIME = verifiedAudio.MIME
 			if err != nil {
 				return FileMetadataResponse{}, err
 			}
@@ -401,10 +428,10 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 		return FileMetadataResponse{}, apperror.WrapInternal("проверка дубликата имени", err)
 	}
 
-	if verifiedAudio.MIME != "" && verifiedAudio.MIME != file.MimeType {
-		tag, err := tx.Exec(ctx, `UPDATE files SET mime_type = $2 WHERE id = $1 AND object_key = $3`, file.ID, verifiedAudio.MIME, file.ObjectKey)
+	if verifiedMIME != "" && verifiedMIME != file.MimeType {
+		tag, err := tx.Exec(ctx, `UPDATE files SET mime_type = $2 WHERE id = $1 AND object_key = $3`, file.ID, verifiedMIME, file.ObjectKey)
 		if err != nil {
-			return FileMetadataResponse{}, apperror.WrapInternal("обновление типа аудиофайла", err)
+			return FileMetadataResponse{}, apperror.WrapInternal("обновление типа файла", err)
 		}
 		if tag.RowsAffected() == 0 {
 			return FileMetadataResponse{}, apperror.Conflict("исходный файл изменился")
@@ -415,7 +442,7 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 	if err != nil {
 		return FileMetadataResponse{}, apperror.WrapInternal("перемещение файла", err)
 	}
-	if verifiedAudio.MIME != "" && updated.ObjectKey != file.ObjectKey {
+	if verifiedMIME != "" && updated.ObjectKey != file.ObjectKey {
 		return FileMetadataResponse{}, apperror.Conflict("исходный файл изменился")
 	}
 
@@ -530,6 +557,12 @@ func (s *Service) Restore(ctx context.Context, userID, fileID string) error {
 	}
 	if dir.DeletedAt != nil {
 		return apperror.Conflict("сначала восстановите родительскую директорию")
+	}
+
+	if dir.Purpose == "image" {
+		if _, err := s.inspectStoredPhoto(ctx, file.ObjectKey); err != nil {
+			return err
+		}
 	}
 
 	if dir.Purpose == "audio" {

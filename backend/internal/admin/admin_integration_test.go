@@ -280,7 +280,7 @@ func TestAdminAPIOnExistingDatabase(t *testing.T) {
 
 	prefix := "/users/" + memberID
 	root := responseData[Contents](t, adminRequest(t, router, adminID, "GET", prefix+"/contents", nil, 200))
-	if len(root.Path) != 1 || root.Path[0].ID != rootID || len(root.Items) != 2 {
+	if len(root.Path) != 1 || root.Path[0].ID != rootID || len(root.Items) != 3 || root.Items[1].Name != "Картинки" {
 		t.Fatalf("unexpected root: %+v", root)
 	}
 	adminRequest(t, router, adminID, "GET", prefix+"/contents?directory_id="+foreignRootID, nil, 404)

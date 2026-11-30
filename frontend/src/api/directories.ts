@@ -5,6 +5,7 @@ export interface Permissions {
   download: boolean;
   upload: boolean;
   create_folder: boolean;
+  create_link?: boolean;
   delete: boolean;
   rename: boolean;
   invite: boolean;
@@ -22,8 +23,9 @@ export interface Directory {
   owner_username?: string;
   parent_id: string | null;
   type: 'root' | 'regular';
-  purpose?: 'general' | 'audio';
+  purpose?: 'general' | 'audio' | 'image';
   is_music_root?: boolean;
+  is_photo_root?: boolean;
   created_at: string;
   updated_at: string;
   has_share_links?: boolean;

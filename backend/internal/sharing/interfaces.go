@@ -9,6 +9,7 @@ import (
 
 type ServiceInterface interface {
 	CreateMusicDirectory(context.Context, string, string) (MusicDirectoryResponse, error)
+	CreatePhotoDirectory(context.Context, string, string) (MusicDirectoryResponse, error)
 	GetSharedWithMe(context.Context, string, int) ([]SharedDirectoryResponse, error)
 	GetSharedWithMeStats(context.Context, string) ([]SharedDirectoryWithStatsResponse, error)
 	GetMembers(context.Context, string, string, int) ([]MemberResponse, error)
@@ -24,6 +25,7 @@ type ServiceInterface interface {
 
 type RepositoryInterface interface {
 	CreateMusicDirectory(context.Context, dbTX, string) (MusicDirectoryResponse, error)
+	CreatePhotoDirectory(context.Context, dbTX, string) (MusicDirectoryResponse, error)
 	CreateShared(ctx context.Context, tx interface {
 		Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 		QueryRow(context.Context, string, ...any) pgx.Row

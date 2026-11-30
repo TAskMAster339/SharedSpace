@@ -1,3 +1,4 @@
+import { PhotoGallery } from '../components/ui/PhotoGallery';
 import { playTrack, resumeTrack, toggleTrack, useAudioPlayback } from '../store/audioPlaybackStore';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Star, List, LayoutGrid, Play } from 'lucide-react';
@@ -27,7 +28,8 @@ const PAGE_LIMIT = 20;
 
 const FavoritesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const purpose = searchParams.get('tab') === 'music' ? 'audio' : 'general';
+  const tab = searchParams.get('tab');
+  const purpose = tab === 'music' ? 'audio' : tab === 'photos' ? 'image' : 'general';
   const playbackTrack = useAudioPlayback((state) => state.track);
   const playbackActive = useAudioPlayback((state) => state.playing);
   const playbackRequest = useRef<AbortController>();
@@ -110,16 +112,20 @@ const FavoritesPage: React.FC = () => {
     };
   }, [accessToken, setOnUploadComplete, loadFavorites]);
 
-  const loadMore = useCallback(() => {
-    if (!accessToken || !cursor || isLoadingMore) return;
+  const loadMore = useCallback(async () => {
+    if (!accessToken || !cursor || isLoadingMore) return false;
     setIsLoadingMore(true);
-    getFavorites(accessToken, { purpose, limit: PAGE_LIMIT, cursor })
+    return getFavorites(accessToken, { purpose, limit: PAGE_LIMIT, cursor })
       .then((data) => {
         setFiles((prev) => [...prev, ...data.favorites]);
         setCursor(data.next_cursor);
         setHasMore(!!data.next_cursor);
+        return true;
       })
-      .catch((err) => console.error('Failed to load more favorites:', err))
+      .catch((err) => {
+        console.error('Failed to load more favorites:', err);
+        return false;
+      })
       .finally(() => setIsLoadingMore(false));
   }, [accessToken, cursor, isLoadingMore, purpose]);
 
@@ -289,7 +295,7 @@ const FavoritesPage: React.FC = () => {
           </h1>
           <p className="text-sm text-theme-muted">Файлы, отмеченные звёздочкой</p>
         </div>
-        {purpose !== 'audio' && (
+        {purpose === 'general' && (
           <ViewToggle
             viewMode={viewMode}
             onViewModeChange={handleViewModeChange}
@@ -315,6 +321,14 @@ const FavoritesPage: React.FC = () => {
         >
           Музыка
         </button>
+        <button
+          type="button"
+          aria-pressed={purpose === 'image'}
+          className="rounded-theme border border-theme px-3 py-1.5 text-sm aria-pressed:bg-brand/10 aria-pressed:text-brand"
+          onClick={() => setSearchParams({ tab: 'photos' })}
+        >
+          Избранные картинки
+        </button>
         {purpose === 'audio' && !isLoading && files.length > 0 && (
           <button
             type="button"
@@ -336,6 +350,19 @@ const FavoritesPage: React.FC = () => {
           icon={<Star size={24} />}
           description="Здесь появятся файлы, отмеченные звёздочкой."
         />
+      ) : purpose === 'image' ? (
+        <>
+          <PhotoGallery
+            pagination={{ hasMore: hasMore, loading: isLoadingMore, load: loadMore }}
+            photos={files}
+            token={accessToken}
+            favorites={new Set(files.map((file) => file.id))}
+            onFavorite={handleToggleFavorite}
+            onShare={(photo) => setShareModalState({ itemId: photo.id, itemName: photo.filename })}
+          />
+          {hasMore && <div ref={sentinelRef} />}
+          {isLoadingMore && <p role="status">Загрузка фотографий…</p>}
+        </>
       ) : (
         <div className="space-y-6">
           <ItemGroup

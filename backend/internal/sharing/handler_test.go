@@ -689,3 +689,7 @@ func TestHandleCreateMusicDirectory(t *testing.T) {
 		})
 	}
 }
+
+func (m *mockService) CreatePhotoDirectory(ctx context.Context, userID, sharedID string) (MusicDirectoryResponse, error) {
+	return m.CreateMusicDirectory(ctx, userID, sharedID)
+}

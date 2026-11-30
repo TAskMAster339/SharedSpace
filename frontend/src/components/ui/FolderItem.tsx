@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Folder, ListMusic, AudioLines } from 'lucide-react';
+import { Folder, FolderOpen, ListMusic, AudioLines } from 'lucide-react';
 import { ItemStatusBadges } from './ItemStatusBadges';
 import { ItemActionsMenu } from './ItemActionsMenu';
 import { formatFileSize } from '../../utils/format';
@@ -14,6 +14,7 @@ interface FolderItemProps {
   className?: string;
   coverUrl?: string;
   isPlaylist?: boolean;
+  isPhotoFolder?: boolean;
   isMusicRoot?: boolean;
   hasShareLinks?: boolean;
   onClick?: (id: string) => void;
@@ -36,6 +37,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
   className,
   coverUrl,
   isPlaylist = false,
+  isPhotoFolder = false,
   isMusicRoot = false,
   hasShareLinks = false,
   onClick,
@@ -49,7 +51,13 @@ export const FolderItem: React.FC<FolderItemProps> = ({
   onDrop,
   onDragStart,
 }) => {
-  const FolderIcon = isMusicRoot ? AudioLines : isPlaylist ? ListMusic : Folder;
+  const FolderIcon = isMusicRoot
+    ? AudioLines
+    : isPlaylist
+      ? ListMusic
+      : isPhotoFolder
+        ? FolderOpen
+        : Folder;
   const [isDragOver, setIsDragOver] = useState(false);
   const dragCounter = useRef(0);
   const [contextMenuOpen, setContextMenuOpen] = useState<{ x: number; y: number } | null>(null);
@@ -143,7 +151,13 @@ export const FolderItem: React.FC<FolderItemProps> = ({
         <div className="min-w-0">
           <p className="text-sm text-theme-primary font-medium truncate">{name}</p>
           <p className="text-xs text-theme-muted">
-            {isMusicRoot ? 'Аудиопапка' : isPlaylist ? 'Плейлист-папка' : 'Папка'}
+            {isMusicRoot
+              ? 'Аудиопапка'
+              : isPlaylist
+                ? 'Плейлист-папка'
+                : isPhotoFolder
+                  ? 'Фото-папка'
+                  : 'Папка'}
           </p>
         </div>
       </div>

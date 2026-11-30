@@ -132,7 +132,7 @@ func renderCover(ctx context.Context, data []byte) ([]byte, error) {
 }
 
 func (s *Service) trackCoverURL(ctx context.Context, dir directoryRecord, file fileRecord) string {
-	if dir.Purpose != "audio" || file.CoverKey == "" {
+	if (dir.Purpose != "audio" && dir.Purpose != "image") || file.CoverKey == "" {
 		return ""
 	}
 	url, _ := s.storage.PresignedGetURL(ctx, file.CoverKey, time.Hour)

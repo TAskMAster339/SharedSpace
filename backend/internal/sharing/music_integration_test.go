@@ -74,6 +74,7 @@ func TestSharedMusicPostgres(t *testing.T) {
 
 	owner, editor, manager, outsider := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	root, parent, existing, shared := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	existingPhotos := uuid.NewString()
 	exec := func(sql string, args ...any) {
 		t.Helper()
 		if _, err := pool.Exec(ctx, sql, args...); err != nil {
@@ -86,6 +87,7 @@ func TestSharedMusicPostgres(t *testing.T) {
 	}
 	exec("INSERT INTO directories (id, name, owner_id, type) VALUES ($1,'root',$2,'root')", root, owner)
 	exec("INSERT INTO directories (id, name, owner_id, parent_id) VALUES ($1,'Общая',$2,$3), ($4,'Музыка',$2,$1)", parent, owner, root, existing)
+	exec("INSERT INTO directories (id, name, owner_id, parent_id) VALUES ($1,'Картинки',$2,$3)", existingPhotos, owner, root)
 	exec("INSERT INTO shared_directories (id, directory_id, owner_id) VALUES ($1,$2,$3)", shared, parent, owner)
 	exec("INSERT INTO shared_directory_members (shared_directory_id, user_id, role) VALUES ($1,$2,'editor'), ($1,$3,'admin')", shared, editor, manager)
 	if err := database.Migrate(ctx, pool, migrations); err != nil {
@@ -129,13 +131,61 @@ func TestSharedMusicPostgres(t *testing.T) {
 	if err := database.Migrate(ctx, pool, migrations); err != nil {
 		t.Fatal(err)
 	}
+	var personalPhotoID, relocatedName string
+	if err := pool.QueryRow(ctx, "SELECT id FROM directories WHERE parent_id = $1 AND is_photo_root", root).Scan(&personalPhotoID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT name FROM directories WHERE id = $1", existingPhotos).Scan(&relocatedName); err != nil || relocatedName != "Картинки (2)" {
+		t.Fatalf("preexisting folder after migration = %q, %v", relocatedName, err)
+	}
+	for _, user := range []string{editor, outsider} {
+		_, err := service.CreatePhotoDirectory(ctx, user, shared)
+		appErr, ok := apperror.From(err)
+		if !ok || appErr.Code() != apperror.CodeForbidden {
+			t.Fatalf("expected forbidden error, got %v", err)
+		}
+	}
+	photoFolder, err := service.CreatePhotoDirectory(ctx, manager, shared)
+	if err != nil || photoFolder.Name != "Картинки" {
+		t.Fatalf("shared photo folder = %+v, %v", photoFolder, err)
+	}
+	repeated, err := service.CreatePhotoDirectory(ctx, owner, shared)
+	if err != nil || repeated != photoFolder {
+		t.Fatalf("repeated photo folder = %+v, %v", repeated, err)
+	}
+	dirs, err = service.GetSharedWithMeStats(ctx, editor)
+	if err != nil || len(dirs) != 1 || dirs[0].PhotoDirectoryID == nil || *dirs[0].PhotoDirectoryID != photoFolder.ID {
+		t.Fatalf("photo folder stats = %+v, %v", dirs, err)
+	}
+	nestedShared := uuid.NewString()
+	exec("INSERT INTO shared_directories (id, directory_id, owner_id) VALUES ($1,$2,$3)", nestedShared, photoFolder.ID, owner)
+	if _, err := service.CreateMusicDirectory(ctx, owner, nestedShared); err == nil {
+		t.Fatal("shared photo folder accepted an audio folder")
+	}
+
+	const insertFile = "INSERT INTO files (id, filename, extension, mime_type, object_key, directory_id, owner_id, size) VALUES ($1,$2,$3,$4,$1::uuid::text,$5,$6,1)"
+	fileID := uuid.NewString()
+	exec(insertFile, fileID, "test.png", "png", "image/png", personalPhotoID, owner)
+	if _, err := pool.Exec(ctx, insertFile, uuid.NewString(), "test.pdf", "pdf", "application/pdf", personalPhotoID, owner); err == nil {
+		t.Fatal("photo folder accepted a PDF")
+	}
+	photoDown, err := os.ReadFile(filepath.Join(migrations, "020_photo_directories.down.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(string(photoDown))
+	var unchangedKey, purpose string
+	if err := pool.QueryRow(ctx, "SELECT f.object_key, d.purpose FROM files f JOIN directories d ON d.id = f.directory_id WHERE f.id = $1", fileID).Scan(&unchangedKey, &purpose); err != nil || unchangedKey != fileID || purpose != "general" {
+		t.Fatalf("image after migration down = %q, %q, %v", unchangedKey, purpose, err)
+	}
+
 	down, err := os.ReadFile(filepath.Join(migrations, "019_shared_music.down.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	exec(string(down))
 	var count int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM directories WHERE parent_id = $1", parent).Scan(&count); err != nil || count != 2 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM directories WHERE parent_id = $1", parent).Scan(&count); err != nil || count != 3 {
 		t.Fatalf("folders after migration down: %d, %v", count, err)
 	}
 }

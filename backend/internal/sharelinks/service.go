@@ -546,7 +546,7 @@ func (s *Service) ResolveDirectory(ctx context.Context, token, password string, 
 				continue
 			}
 			coverURL := ""
-			if dir.Purpose == "audio" {
+			if dir.Purpose == "audio" || dir.Purpose == "image" {
 				coverURL = s.coverURL(ctx, f.CoverKey)
 			}
 			fileItems = append(fileItems, DirectoryFileItem{
@@ -570,7 +570,7 @@ func (s *Service) ResolveDirectory(ctx context.Context, token, password string, 
 				continue
 			}
 			coverURL := ""
-			if dir.Purpose == "audio" {
+			if dir.Purpose == "audio" || dir.Purpose == "image" {
 				coverURL = s.coverURL(ctx, f.CoverKey)
 			}
 			fileItems = append(fileItems, DirectoryFileItem{

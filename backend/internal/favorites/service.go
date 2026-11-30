@@ -131,10 +131,10 @@ func (s *Service) enrichWithShareLinks(ctx context.Context, userID string, recor
 	favorites := make([]FavoriteFileResponse, 0, len(records))
 	for _, rec := range records {
 		response := toFavoriteResponse(rec, links[rec.ID])
-		if purpose == "audio" || rec.CoverKey != "" {
+		if purpose == "audio" || purpose == "image" || rec.CoverKey != "" {
 			allowed, err := s.accessChecker.Can(ctx, userID, rec.DirectoryID, access.ActionView)
 			if err != nil || !allowed {
-				if purpose == "audio" {
+				if purpose == "audio" || purpose == "image" {
 					continue
 				}
 			} else if rec.CoverKey != "" {

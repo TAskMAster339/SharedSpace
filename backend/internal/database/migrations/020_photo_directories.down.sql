@@ -1,0 +1,10 @@
+DROP TRIGGER files_enforce_photo_directory_content ON files;
+DROP FUNCTION enforce_photo_directory_content();
+DROP FUNCTION provision_shared_photo_directory(uuid);
+DROP TRIGGER directories_provision_photo ON directories;
+DROP FUNCTION provision_photo_directory_after_root_insert();
+DROP FUNCTION provision_photo_directory(uuid, uuid);
+ALTER TABLE directories DROP COLUMN is_photo_root, DROP COLUMN is_shared_photo_root;
+UPDATE directories SET purpose = 'general' WHERE purpose = 'image';
+ALTER TABLE directories DROP CONSTRAINT directories_purpose_check;
+ALTER TABLE directories ADD CONSTRAINT directories_purpose_check CHECK (purpose IN ('general', 'audio'));

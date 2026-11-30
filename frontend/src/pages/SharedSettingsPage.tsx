@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, UserPlus, Trash2, Users, Pencil, Music2 } from 'lucide-react';
+import { ArrowLeft, UserPlus, Trash2, Users, Pencil, Music2, Image } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import {
   getSharedWithMeStats,
   getMembers,
   createSharedMusicDirectory,
+  createSharedPhotoDirectory,
   inviteToDirectory,
   changeMemberRole,
   removeMember,
@@ -44,6 +45,9 @@ const SharedSettingsPage: React.FC = () => {
   const [sharedDirId, setSharedDirId] = useState<string | null>(null);
   const [musicDirectoryId, setMusicDirectoryId] = useState<string>();
   const [creatingMusic, setCreatingMusic] = useState(false);
+  const [photoDirectoryId, setPhotoDirectoryId] = useState<string>();
+  const [creatingPhoto, setCreatingPhoto] = useState(false);
+  const [isPhotoFolder, setIsPhotoFolder] = useState(false);
   const [dirName, setDirName] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const [currentUserRole, setCurrentUserRole] = useState<SharingRole | null>(null);
@@ -86,6 +90,8 @@ const SharedSettingsPage: React.FC = () => {
       setSharedDirId(sd.id);
       setDirName(sd.name);
       setMusicDirectoryId(sd.music_directory_id);
+      setPhotoDirectoryId(sd.photo_directory_id);
+      setIsPhotoFolder(sd.purpose === 'image');
       setOwnerId(sd.owner_id);
       setCurrentUserRole(sd.role as SharingRole);
 
@@ -115,6 +121,22 @@ const SharedSettingsPage: React.FC = () => {
       );
     } finally {
       setCreatingMusic(false);
+    }
+  };
+
+  const handleCreatePhoto = async () => {
+    if (!accessToken || !sharedDirId || creatingPhoto) return;
+    setCreatingPhoto(true);
+    try {
+      const folder = await createSharedPhotoDirectory(accessToken, sharedDirId);
+      setPhotoDirectoryId(folder.id);
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : 'Не удалось создать папку «Картинки»',
+        'error',
+      );
+    } finally {
+      setCreatingPhoto(false);
     }
   };
 
@@ -281,7 +303,7 @@ const SharedSettingsPage: React.FC = () => {
         </Card>
       )}
 
-      {(musicDirectoryId || canManage) && (
+      {!isPhotoFolder && (musicDirectoryId || canManage) && (
         <Card>
           <CardHeader>
             <CardTitle>Музыка</CardTitle>
@@ -303,6 +325,32 @@ const SharedSettingsPage: React.FC = () => {
             >
               <Music2 size={18} />
               {creatingMusic ? 'Создаём папку…' : 'Создать папку «Музыка»'}
+            </button>
+          )}
+        </Card>
+      )}
+      {!isPhotoFolder && (photoDirectoryId || canManage) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Картинки</CardTitle>
+          </CardHeader>
+          {photoDirectoryId ? (
+            <Link
+              to={`/directories/${photoDirectoryId}`}
+              className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"
+            >
+              <Image size={18} />
+              Открыть папку «Картинки»
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleCreatePhoto}
+              disabled={creatingPhoto}
+              className="inline-flex items-center gap-2 rounded-theme bg-brand px-4 py-2 text-sm font-medium text-theme-on-brand hover:bg-brand-hover disabled:opacity-50"
+            >
+              <Image size={18} />
+              {creatingPhoto ? 'Создаём папку…' : 'Создать папку «Картинки»'}
             </button>
           )}
         </Card>

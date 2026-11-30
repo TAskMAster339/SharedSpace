@@ -1,3 +1,4 @@
+import { PhotoGallery } from '../components/ui/PhotoGallery';
 import {
   PlaybackTrack,
   playTrack,
@@ -279,10 +280,10 @@ const SharedDirectoryPage: React.FC = () => {
   }, [token, subDirId, accessToken, savedPassword, dirsCursor, isLoadingMoreDirs]);
 
   const deepPreviewAttempt = useRef('');
-  const loadMoreFiles = useCallback(() => {
-    if (!token || !filesCursor || isLoadingMoreFiles) return;
+  const loadMoreFiles = useCallback(async () => {
+    if (!token || !filesCursor || isLoadingMoreFiles) return false;
     setIsLoadingMoreFiles(true);
-    resolveDirectoryShareLink(
+    return resolveDirectoryShareLink(
       token,
       { subDirId: subDirId || undefined, filesCursor, filesLimit: 20 },
       accessToken,
@@ -292,8 +293,12 @@ const SharedDirectoryPage: React.FC = () => {
         setAllFiles((prev) => [...prev, ...result.files]);
         setFilesCursor(result.next_files_cursor);
         setHasMoreFiles(!!result.next_files_cursor);
+        return true;
       })
-      .catch((err) => console.error('loadMoreFiles error', err))
+      .catch((err) => {
+        console.error('loadMoreFiles error', err);
+        return false;
+      })
       .finally(() => setIsLoadingMoreFiles(false));
   }, [token, subDirId, accessToken, savedPassword, filesCursor, isLoadingMoreFiles]);
 
@@ -811,9 +816,11 @@ const SharedDirectoryPage: React.FC = () => {
               </button>
             )}
 
-          {data.purpose !== 'audio' && (allSubdirs.length > 0 || allFiles.length > 0) && (
-            <ViewToggle viewMode={viewMode} onViewModeChange={handleViewModeChange} />
-          )}
+          {data.purpose !== 'image' &&
+            data.purpose !== 'audio' &&
+            (allSubdirs.length > 0 || allFiles.length > 0) && (
+              <ViewToggle viewMode={viewMode} onViewModeChange={handleViewModeChange} />
+            )}
         </div>
       </nav>
 
@@ -838,6 +845,7 @@ const SharedDirectoryPage: React.FC = () => {
                 name={subdir.name}
                 coverUrl={subdir.cover_url}
                 isPlaylist={data.purpose === 'audio'}
+                isPhotoFolder={data.purpose === 'image'}
                 to="#"
                 onClick={handleNavigate}
                 onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
@@ -851,6 +859,7 @@ const SharedDirectoryPage: React.FC = () => {
                 name={subdir.name}
                 coverUrl={subdir.cover_url}
                 isPlaylist={data.purpose === 'audio'}
+                isPhotoFolder={data.purpose === 'image'}
                 to="#"
                 onClick={handleNavigate}
                 onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
@@ -861,7 +870,19 @@ const SharedDirectoryPage: React.FC = () => {
         </ItemGroup>
       )}
 
-      {allFiles.length > 0 && (
+      {data.purpose === 'image' && allFiles.length > 0 && (
+        <>
+          <PhotoGallery
+            pagination={{ hasMore: hasMoreFiles, loading: isLoadingMoreFiles, load: loadMoreFiles }}
+            key={data.id}
+            photos={allFiles}
+            onShare={(photo) => void handleCopyLink(photo.id, 'file')}
+          />
+          {hasMoreFiles && <div ref={filesSentinelRef} />}
+          {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
+        </>
+      )}
+      {data.purpose !== 'image' && allFiles.length > 0 && (
         <ItemGroup
           title={data.purpose === 'audio' ? 'Треки' : 'Файлы'}
           viewMode={data.purpose === 'audio' ? 'list' : viewMode}

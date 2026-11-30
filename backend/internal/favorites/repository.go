@@ -42,14 +42,18 @@ func (r *Repository) FindAllByUserID(ctx context.Context, db dbTX, userID string
 		SELECT f.id, f.filename, f.extension, f.mime_type, f.size,
 		       f.directory_id, f.owner_id, f.created_at, f.updated_at,
 		       fav.created_at AS favorited_at,
-		       CASE WHEN d.purpose = 'audio' THEN COALESCE(
+		       CASE WHEN $2 = 'image' THEN COALESCE(
+                  (SELECT object_key FROM file_previews WHERE file_id = f.id AND source_object_key = f.object_key), '')
+               WHEN d.purpose = 'audio' THEN COALESCE(
 		          (SELECT object_key FROM file_previews WHERE file_id = f.id AND source_object_key = f.object_key),
 		          (SELECT preview_key FROM directory_covers WHERE directory_id = d.id), '') ELSE '' END
 		FROM favorite_files fav
 		JOIN files f ON f.id = fav.file_id
 		JOIN directories d ON d.id = f.directory_id
 		WHERE fav.user_id = $1 AND f.deleted_at IS NULL
-		  AND ($2 = '' OR (d.purpose = $2 AND d.deleted_at IS NULL))
+		  AND ($2 = '' OR (d.deleted_at IS NULL AND (d.purpose = $2
+              OR ($2 = 'image' AND f.mime_type LIKE 'image/%')
+              OR ($2 = 'general' AND d.purpose = 'image'))))
 		ORDER BY fav.created_at DESC, fav.file_id DESC`
 	args := []any{userID, requestedPurpose(purpose)}
 
@@ -85,7 +89,9 @@ func (r *Repository) FindAllByUserIDAfterCursor(ctx context.Context, db dbTX, us
 		SELECT f.id, f.filename, f.extension, f.mime_type, f.size,
 		       f.directory_id, f.owner_id, f.created_at, f.updated_at,
 		       fav.created_at AS favorited_at,
-		       CASE WHEN d.purpose = 'audio' THEN COALESCE(
+		       CASE WHEN $5 = 'image' THEN COALESCE(
+                  (SELECT object_key FROM file_previews WHERE file_id = f.id AND source_object_key = f.object_key), '')
+               WHEN d.purpose = 'audio' THEN COALESCE(
 		          (SELECT object_key FROM file_previews WHERE file_id = f.id AND source_object_key = f.object_key),
 		          (SELECT preview_key FROM directory_covers WHERE directory_id = d.id), '') ELSE '' END
 		FROM favorite_files fav
@@ -93,7 +99,9 @@ func (r *Repository) FindAllByUserIDAfterCursor(ctx context.Context, db dbTX, us
 		JOIN directories d ON d.id = f.directory_id
 		WHERE fav.user_id = $1 AND f.deleted_at IS NULL
 		  AND (fav.created_at, fav.file_id) < ($2, $3)
-		  AND ($5 = '' OR (d.purpose = $5 AND d.deleted_at IS NULL))
+		  AND ($5 = '' OR (d.deleted_at IS NULL AND (d.purpose = $5
+              OR ($5 = 'image' AND f.mime_type LIKE 'image/%')
+              OR ($5 = 'general' AND d.purpose = 'image'))))
 		ORDER BY fav.created_at DESC, fav.file_id DESC
 		LIMIT $4
 	`, userID, cursorTime, cursorID, limit+1, requestedPurpose(purpose))

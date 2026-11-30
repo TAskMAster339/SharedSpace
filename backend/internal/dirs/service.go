@@ -319,7 +319,7 @@ func (s *Service) Update(ctx context.Context, userID, dirID string, req UpdateDi
 	if !ok {
 		return DirectoryResponse{}, apperror.Forbidden("доступ запрещён")
 	}
-	if dir.Type == "root" || dir.IsMusicRoot {
+	if dir.Type == "root" || dir.IsMusicRoot || dir.IsPhotoRoot {
 		return DirectoryResponse{}, apperror.Forbidden("нельзя переименовать или переместить корневую директорию")
 	}
 
@@ -514,6 +514,7 @@ func (s *Service) toDirectoryResponse(ctx context.Context, userID string, d dire
 		Type:              d.Type,
 		Purpose:           d.Purpose,
 		IsMusicRoot:       d.IsMusicRoot,
+		IsPhotoRoot:       d.IsPhotoRoot,
 		FilesCount:        d.FilesCount,
 		SizeBytes:         d.SizeBytes,
 		CreatedAt:         d.CreatedAt,
@@ -543,7 +544,7 @@ func (s *Service) SoftDelete(ctx context.Context, userID, dirID string) error {
 	if !ok {
 		return apperror.Forbidden("доступ запрещён")
 	}
-	if dir.Type == "root" || dir.IsMusicRoot {
+	if dir.Type == "root" || dir.IsMusicRoot || dir.IsPhotoRoot {
 		return apperror.Forbidden("нельзя удалить корневую директорию")
 	}
 	if dir.DeletedAt != nil {
@@ -715,7 +716,7 @@ func (s *Service) PermanentDelete(ctx context.Context, userID, dirID string) err
 	if !ok {
 		return apperror.Forbidden("доступ запрещён")
 	}
-	if dir.Type == "root" || dir.IsMusicRoot {
+	if dir.Type == "root" || dir.IsMusicRoot || dir.IsPhotoRoot {
 		return apperror.Forbidden("нельзя удалить корневую директорию")
 	}
 

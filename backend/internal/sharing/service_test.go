@@ -829,3 +829,7 @@ func (m *mockRepo) CreateMusicDirectory(_ context.Context, _ dbTX, sharedID stri
 	}
 	return MusicDirectoryResponse{ID: "music-1", Name: "Музыка"}, nil
 }
+
+func (m *mockRepo) CreatePhotoDirectory(ctx context.Context, db dbTX, sharedID string) (MusicDirectoryResponse, error) {
+	return m.CreateMusicDirectory(ctx, db, sharedID)
+}

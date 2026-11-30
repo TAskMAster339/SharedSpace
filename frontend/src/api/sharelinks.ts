@@ -16,7 +16,7 @@ export interface ShareLink {
 }
 
 export interface ShareLinkResolveResult {
-  directory_purpose?: 'general' | 'audio';
+  directory_purpose?: 'general' | 'audio' | 'image';
   file_id: string;
   cover_url?: string;
   filename: string;
@@ -134,7 +134,7 @@ export interface DirectoryShareLinkSubdir {
 
 export interface DirectoryShareLinkResolveResult {
   cover_url?: string;
-  purpose?: 'general' | 'audio';
+  purpose?: 'general' | 'audio' | 'image';
   id: string;
   name: string;
   token: string;

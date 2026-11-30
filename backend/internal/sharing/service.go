@@ -75,6 +75,8 @@ func (s *Service) GetSharedWithMeStats(ctx context.Context, userID string) ([]Sh
 			Role:             Role(r.Role),
 			MemberCount:      r.MemberCount,
 			MusicDirectoryID: r.MusicDirectoryID,
+			PhotoDirectoryID: r.PhotoDirectoryID,
+			Purpose:          r.Purpose,
 			FileCount:        r.FileCount,
 			CreatedAt:        r.CreatedAt,
 			SizeBytes:        r.SizeBytes,
@@ -413,6 +415,23 @@ func (s *Service) GetUserSharedDirectories(ctx context.Context, userID string, l
 }
 
 func (s *Service) CreateMusicDirectory(ctx context.Context, userID, sharedID string) (MusicDirectoryResponse, error) {
+	return s.createMediaDirectory(ctx, userID, sharedID, s.repo.CreateMusicDirectory,
+		"только владелец или администратор может создать музыкальную папку",
+		"ошибка создания музыкальной папки")
+}
+
+func (s *Service) CreatePhotoDirectory(ctx context.Context, userID, sharedID string) (MusicDirectoryResponse, error) {
+	return s.createMediaDirectory(ctx, userID, sharedID, s.repo.CreatePhotoDirectory,
+		"только владелец или администратор может создать папку картинок",
+		"ошибка создания папки картинок")
+}
+
+func (s *Service) createMediaDirectory(
+	ctx context.Context,
+	userID, sharedID string,
+	provision func(context.Context, dbTX, string) (MusicDirectoryResponse, error),
+	forbiddenMessage, failureMessage string,
+) (MusicDirectoryResponse, error) {
 	shared, err := s.repo.FindByID(ctx, s.db, sharedID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MusicDirectoryResponse{}, apperror.NotFound("общая директория не найдена")
@@ -426,16 +445,20 @@ func (s *Service) CreateMusicDirectory(ctx context.Context, userID, sharedID str
 			return MusicDirectoryResponse{}, apperror.WrapInternal("ошибка проверки участника общей директории", err)
 		}
 		if err != nil || Role(member.Role) != RoleAdmin {
-			return MusicDirectoryResponse{}, apperror.Forbidden("только владелец или администратор может создать музыкальную папку")
+			return MusicDirectoryResponse{}, apperror.Forbidden(forbiddenMessage)
 		}
 	}
 
-	folder, err := s.repo.CreateMusicDirectory(ctx, s.db, sharedID)
+	if shared.Purpose == "image" {
+		return MusicDirectoryResponse{}, apperror.Validation("в фото-папке можно создать только вложенные фото-папки")
+	}
+
+	folder, err := provision(ctx, s.db, sharedID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MusicDirectoryResponse{}, apperror.NotFound("общая директория не найдена")
 	}
 	if err != nil {
-		return MusicDirectoryResponse{}, apperror.WrapInternal("ошибка создания музыкальной папки", err)
+		return MusicDirectoryResponse{}, apperror.WrapInternal(failureMessage, err)
 	}
 	return folder, nil
 }
