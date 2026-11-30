@@ -408,9 +408,15 @@ func (s *Service) Resolve(ctx context.Context, token, password string, authentic
 		return FileContentResponse{}, apperror.WrapInternal("генерация ссылки", err)
 	}
 
+	previewURL := s.coverURL(ctx, file.PreviewKey)
+	var coverURL string
+	if strings.HasPrefix(file.MimeType, "audio/") {
+		coverURL = previewURL
+	}
 	return FileContentResponse{
+		PreviewURL:       previewURL,
 		DirectoryPurpose: file.DirectoryPurpose,
-		CoverURL:         s.coverURL(ctx, file.CoverKey),
+		CoverURL:         coverURL,
 		URL:              url,
 		FileID:           file.ID,
 		Filename:         file.Filename,

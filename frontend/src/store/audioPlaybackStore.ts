@@ -293,9 +293,13 @@ function scheduleNextTrackPreparation() {
   preparationTimer = window.setTimeout(prepareNextTrack, 180);
 }
 
+export function trackPlaying() {
+  clearBufferingTimer();
+  prepareNextTrack();
+}
+
 export function prepareNextTrack() {
   window.clearTimeout(preparationTimer);
-  clearBufferingTimer();
   const { track, repeat } = useAudioPlayback.getState();
   if (!track || repeat === 'track' || pendingNext?.revision === revision) return;
   const request = revision;

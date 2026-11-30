@@ -4,7 +4,7 @@ import {
   advanceTrack,
   bindAudioPlayer,
   loadPlaybackSettings,
-  prepareNextTrack,
+  trackPlaying,
   recoverTrack,
   pauseTrack,
   resumeTrack,
@@ -127,8 +127,9 @@ export function AudioEngine() {
         useAudioPlayback.setState({ playing: false });
         void advanceTrack(1, true);
       }}
-      onPlaying={prepareNextTrack}
+      onPlaying={trackPlaying}
       onWaiting={watchTrackBuffering}
+      onStalled={watchTrackBuffering}
       onError={() => void recoverTrack()}
     />
   );

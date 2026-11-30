@@ -1,3 +1,4 @@
+import { TrackFavoriteButton } from './TrackFavoriteButton';
 import React, { useEffect, useRef } from 'react';
 import { ChevronDown, Maximize2, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 
@@ -21,6 +22,7 @@ interface AudioPreviewProps {
   collection?: string;
   session?: PlaybackTrack;
   localSrc?: string;
+  favoriteFileId?: string;
   onCollapse?: () => void;
   onExpand?: () => void;
   fullScreen?: boolean;
@@ -65,6 +67,7 @@ export function AudioPreview({
   collection,
   session,
   localSrc,
+  favoriteFileId = session?.publicPath ? undefined : session?.id,
   onCollapse,
   onExpand,
   fullScreen = false,
@@ -96,17 +99,24 @@ export function AudioPreview({
           : 'rounded-theme border border-theme bg-theme-tertiary',
       )}
     >
-      {onExpand && (
+      {(onExpand || (favoriteFileId && !fullScreen)) && (
         <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="Открыть плеер на весь экран"
-            title="На весь экран"
-            className={cn(control, 'bg-theme-secondary')}
-            onClick={onExpand}
-          >
-            <Maximize2 size={20} />
-          </button>
+          {favoriteFileId && (
+            <div className="rounded-theme bg-theme-secondary">
+              <TrackFavoriteButton fileId={favoriteFileId} />
+            </div>
+          )}
+          {onExpand && (
+            <button
+              type="button"
+              aria-label="Открыть плеер на весь экран"
+              title="На весь экран"
+              className={cn(control, 'bg-theme-secondary')}
+              onClick={onExpand}
+            >
+              <Maximize2 size={20} />
+            </button>
+          )}
         </div>
       )}
       <div
@@ -121,6 +131,11 @@ export function AudioPreview({
           <img src={cover} alt="" className="size-full object-cover" />
         ) : (
           <Music2 className="size-16" aria-hidden="true" strokeWidth={1.5} />
+        )}
+        {fullScreen && favoriteFileId && (
+          <div className="absolute left-2 top-2 z-10 rounded-theme bg-theme-secondary">
+            <TrackFavoriteButton fileId={favoriteFileId} />
+          </div>
         )}
         {fullScreen && onCollapse && (
           <button
@@ -166,12 +181,7 @@ export function AudioPreview({
             />
             <span>{formatPlaybackTime(duration)}</span>
           </div>
-          <div
-            className={cn(
-              'audio-preview-actions grid items-center gap-2',
-              fullScreen && 'audio-full-actions',
-            )}
-          >
+          <div className="audio-preview-actions grid items-center gap-1 md:gap-2">
             <div className="flex items-center justify-center gap-1 md:gap-2 [grid-area:transport] audio-preview-transport">
               <button
                 type="button"

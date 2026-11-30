@@ -707,15 +707,15 @@
 }
 
 @media (width < 48rem) {
-  .audio-full-preview .audio-full-actions {
-    grid-template-columns: repeat(5, auto);
+  .audio-preview-actions {
+    grid-template-columns: repeat(5, minmax(0, auto));
     grid-template-areas: 'shuffle previous play next repeat';
     justify-content: center;
   }
 
-  .audio-full-actions .audio-preview-transport,
-  .audio-full-actions .audio-preview-modes,
-  .audio-full-actions .audio-preview-modes > div {
+  .audio-preview-actions .audio-preview-transport,
+  .audio-preview-actions .audio-preview-modes,
+  .audio-preview-actions .audio-preview-modes > div {
     display: contents;
   }
 }
