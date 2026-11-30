@@ -179,7 +179,7 @@ function PhotoViewer({
       }}
     >
       <div className="photo-viewer__header">
-        <div className="min-w-0">
+        <div className="photo-viewer__caption">
           <div className="truncate font-medium" title={photo.filename}>
             {photo.filename}
           </div>
@@ -319,7 +319,10 @@ function PhotoViewer({
           </button>
         </div>
         {token && (
-          <Link className="underline underline-offset-4" to={`/files/${photo.id}`}>
+          <Link
+            className="photo-viewer__file-link underline underline-offset-4"
+            to={`/files/${photo.id}`}
+          >
             Открыть файл
           </Link>
         )}
