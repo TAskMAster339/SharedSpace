@@ -56,9 +56,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
   const showSidebar = isAuthenticated && !workspace;
   const isOnLandingPage = location.pathname === '/';
   const audioTrack = useAudioPlayback((state) => state.track);
+  const showMobileMiniPlayer = !!audioTrack && (isAuthenticated || !!audioTrack.publicPath);
   const showMiniPlayer =
-    !!audioTrack &&
-    (isAuthenticated || !!audioTrack.publicPath) &&
+    showMobileMiniPlayer &&
     (audioTrack.publicPath
       ? location.pathname + location.search !== audioTrack.publicPath
       : location.pathname !== `/files/${audioTrack.id}`);
@@ -94,11 +94,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
                 'self-center w-full flex-1 flex flex-col',
                 workspace ? 'min-h-0' : 'max-w-6xl',
                 !workspace && !isOnLandingPage && 'p-4 sm:p-6',
-                !workspace && isAuthenticated && !isOnLandingPage && 'pb-24 md:pb-6',
-                audioTrack &&
-                  !workspace &&
-                  (isAuthenticated || audioTrack.publicPath) &&
-                  'max-md:pb-40',
               )}
             >
               <ReaderLayout.Provider value={setReader}>
@@ -110,7 +105,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
           {!workspace && (
             <>
               <div
-                className={`md:hidden shrink-0 border-t border-theme px-4 py-3 text-center${isAuthenticated ? ' pb-20' : ''}`}
+                className={`md:hidden shrink-0 border-t border-theme px-4 py-3 text-center${showMobileMiniPlayer ? (isAuthenticated ? ' pb-40' : ' pb-24') : isAuthenticated ? ' pb-20' : ''}`}
               >
                 <p className="text-xs text-theme-muted">
                   &copy; {CURRENT_YEAR} SharedSpace. Учебный проект.

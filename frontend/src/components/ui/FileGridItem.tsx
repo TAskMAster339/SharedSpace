@@ -5,6 +5,7 @@ import { GridItemCaption } from './GridItemCaption';
 import { ItemStatusBadges } from './ItemStatusBadges';
 import { useGridItemMenu } from './useGridItemMenu';
 import { ItemActionsMenu } from './ItemActionsMenu';
+import { TrackFavoriteButton } from './TrackFavoriteButton';
 import { cn } from '../../utils/cn';
 import { FileIconType } from '../../utils/fileType';
 import { canEditOfficeFile } from '../../utils/officeFormats';
@@ -97,23 +98,26 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
       </Link>
       <GridItemCaption name={name} size={size} />
 
-      <ItemActionsMenu
-        documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
-        properties={showProperties ? { kind: 'file', id } : undefined}
-        isFavorite={isFavorite}
-        onToggleFavorite={onToggleFavorite ? () => onToggleFavorite(id) : undefined}
-        onRename={onRename ? () => onRename(id) : undefined}
-        onDelete={onDelete ? () => onDelete(id) : undefined}
-        onMove={onMove ? () => onMove(id) : undefined}
-        onShare={onShare ? () => onShare(id) : undefined}
-        onDownload={onDownload ? () => onDownload(id) : undefined}
-        onConvert={onConvert ? () => onConvert(id) : undefined}
-        iconSize={16}
-        openMenu={!!menu.position}
-        menuPosition={menu.position}
-        onCloseMenu={menu.close}
-        contextAnchor={menu.anchor}
-      />
+      <div className="flex items-center justify-center">
+        {type === 'audio' && onToggleFavorite && <TrackFavoriteButton fileId={id} />}
+        <ItemActionsMenu
+          documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
+          properties={showProperties ? { kind: 'file', id } : undefined}
+          isFavorite={isFavorite}
+          onToggleFavorite={onToggleFavorite ? () => onToggleFavorite(id) : undefined}
+          onRename={onRename ? () => onRename(id) : undefined}
+          onDelete={onDelete ? () => onDelete(id) : undefined}
+          onMove={onMove ? () => onMove(id) : undefined}
+          onShare={onShare ? () => onShare(id) : undefined}
+          onDownload={onDownload ? () => onDownload(id) : undefined}
+          onConvert={onConvert ? () => onConvert(id) : undefined}
+          iconSize={16}
+          openMenu={!!menu.position}
+          menuPosition={menu.position}
+          onCloseMenu={menu.close}
+          contextAnchor={menu.anchor}
+        />
+      </div>
     </div>
   );
 };

@@ -507,3 +507,57 @@ func TestHandlerResolve_WithJWT(t *testing.T) {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
 }
+
+func TestShareOGImages(t *testing.T) {
+	const preview = "https://storage.example/cover.jpg?a=1&b=2"
+	for _, tc := range []struct {
+		name      string
+		directory bool
+		err       error
+		want      string
+	}{
+		{name: "file", want: "https://storage.example/cover.jpg?a=1&amp;b=2"},
+		{name: "playlist", directory: true, want: "https://storage.example/cover.jpg?a=1&amp;b=2"},
+		{name: "protected", err: apperror.Forbidden("login required"), want: "https://shared-space.ru/prefab.png"},
+		{name: "expired playlist", directory: true, err: apperror.NotFound("expired"), want: "https://shared-space.ru/prefab.png"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &mockService{
+				resolveFn: func(_ string, password string, authenticated bool) (FileContentResponse, error) {
+					if password != "" || authenticated {
+						t.Fatal("expected anonymous request")
+					}
+					return FileContentResponse{Filename: "<track>", PreviewURL: preview}, tc.err
+				},
+				resolveDirFn: func(_ string, password string, authenticated bool, _ ResolveDirectoryParams) (DirectoryContentResponse, error) {
+					if password != "" || authenticated {
+						t.Fatal("expected anonymous request")
+					}
+					return DirectoryContentResponse{Name: "<playlist>", CoverURL: preview}, tc.err
+				},
+			}
+			handler := NewHandler(service, nil)
+			ctx := chi.NewRouteContext()
+			ctx.URLParams.Add("token", "example")
+			request := httptest.NewRequest(http.MethodGet, "/", nil)
+			request = request.WithContext(context.WithValue(request.Context(), chi.RouteCtxKey, ctx))
+			response := httptest.NewRecorder()
+			render := handler.ServeOG
+			if tc.directory {
+				render = handler.ServeDirectoryOG
+			}
+			if err := render(response, request); err != nil {
+				t.Fatal(err)
+			}
+			body := response.Body.String()
+			for _, tag := range []string{`property="og:image"`, `name="twitter:image"`} {
+				if !strings.Contains(body, tag+` content="`+tc.want+`"`) {
+					t.Errorf("missing image %s in %s", tc.want, body)
+				}
+			}
+			if strings.Contains(body, "<track>") || strings.Contains(body, "<playlist>") {
+				t.Error("unescaped title")
+			}
+		})
+	}
+}

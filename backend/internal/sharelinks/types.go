@@ -28,6 +28,7 @@ type ShareLinkResponse struct {
 }
 
 type FileContentResponse struct {
+	PreviewURL       string    `json:"-"`
 	DirectoryPurpose string    `json:"directory_purpose"`
 	CoverURL         string    `json:"cover_url,omitempty"`
 	URL              string    `json:"url"`
@@ -94,7 +95,7 @@ type shareLinkRecord struct {
 
 type fileRecord struct {
 	DirectoryPurpose string
-	CoverKey         string
+	PreviewKey       string
 	ID               string
 	DirectoryID      string
 	OwnerID          string

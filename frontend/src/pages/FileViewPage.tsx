@@ -498,6 +498,7 @@ const FileViewPage: React.FC = () => {
             cover={file.cover_url}
             collection={collection}
             session={session}
+            favoriteFileId={file.id}
             localSrc={!session ? (fileUrl ?? undefined) : undefined}
             onExpand={
               session

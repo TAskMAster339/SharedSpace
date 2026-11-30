@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import { TrackFavoriteButton } from './TrackFavoriteButton';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Maximize2, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 
 import {
@@ -21,6 +22,7 @@ interface AudioPreviewProps {
   collection?: string;
   session?: PlaybackTrack;
   localSrc?: string;
+  favoriteFileId?: string;
   onCollapse?: () => void;
   onExpand?: () => void;
   fullScreen?: boolean;
@@ -65,10 +67,12 @@ export function AudioPreview({
   collection,
   session,
   localSrc,
+  favoriteFileId = session?.publicPath ? undefined : session?.id,
   onCollapse,
   onExpand,
   fullScreen = false,
 }: AudioPreviewProps) {
+  const [coverControlsActivation, setCoverControlsActivation] = useState(0);
   const playback = useAudioPlayback();
   const active =
     !!session &&
@@ -96,17 +100,24 @@ export function AudioPreview({
           : 'rounded-theme border border-theme bg-theme-tertiary',
       )}
     >
-      {onExpand && (
+      {(onExpand || (favoriteFileId && !fullScreen)) && (
         <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="Открыть плеер на весь экран"
-            title="На весь экран"
-            className={cn(control, 'bg-theme-secondary')}
-            onClick={onExpand}
-          >
-            <Maximize2 size={20} />
-          </button>
+          {favoriteFileId && (
+            <div className="rounded-theme bg-theme-secondary">
+              <TrackFavoriteButton fileId={favoriteFileId} />
+            </div>
+          )}
+          {onExpand && (
+            <button
+              type="button"
+              aria-label="Открыть плеер на весь экран"
+              title="На весь экран"
+              className={cn(control, 'bg-theme-secondary')}
+              onClick={onExpand}
+            >
+              <Maximize2 size={20} />
+            </button>
+          )}
         </div>
       )}
       <div
@@ -122,18 +133,38 @@ export function AudioPreview({
         ) : (
           <Music2 className="size-16" aria-hidden="true" strokeWidth={1.5} />
         )}
-        {fullScreen && onCollapse && (
-          <button
-            type="button"
-            aria-label="Выйти из полноэкранного плеера"
-            className={cn(
-              control,
-              'absolute right-2 top-2 z-10 bg-theme-secondary shadow-theme-dropdown',
-            )}
-            onClick={onCollapse}
-          >
-            <ChevronDown size={22} />
-          </button>
+        {fullScreen && (favoriteFileId || onCollapse) && (
+          <>
+            <button
+              type="button"
+              aria-label="Показать кнопки на обложке"
+              className="absolute inset-0 rounded-theme focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+              onClick={() => setCoverControlsActivation((activation) => activation + 1)}
+            />
+            <div
+              key={coverControlsActivation}
+              className="audio-cover-controls pointer-events-none absolute inset-2 z-10 [&_button]:pointer-events-auto"
+            >
+              {favoriteFileId && (
+                <div className="absolute bottom-0 right-0 rounded-theme bg-theme-secondary">
+                  <TrackFavoriteButton fileId={favoriteFileId} />
+                </div>
+              )}
+              {onCollapse && (
+                <button
+                  type="button"
+                  aria-label="Выйти из полноэкранного плеера"
+                  className={cn(
+                    control,
+                    'absolute right-0 top-0 bg-theme-secondary shadow-theme-dropdown',
+                  )}
+                  onClick={onCollapse}
+                >
+                  <ChevronDown size={22} />
+                </button>
+              )}
+            </div>
+          </>
         )}
       </div>
       <div
@@ -166,12 +197,7 @@ export function AudioPreview({
             />
             <span>{formatPlaybackTime(duration)}</span>
           </div>
-          <div
-            className={cn(
-              'audio-preview-actions grid items-center gap-2',
-              fullScreen && 'audio-full-actions',
-            )}
-          >
+          <div className="audio-preview-actions grid items-center gap-1 md:gap-2">
             <div className="flex items-center justify-center gap-1 md:gap-2 [grid-area:transport] audio-preview-transport">
               <button
                 type="button"
