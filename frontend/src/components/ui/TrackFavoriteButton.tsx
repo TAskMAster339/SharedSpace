@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Heart } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useToastStore } from '../../hooks/useToast';
 import { useAuthStore } from '../../store/authStore';
@@ -22,7 +22,7 @@ export function TrackFavoriteButton({ fileId }: { fileId: string }) {
   return (
     <button
       type="button"
-      className={cn(playbackControl, favorite && 'text-brand')}
+      className={cn(playbackControl, favorite && 'text-yellow-400 hover:text-yellow-400')}
       aria-label={label}
       aria-pressed={favorite}
       title={label}
@@ -40,7 +40,7 @@ export function TrackFavoriteButton({ fileId }: { fileId: string }) {
         }
       }}
     >
-      <Heart size={20} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+      <Star size={20} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
     </button>
   );
 }

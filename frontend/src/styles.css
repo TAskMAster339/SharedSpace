@@ -702,6 +702,27 @@
   }
 }
 
+.audio-cover-controls {
+  animation: audio-cover-controls-fade 3s ease-in forwards;
+}
+
+.audio-cover-controls:has(:focus-visible) {
+  animation: none;
+}
+
+@keyframes audio-cover-controls-fade {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audio-cover-controls {
+    animation-timing-function: step-end;
+  }
+}
+
 .audio-full-art {
   max-width: min(27rem, max(4rem, calc(100cqh - 13rem)));
 }

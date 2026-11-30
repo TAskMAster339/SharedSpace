@@ -1,5 +1,5 @@
 import { TrackFavoriteButton } from './TrackFavoriteButton';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Maximize2, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 
 import {
@@ -72,6 +72,7 @@ export function AudioPreview({
   onExpand,
   fullScreen = false,
 }: AudioPreviewProps) {
+  const [coverControlsActivation, setCoverControlsActivation] = useState(0);
   const playback = useAudioPlayback();
   const active =
     !!session &&
@@ -132,23 +133,38 @@ export function AudioPreview({
         ) : (
           <Music2 className="size-16" aria-hidden="true" strokeWidth={1.5} />
         )}
-        {fullScreen && favoriteFileId && (
-          <div className="absolute left-2 top-2 z-10 rounded-theme bg-theme-secondary">
-            <TrackFavoriteButton fileId={favoriteFileId} />
-          </div>
-        )}
-        {fullScreen && onCollapse && (
-          <button
-            type="button"
-            aria-label="Выйти из полноэкранного плеера"
-            className={cn(
-              control,
-              'absolute right-2 top-2 z-10 bg-theme-secondary shadow-theme-dropdown',
-            )}
-            onClick={onCollapse}
-          >
-            <ChevronDown size={22} />
-          </button>
+        {fullScreen && (favoriteFileId || onCollapse) && (
+          <>
+            <button
+              type="button"
+              aria-label="Показать кнопки на обложке"
+              className="absolute inset-0 rounded-theme focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+              onClick={() => setCoverControlsActivation((activation) => activation + 1)}
+            />
+            <div
+              key={coverControlsActivation}
+              className="audio-cover-controls pointer-events-none absolute inset-2 z-10 [&_button]:pointer-events-auto"
+            >
+              {favoriteFileId && (
+                <div className="absolute bottom-0 right-0 rounded-theme bg-theme-secondary">
+                  <TrackFavoriteButton fileId={favoriteFileId} />
+                </div>
+              )}
+              {onCollapse && (
+                <button
+                  type="button"
+                  aria-label="Выйти из полноэкранного плеера"
+                  className={cn(
+                    control,
+                    'absolute right-0 top-0 bg-theme-secondary shadow-theme-dropdown',
+                  )}
+                  onClick={onCollapse}
+                >
+                  <ChevronDown size={22} />
+                </button>
+              )}
+            </div>
+          </>
         )}
       </div>
       <div

@@ -75,3 +75,16 @@ test('plays ordinary audio only in the file preview and pauses on exit', () => {
   unmount();
   expect(pause).toHaveBeenCalledTimes(1);
 });
+
+test('restarts the fullscreen cover controls when the cover is pressed', () => {
+  render(<AudioPreview name="Трек" fullScreen onCollapse={jest.fn()} />);
+
+  const getReturnButton = () =>
+    screen.getByRole('button', { name: 'Выйти из полноэкранного плеера' });
+  const firstAppearance = getReturnButton();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Показать кнопки на обложке' }));
+
+  expect(firstAppearance).not.toBeInTheDocument();
+  expect(getReturnButton()).toBeInTheDocument();
+});
