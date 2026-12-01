@@ -23,6 +23,40 @@ export async function downloadExplorerArchive(
   entries: ExplorerEntry[],
   signal: AbortSignal,
 ) {
+  return downloadArchive(entries, signal, {
+    list: (id, filesCursor, dirsCursor) =>
+      getDirectoryContents(
+        token,
+        id,
+        {
+          files_limit: 100,
+          dirs_limit: 100,
+          files_cursor: filesCursor,
+          dirs_cursor: dirsCursor,
+        },
+        signal,
+      ),
+    url: async (entry) => (await getFileContentUrl(token, entry.id, signal)).url,
+  });
+}
+
+export async function downloadArchive(
+  entries: ExplorerEntry[],
+  signal: AbortSignal,
+  source: {
+    list: (
+      id: string,
+      filesCursor?: string,
+      dirsCursor?: string,
+    ) => Promise<{
+      subdirectories: { id: string; name: string }[];
+      files: { id: string; filename: string; size: number; url?: string }[];
+      next_dirs_cursor?: string;
+      next_files_cursor?: string;
+    }>;
+    url: (entry: ExplorerEntry) => Promise<string>;
+  },
+) {
   const paths = new Set<string>();
   const archive: Record<string, Uint8Array> = Object.create(null);
   const queue = entries.map((entry) => ({ entry, parent: '' }));
@@ -53,17 +87,7 @@ export async function downloadExplorerArchive(
       let first = true;
       do {
         signal.throwIfAborted();
-        const contents = await getDirectoryContents(
-          token,
-          entry.id,
-          {
-            files_limit: 100,
-            dirs_limit: 100,
-            files_cursor: filesCursor,
-            dirs_cursor: dirsCursor,
-          },
-          signal,
-        );
+        const contents = await source.list(entry.id, filesCursor, dirsCursor);
         if (first || dirsCursor) {
           for (const folder of contents.subdirectories) {
             queue.push({
@@ -75,7 +99,13 @@ export async function downloadExplorerArchive(
         if (first || filesCursor) {
           for (const file of contents.files) {
             queue.push({
-              entry: { id: file.id, name: file.filename, kind: 'file', size: file.size },
+              entry: {
+                id: file.id,
+                name: file.filename,
+                kind: 'file',
+                size: file.size,
+                url: file.url,
+              },
               parent: path + '/',
             });
           }
@@ -88,7 +118,7 @@ export async function downloadExplorerArchive(
     }
 
     if (total + (entry.size ?? 0) > maxBytes) throw sizeError();
-    const { url } = await getFileContentUrl(token, entry.id, signal);
+    const url = await source.url(entry);
     const response = await fetch(url, { signal });
     if (!response.ok || !response.body) throw new Error('Не удалось скачать «' + entry.name + '»');
     const reader = response.body.getReader();

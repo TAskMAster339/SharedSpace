@@ -6,6 +6,7 @@ export type ExplorerEntry = {
   name: string;
   kind: 'file' | 'directory';
   size?: number;
+  url?: string;
 };
 
 export const explorerKey = (item: ExplorerEntry) => item.kind + ':' + item.id;

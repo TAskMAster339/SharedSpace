@@ -1,3 +1,6 @@
+import { SelectableExplorer, runSelection } from '../components/ui/SelectableExplorer';
+import { downloadExplorerArchive } from '../utils/explorerArchive';
+import { deleteShareLink } from '../api/sharelinks';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share2, Trash2, List, LayoutGrid } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
@@ -109,6 +112,7 @@ const MyLinksPage: React.FC = () => {
     localStorage.setItem('directoryViewMode', viewMode);
   }, [viewMode]);
 
+  const linkKey = (item: LinkItem) => item.link_id;
   const directories = items.filter((item) => item.item_type === 'directory');
   const files = items.filter((item) => item.item_type === 'file');
 
@@ -308,138 +312,201 @@ const MyLinksPage: React.FC = () => {
           description="Здесь появятся файлы и папки, на которые вы создали ссылки."
         />
       ) : (
-        <div className="space-y-6">
-          {directories.length > 0 && (
-            <ItemGroup title="Папки" viewMode={viewMode}>
-              {directories.map((item) =>
-                viewMode === 'grid' ? (
-                  <FolderGridItem
-                    showProperties
-                    key={item.id}
-                    id={item.id}
-                    sizeBytes={item.size}
-                    name={item.filename}
-                    to={`/directories/${item.id}`}
-                    hasShareLinks={itemsWithLinks.has(item.id)}
-                    onRename={() =>
-                      setRenameState({ id: item.id, name: item.filename, type: 'directory' })
-                    }
-                    onDelete={handleDeleteDirectory}
-                    onShare={() =>
-                      setShareModalState({
-                        itemId: item.id,
-                        itemName: item.filename,
-                        itemType: 'directory',
-                      })
-                    }
-                  />
-                ) : (
-                  <FolderItem
-                    showProperties
-                    key={item.id}
-                    id={item.id}
-                    sizeBytes={item.size}
-                    name={item.filename}
-                    to={`/directories/${item.id}`}
-                    hasShareLinks={itemsWithLinks.has(item.id)}
-                    onRename={() =>
-                      setRenameState({ id: item.id, name: item.filename, type: 'directory' })
-                    }
-                    onDelete={handleDeleteDirectory}
-                    onShare={() =>
-                      setShareModalState({
-                        itemId: item.id,
-                        itemName: item.filename,
-                        itemType: 'directory',
-                      })
-                    }
-                  />
-                ),
-              )}
-            </ItemGroup>
-          )}
+        <SelectableExplorer
+          keys={[...directories, ...files].map(linkKey)}
+          operations={[
+            {
+              label: 'Скачать',
+              run: async (keys) => {
+                if (!accessToken) return;
+                await downloadExplorerArchive(
+                  accessToken,
+                  items
+                    .filter((item) => keys.includes(linkKey(item)))
+                    .map((item) => ({
+                      id: item.id,
+                      name: item.filename,
+                      size: item.size,
+                      kind: item.item_type,
+                    })),
+                  new AbortController().signal,
+                );
+              },
+            },
+            {
+              label: 'Удалить ссылки',
+              confirm: 'Удалить ссылки на выбранные элементы?',
+              run: async (keys) => {
+                if (!accessToken) return;
+                const completed = await runSelection(
+                  items.filter((item) => keys.includes(linkKey(item))),
+                  linkKey,
+                  (item) => deleteShareLink(accessToken, item.link_id),
+                );
+                setItems((previous) =>
+                  previous.filter((item) => !completed.includes(linkKey(item))),
+                );
+                if (completed.length) void refreshUser();
+                return completed;
+              },
+            },
+          ]}
+        >
+          {(wrap) => (
+            <>
+              <div className="space-y-6">
+                {directories.length > 0 && (
+                  <ItemGroup title="Папки" viewMode={viewMode}>
+                    {directories.map((item) =>
+                      wrap(
+                        linkKey(item),
+                        item.filename,
+                        viewMode,
+                        viewMode === 'grid' ? (
+                          <FolderGridItem
+                            showProperties
+                            key={item.id}
+                            id={item.id}
+                            sizeBytes={item.size}
+                            name={item.filename}
+                            to={`/directories/${item.id}`}
+                            hasShareLinks={itemsWithLinks.has(item.id)}
+                            onRename={() =>
+                              setRenameState({
+                                id: item.id,
+                                name: item.filename,
+                                type: 'directory',
+                              })
+                            }
+                            onDelete={handleDeleteDirectory}
+                            onShare={() =>
+                              setShareModalState({
+                                itemId: item.id,
+                                itemName: item.filename,
+                                itemType: 'directory',
+                              })
+                            }
+                          />
+                        ) : (
+                          <FolderItem
+                            showProperties
+                            key={item.id}
+                            id={item.id}
+                            sizeBytes={item.size}
+                            name={item.filename}
+                            to={`/directories/${item.id}`}
+                            hasShareLinks={itemsWithLinks.has(item.id)}
+                            onRename={() =>
+                              setRenameState({
+                                id: item.id,
+                                name: item.filename,
+                                type: 'directory',
+                              })
+                            }
+                            onDelete={handleDeleteDirectory}
+                            onShare={() =>
+                              setShareModalState({
+                                itemId: item.id,
+                                itemName: item.filename,
+                                itemType: 'directory',
+                              })
+                            }
+                          />
+                        ),
+                      ),
+                    )}
+                  </ItemGroup>
+                )}
 
-          {files.length > 0 && (
-            <ItemGroup title="Файлы" viewMode={viewMode}>
-              {files.map((item) =>
-                viewMode === 'grid' ? (
-                  <FileGridItem
-                    showProperties
-                    key={item.id}
-                    id={item.id}
-                    name={item.filename}
-                    size={formatFileSize(item.size)}
-                    type={resolveFileIconType(item.mime_type, item.extension)}
-                    to={`/files/${item.id}`}
-                    isFavorite={false}
-                    hasShareLinks={itemsWithLinks.has(item.id)}
-                    onToggleFavorite={handleToggleFavorite}
-                    onRename={() =>
-                      setRenameState({
-                        id: item.id,
-                        name: item.filename,
-                        extension: item.extension,
-                        type: 'file',
-                      })
-                    }
-                    onDelete={handleDeleteFile}
-                    onDownload={handleDownload}
-                    onConvert={handleConvert}
-                    onShare={() =>
-                      setShareModalState({
-                        itemId: item.id,
-                        itemName: item.filename,
-                        itemType: 'file',
-                      })
-                    }
-                  />
-                ) : (
-                  <FileItem
-                    showProperties
-                    key={item.id}
-                    id={item.id}
-                    name={item.filename}
-                    date={formatDate(item.link_created_at)}
-                    size={formatFileSize(item.size)}
-                    type={resolveFileIconType(item.mime_type, item.extension)}
-                    to={`/files/${item.id}`}
-                    isFavorite={false}
-                    hasShareLinks={itemsWithLinks.has(item.id)}
-                    onToggleFavorite={handleToggleFavorite}
-                    onRename={() =>
-                      setRenameState({
-                        id: item.id,
-                        name: item.filename,
-                        extension: item.extension,
-                        type: 'file',
-                      })
-                    }
-                    onDelete={handleDeleteFile}
-                    onDownload={handleDownload}
-                    onConvert={handleConvert}
-                    onShare={() =>
-                      setShareModalState({
-                        itemId: item.id,
-                        itemName: item.filename,
-                        itemType: 'file',
-                      })
-                    }
-                  />
-                ),
-              )}
-            </ItemGroup>
-          )}
+                {files.length > 0 && (
+                  <ItemGroup title="Файлы" viewMode={viewMode}>
+                    {files.map((item) =>
+                      wrap(
+                        linkKey(item),
+                        item.filename,
+                        viewMode,
+                        viewMode === 'grid' ? (
+                          <FileGridItem
+                            showProperties
+                            key={item.id}
+                            id={item.id}
+                            name={item.filename}
+                            size={formatFileSize(item.size)}
+                            type={resolveFileIconType(item.mime_type, item.extension)}
+                            to={`/files/${item.id}`}
+                            isFavorite={false}
+                            hasShareLinks={itemsWithLinks.has(item.id)}
+                            onToggleFavorite={handleToggleFavorite}
+                            onRename={() =>
+                              setRenameState({
+                                id: item.id,
+                                name: item.filename,
+                                extension: item.extension,
+                                type: 'file',
+                              })
+                            }
+                            onDelete={handleDeleteFile}
+                            onDownload={handleDownload}
+                            onConvert={handleConvert}
+                            onShare={() =>
+                              setShareModalState({
+                                itemId: item.id,
+                                itemName: item.filename,
+                                itemType: 'file',
+                              })
+                            }
+                          />
+                        ) : (
+                          <FileItem
+                            showProperties
+                            key={item.id}
+                            id={item.id}
+                            name={item.filename}
+                            date={formatDate(item.link_created_at)}
+                            size={formatFileSize(item.size)}
+                            type={resolveFileIconType(item.mime_type, item.extension)}
+                            to={`/files/${item.id}`}
+                            isFavorite={false}
+                            hasShareLinks={itemsWithLinks.has(item.id)}
+                            onToggleFavorite={handleToggleFavorite}
+                            onRename={() =>
+                              setRenameState({
+                                id: item.id,
+                                name: item.filename,
+                                extension: item.extension,
+                                type: 'file',
+                              })
+                            }
+                            onDelete={handleDeleteFile}
+                            onDownload={handleDownload}
+                            onConvert={handleConvert}
+                            onShare={() =>
+                              setShareModalState({
+                                itemId: item.id,
+                                itemName: item.filename,
+                                itemType: 'file',
+                              })
+                            }
+                          />
+                        ),
+                      ),
+                    )}
+                  </ItemGroup>
+                )}
 
-          {hasMore && (
-            <div className="flex items-center justify-center py-2">
-              {isLoadingMore ? (
-                <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-[50%] animate-spin" />
-              ) : (
-                <div ref={sentinelRef} className="h-1" />
-              )}
-            </div>
+                {hasMore && (
+                  <div className="flex items-center justify-center py-2">
+                    {isLoadingMore ? (
+                      <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-[50%] animate-spin" />
+                    ) : (
+                      <div ref={sentinelRef} className="h-1" />
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
           )}
-        </div>
+        </SelectableExplorer>
       )}
 
       {convertFileData && (

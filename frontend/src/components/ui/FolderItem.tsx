@@ -132,10 +132,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
                 className="h-full w-full rounded-theme object-cover"
               />
             ) : (
-              <FolderIcon
-                size={20}
-                className="text-theme-muted group-hover:text-brand transition-colors"
-              />
+              <FolderIcon size={20} className="text-brand" />
             )}
           </div>
           <ItemStatusBadges shared={hasShareLinks} />

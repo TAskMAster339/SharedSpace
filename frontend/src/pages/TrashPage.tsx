@@ -1,3 +1,4 @@
+import { SelectableExplorer, runSelection } from '../components/ui/SelectableExplorer';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Trash2, Folder, RotateCcw, MoreVertical, List, LayoutGrid } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
@@ -230,10 +231,33 @@ const TrashPage: React.FC = () => {
   const directories = items.filter((item) => item.type === 'directory');
   const activeItem = activeMenuId ? items.find((i) => i.id === activeMenuId) : null;
 
+  const trashKey = (item: TrashItem) => item.type + ':' + item.id;
+  async function changeSelectedTrash(keys: string[], permanent: boolean) {
+    if (!accessToken) return;
+    const completed = await runSelection(
+      [...directories, ...files].filter((item) => keys.includes(trashKey(item))),
+      trashKey,
+      (item) => {
+        if (item.type === 'directory') {
+          return permanent
+            ? permanentDeleteDirectory(accessToken, item.id)
+            : restoreDirectory(accessToken, item.id);
+        }
+        return permanent
+          ? permanentDeleteFile(accessToken, item.id)
+          : restoreFile(accessToken, item.id);
+      },
+    );
+    setItems((previous) => previous.filter((item) => !completed.includes(trashKey(item))));
+    if (completed.length) void refreshUser();
+    return completed;
+  }
+
   const renderGridItem = (item: TrashItem) => (
     <div key={item.id} className="flex min-w-0 flex-col items-center pb-2">
       <button
         type="button"
+        data-explorer-open
         aria-label={`Открыть меню действий: ${item.name}`}
         aria-haspopup="menu"
         aria-expanded={activeMenuId === item.id}
@@ -295,107 +319,149 @@ const TrashPage: React.FC = () => {
       ) : items.length === 0 ? (
         <EmptyState icon={<Trash2 size={24} />} description="Корзина пуста." />
       ) : (
-        <div className="space-y-6">
-          {directories.length > 0 && (
-            <ItemGroup title="Папки" viewMode={viewMode}>
-              {directories.map((item) =>
-                viewMode === 'grid' ? (
-                  renderGridItem(item)
-                ) : (
-                  <div
-                    key={item.id}
-                    onClick={(e) => handleItemClick(e, item.id)}
-                    onContextMenu={(e) => handleContextMenu(e, item.id)}
-                    className="group flex items-center gap-3 p-3 rounded-theme bg-theme-tertiary border border-theme hover:bg-theme-hover transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="item-list-thumbnail bg-theme-secondary shadow-theme-card text-theme-muted group-hover:text-brand transition-colors">
-                        <Folder size={20} />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm text-theme-primary font-medium truncate">
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-theme-muted">
-                          Удалено {formatDate(item.deleted_at)} · {formatFileSize(item.size)}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Открыть меню действий"
-                      aria-haspopup="menu"
-                      aria-expanded={activeMenuId === item.id}
-                      onClick={(e) => handleMenuClick(e, item.id)}
-                      className="p-2 -m-1 rounded-theme text-theme-muted hover:text-theme-primary hover:bg-theme-hover transition-colors shrink-0"
-                    >
-                      <MoreVertical size={18} />
-                    </button>
-                  </div>
-                ),
-              )}
-            </ItemGroup>
-          )}
+        <SelectableExplorer
+          keys={[...directories, ...files].map(trashKey)}
+          operations={[
+            { label: 'Восстановить', run: (keys) => changeSelectedTrash(keys, false) },
+            {
+              label: 'Удалить навсегда',
+              confirm: 'Удалить выбранное навсегда?',
+              run: (keys) => changeSelectedTrash(keys, true),
+            },
+          ]}
+        >
+          {(wrap) => (
+            <>
+              <div className="space-y-6">
+                {directories.length > 0 && (
+                  <ItemGroup title="Папки" viewMode={viewMode}>
+                    {directories.map((item) =>
+                      wrap(
+                        trashKey(item),
+                        item.name,
+                        viewMode,
+                        viewMode === 'grid' ? (
+                          renderGridItem(item)
+                        ) : (
+                          <div
+                            key={item.id}
+                            data-explorer-open
+                            tabIndex={0}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' && event.target === event.currentTarget)
+                                event.currentTarget.click();
+                            }}
+                            onClick={(e) => handleItemClick(e, item.id)}
+                            onContextMenu={(e) => handleContextMenu(e, item.id)}
+                            className="group flex items-center gap-3 p-3 rounded-theme bg-theme-tertiary border border-theme hover:bg-theme-hover transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <div className="item-list-thumbnail bg-theme-secondary shadow-theme-card text-theme-muted group-hover:text-brand transition-colors">
+                                <Folder size={20} />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm text-theme-primary font-medium truncate">
+                                  {item.name}
+                                </p>
+                                <p className="text-xs text-theme-muted">
+                                  Удалено {formatDate(item.deleted_at)} ·{' '}
+                                  {formatFileSize(item.size)}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              data-explorer-item-menu
+                              aria-label="Открыть меню действий"
+                              aria-haspopup="menu"
+                              aria-expanded={activeMenuId === item.id}
+                              onClick={(e) => handleMenuClick(e, item.id)}
+                              className="p-2 md:-m-1 rounded-theme text-theme-muted hover:text-theme-primary hover:bg-theme-hover transition-colors shrink-0"
+                            >
+                              <MoreVertical size={18} />
+                            </button>
+                          </div>
+                        ),
+                      ),
+                    )}
+                  </ItemGroup>
+                )}
 
-          {files.length > 0 && (
-            <ItemGroup title="Файлы" viewMode={viewMode}>
-              {files.map((item) =>
-                viewMode === 'grid' ? (
-                  renderGridItem(item)
-                ) : (
-                  <div
-                    key={item.id}
-                    onClick={(e) => handleItemClick(e, item.id)}
-                    onContextMenu={(e) => handleContextMenu(e, item.id)}
-                    className="group flex items-center gap-3 p-3 rounded-theme bg-theme-tertiary border border-theme hover:bg-theme-hover transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="item-list-thumbnail bg-theme-secondary shadow-theme-card text-theme-muted group-hover:text-brand transition-colors">
-                        <FilePreview
-                          fileId={item.id}
-                          type={resolveFileIconType(
-                            item.mime_type || '',
-                            item.extension || item.name.split('.').pop() || '',
-                          )}
-                          size={20}
-                          fill
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm text-theme-primary font-medium truncate">
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-theme-muted">
-                          Удалено {formatDate(item.deleted_at)} · {formatFileSize(item.size)}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Открыть меню действий"
-                      aria-haspopup="menu"
-                      aria-expanded={activeMenuId === item.id}
-                      onClick={(e) => handleMenuClick(e, item.id)}
-                      className="p-2 -m-1 rounded-theme text-theme-muted hover:text-theme-primary hover:bg-theme-hover transition-colors shrink-0"
-                    >
-                      <MoreVertical size={18} />
-                    </button>
-                  </div>
-                ),
-              )}
-            </ItemGroup>
-          )}
+                {files.length > 0 && (
+                  <ItemGroup title="Файлы" viewMode={viewMode}>
+                    {files.map((item) =>
+                      wrap(
+                        trashKey(item),
+                        item.name,
+                        viewMode,
+                        viewMode === 'grid' ? (
+                          renderGridItem(item)
+                        ) : (
+                          <div
+                            key={item.id}
+                            data-explorer-open
+                            tabIndex={0}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' && event.target === event.currentTarget)
+                                event.currentTarget.click();
+                            }}
+                            onClick={(e) => handleItemClick(e, item.id)}
+                            onContextMenu={(e) => handleContextMenu(e, item.id)}
+                            className="group flex items-center gap-3 p-3 rounded-theme bg-theme-tertiary border border-theme hover:bg-theme-hover transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <div className="item-list-thumbnail bg-theme-secondary shadow-theme-card text-theme-muted group-hover:text-brand transition-colors">
+                                <FilePreview
+                                  fileId={item.id}
+                                  type={resolveFileIconType(
+                                    item.mime_type || '',
+                                    item.extension || item.name.split('.').pop() || '',
+                                  )}
+                                  size={20}
+                                  fill
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm text-theme-primary font-medium truncate">
+                                  {item.name}
+                                </p>
+                                <p className="text-xs text-theme-muted">
+                                  Удалено {formatDate(item.deleted_at)} ·{' '}
+                                  {formatFileSize(item.size)}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              data-explorer-item-menu
+                              aria-label="Открыть меню действий"
+                              aria-haspopup="menu"
+                              aria-expanded={activeMenuId === item.id}
+                              onClick={(e) => handleMenuClick(e, item.id)}
+                              className="p-2 md:-m-1 rounded-theme text-theme-muted hover:text-theme-primary hover:bg-theme-hover transition-colors shrink-0"
+                            >
+                              <MoreVertical size={18} />
+                            </button>
+                          </div>
+                        ),
+                      ),
+                    )}
+                  </ItemGroup>
+                )}
 
-          {(hasMoreFiles || hasMoreDirs) && (
-            <div className="flex items-center justify-center py-2">
-              {isLoadingMore ? (
-                <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-[50%] animate-spin" />
-              ) : (
-                <div ref={sentinelRef} className="h-2" />
-              )}
-            </div>
+                {(hasMoreFiles || hasMoreDirs) && (
+                  <div className="flex items-center justify-center py-2">
+                    {isLoadingMore ? (
+                      <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-[50%] animate-spin" />
+                    ) : (
+                      <div ref={sentinelRef} className="h-2" />
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
           )}
-        </div>
+        </SelectableExplorer>
       )}
 
       <div className="flex-1" />

@@ -255,6 +255,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
       {!contextAnchor && (
         <button
           ref={triggerRef}
+          data-explorer-item-menu
           type="button"
           aria-label="Открыть меню действий"
           aria-haspopup="menu"
@@ -266,7 +267,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
             setIsOpen((prev) => !prev);
           }}
           className={cn(
-            'p-2 -m-1 rounded-theme text-theme-muted hover:text-theme-primary hover:bg-theme-hover transition-colors',
+            'p-2 md:-m-1 rounded-theme text-theme-muted hover:text-theme-primary hover:bg-theme-hover transition-colors',
             contextAnchor,
           )}
         >

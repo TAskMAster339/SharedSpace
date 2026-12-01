@@ -157,7 +157,12 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
       >
         {isOnLandingPage ? (
           <div className="flex items-center gap-2 shrink-0">
-            <img src={logo} alt="SharedSpace" className="w-8 h-8 rounded-theme shadow-theme-card" />
+            <img
+              draggable={false}
+              src={logo}
+              alt="SharedSpace"
+              className="w-8 h-8 rounded-theme shadow-theme-card"
+            />
             <span className="text-xl font-semibold tracking-tight hidden sm:inline">
               <span className="text-brand-dark dark:text-brand">Shared</span>
               <span className="text-brand">Space</span>
@@ -165,12 +170,18 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
           </div>
         ) : (
           <Link
+            draggable={false}
             to={isAuthenticated ? '/dashboard' : '/'}
             onClick={(event) => navigateFromHeader(event, isAuthenticated ? '/dashboard' : '/')}
             aria-label="SharedSpace"
             className="flex shrink-0 cursor-pointer items-center gap-2"
           >
-            <img src={logo} alt="" className="size-8 rounded-theme shadow-theme-card" />
+            <img
+              draggable={false}
+              src={logo}
+              alt=""
+              className="size-8 rounded-theme shadow-theme-card"
+            />
             <span
               className={cn(
                 'hidden font-semibold tracking-tight',
@@ -205,6 +216,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
         {!isAuthenticated && (
           <nav className="hidden md:flex items-center gap-6">
             <Link
+              draggable={false}
               to="/#features"
               onClick={scrollToSection('features')}
               className="text-sm font-medium text-theme-secondary hover:text-theme-primary transition-colors"
@@ -212,6 +224,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
               Возможности
             </Link>
             <Link
+              draggable={false}
               to="/#how-it-works"
               onClick={scrollToSection('how-it-works')}
               className="text-sm font-medium text-theme-secondary hover:text-theme-primary transition-colors"
@@ -284,6 +297,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
               {dropdownOpen && (
                 <div className="absolute right-0 top-12 w-48 bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme z-20 overflow-hidden">
                   <Link
+                    draggable={false}
                     to="/settings"
                     className="flex items-center gap-3 px-4 py-2.5 text-sm text-theme-secondary hover:bg-theme-hover transition-colors"
                     onClick={(event) => {
@@ -295,6 +309,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                   </Link>
                   {accessToken && adminToken === accessToken && (
                     <Link
+                      draggable={false}
                       to="/admin"
                       className="flex items-center gap-3 px-4 py-2.5 text-sm text-theme-secondary hover:bg-theme-hover transition-colors"
                       onClick={(event) => {
@@ -336,12 +351,14 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
         <div className="flex items-center gap-2 sm:gap-4 shrink-0">
           <HeaderThemeButton />
           <Link
+            draggable={false}
             to="/login"
             className="text-sm font-medium text-theme-secondary hover:text-theme-primary px-3 sm:px-4 py-2 rounded-theme transition-colors whitespace-nowrap"
           >
             Войти
           </Link>
           <Link
+            draggable={false}
             to="/register"
             className="text-sm font-medium text-theme-on-brand bg-brand hover:bg-brand-hover px-3 sm:px-4 py-2 rounded-theme transition-colors whitespace-nowrap"
           >

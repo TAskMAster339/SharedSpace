@@ -8,7 +8,19 @@ interface Props {
   onSelectAll: () => void;
   onSelectBox: (keys: string[]) => void;
   disabled: boolean;
+  onSelectionMenu?: (x: number, y: number) => void;
   onContextMenu?: React.MouseEventHandler<HTMLDivElement>;
+}
+
+type TouchSourceEvent = MouseEvent & {
+  sourceCapabilities?: { firesTouchEvents: boolean } | null;
+};
+
+function isTouchEvent(event: MouseEvent) {
+  return (
+    (event as PointerEvent).pointerType === 'touch' ||
+    (event as TouchSourceEvent).sourceCapabilities?.firesTouchEvents === true
+  );
 }
 
 type Point = { x: number; y: number };
@@ -20,10 +32,17 @@ function itemKey(target: EventTarget) {
 
 function itemLink(target: EventTarget) {
   const element = target as HTMLElement;
-  if (element.closest('button, input, [role="menuitem"]')) return null;
+  if (
+    element.closest(
+      'button:not([data-explorer-open]):not([data-explorer-play]), input, [role="menuitem"]',
+    )
+  )
+    return null;
   return (
-    element.closest<HTMLAnchorElement>('a[href]') ??
-    element.closest('[data-explorer-item]')?.querySelector<HTMLAnchorElement>('a[href]')
+    element.closest<HTMLElement>('a[href], [data-explorer-open]') ??
+    element
+      .closest('[data-explorer-item]')
+      ?.querySelector<HTMLElement>('a[href], [data-explorer-open]')
   );
 }
 
@@ -36,6 +55,7 @@ export function ExplorerSurface({
   onSelectBox,
   disabled,
   onContextMenu,
+  onSelectionMenu,
 }: Props) {
   const touchStart = useRef<Point | undefined>(undefined);
   const touchTimer = useRef<number | undefined>(undefined);
@@ -54,18 +74,24 @@ export function ExplorerSurface({
 
   return (
     <div
-      className="relative flex flex-1 flex-col focus:outline-none"
+      className="relative flex flex-1 flex-col focus:outline-none [-webkit-touch-callout:none]"
       tabIndex={disabled ? undefined : -1}
       onContextMenu={onContextMenu}
       onPointerDownCapture={(event) => {
-        if (event.pointerType === 'mouse') {
+        if (event.pointerType === 'mouse' && !isTouchEvent(event.nativeEvent)) {
           touchClick.current = false;
           dragged.current = false;
+        }
+        if (event.pointerType === 'touch') {
+          stopHold();
+          touchClick.current = true;
+          held.current = false;
         }
         if (disabled) return;
         const key = itemKey(event.target);
         if (
           event.pointerType === 'mouse' &&
+          !isTouchEvent(event.nativeEvent) &&
           event.button === 0 &&
           !key &&
           (event.target as HTMLElement).closest('[data-explorer-background]') &&
@@ -75,11 +101,11 @@ export function ExplorerSurface({
           event.preventDefault();
           event.currentTarget.setPointerCapture?.(event.pointerId);
         }
-        if (event.pointerType !== 'touch' || !key || !itemLink(event.target)) return;
+        const menuTrigger = (event.target as HTMLElement).closest('[data-explorer-item-menu]');
+        if (event.pointerType !== 'touch' || !key || (!itemLink(event.target) && !menuTrigger)) {
+          return;
+        }
         event.stopPropagation();
-        stopHold();
-        touchClick.current = true;
-        held.current = false;
         touchStart.current = { x: event.clientX, y: event.clientY };
         touchTimer.current = window.setTimeout(() => {
           held.current = true;
@@ -133,13 +159,26 @@ export function ExplorerSurface({
         setBox(undefined);
       }}
       onContextMenuCapture={(event) => {
-        if (!touchClick.current || !itemKey(event.target)) return;
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        const touch = isTouchEvent(event.nativeEvent) || touchClick.current;
+        const groupMenu =
+          !touch && !!itemKey(event.target) && !disabled && hasSelection && onSelectionMenu;
+        if (!touch && !groupMenu) return;
         event.preventDefault();
         event.stopPropagation();
+        if (groupMenu) groupMenu(event.clientX, event.clientY);
       }}
       onClickCapture={(event) => {
         if (dragged.current && event.detail > 0) {
           dragged.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (
+          held.current &&
+          (isTouchEvent(event.nativeEvent) || (touchClick.current && event.detail > 0))
+        ) {
           event.preventDefault();
           event.stopPropagation();
           return;
@@ -162,8 +201,9 @@ export function ExplorerSurface({
           if (disabled) event.preventDefault();
           return;
         }
-        const touch =
-          touchClick.current || (event.nativeEvent as PointerEvent).pointerType === 'touch';
+        const touch = touchClick.current || isTouchEvent(event.nativeEvent);
+        const playback = (event.target as HTMLElement).closest('[data-explorer-play]');
+        if (playback && !disabled && !(touch && (held.current || hasSelection))) return;
         if (touch && !held.current && !hasSelection && !disabled) {
           if (!link.contains(event.target as Node)) link.click();
           return;
@@ -181,6 +221,7 @@ export function ExplorerSurface({
         if (
           disabled ||
           touchClick.current ||
+          (event.target as HTMLElement).closest('[data-explorer-play]') ||
           !link ||
           !itemKey(event.target) ||
           event.ctrlKey ||
@@ -207,7 +248,12 @@ export function ExplorerSurface({
           onSelectAll();
         } else if (event.key === 'Escape' && hasSelection && !event.defaultPrevented) {
           onClear();
-        } else if (event.key === ' ' && key && itemLink(event.target)) {
+        } else if (
+          event.key === ' ' &&
+          key &&
+          itemLink(event.target) &&
+          !(event.target as HTMLElement).closest('[data-explorer-play]')
+        ) {
           event.preventDefault();
           onSelect(key, event.shiftKey, !event.shiftKey || event.ctrlKey || event.metaKey);
         }

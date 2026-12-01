@@ -1,3 +1,5 @@
+import { addFavorite } from '../api/favorites';
+import { useFavoritesStore } from '../store/favoritesStore';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -26,6 +28,8 @@ import { Modal } from '../components/ui/Modal';
 import { DropZone } from '../components/ui/DropZone';
 import { ViewToggle, ViewMode } from '../components/ui/ViewToggle';
 import { ContextMenu } from '../components/ui/ContextMenu';
+import { ExplorerActions, type MenuPoint } from '../components/ui/ExplorerActions';
+import { ExplorerSelectionItem } from '../components/ui/ExplorerSelectionItem';
 import { ExplorerSurface } from '../components/ui/ExplorerSurface';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { useExplorerSelection } from '../hooks/useExplorerSelection';
@@ -79,7 +83,6 @@ import { useFavorites } from '../hooks/useFavorites';
 import { useToastStore } from '../hooks/useToast';
 import SEOHead from '../components/SEOHead';
 import { resolveFileIconType } from '../utils/fileType';
-import { cn } from '../utils/cn';
 
 interface BreadcrumbItem {
   id: string;
@@ -752,6 +755,7 @@ const DirectoryPage: React.FC = () => {
   const explorerKeys = explorerItems.map(explorerKey);
   const selection = useExplorerSelection(id ?? '', explorerKeys);
   const selectedItems = explorerItems.filter((item) => selection.selected.has(explorerKey(item)));
+  const [selectionMenu, setSelectionMenu] = useState<MenuPoint>();
   const [batchModal, setBatchModal] = useState<'move' | 'trash'>();
   const [batchBusy, setBatchBusy] = useState(false);
   const archiveController = useRef<AbortController | undefined>(undefined);
@@ -759,6 +763,7 @@ const DirectoryPage: React.FC = () => {
 
   useEffect(() => {
     setBatchModal(undefined);
+    setSelectionMenu(undefined);
     setBatchBusy(false);
     const scope = activeScope.current;
     return () => {
@@ -1336,53 +1341,83 @@ const DirectoryPage: React.FC = () => {
     itemId: string,
     name: string,
     content: React.ReactNode,
+    mode = viewMode,
   ) {
     const key = kind + ':' + itemId;
-    const selected = selection.selected.has(key);
     return (
-      <div
+      <ExplorerSelectionItem
         key={key}
-        data-explorer-item={key}
-        className={cn(
-          'group/explorer relative min-w-0 select-none rounded-theme [&_a]:[-webkit-touch-callout:none]',
-          viewMode === 'list' && 'pl-8',
-          selected &&
-            'outline outline-2 -outline-offset-2 outline-brand after:pointer-events-none after:absolute after:inset-0 after:rounded-theme after:bg-brand/10',
-        )}
+        itemKey={key}
+        name={name}
+        selected={selection.selected.has(key)}
+        active={selectedItems.length > 0}
+        viewMode={mode}
+        disabled={batchBusy}
+        onToggle={() => selection.select(key, false, true)}
       >
-        <button
-          type="button"
-          aria-label={`Выбор: «${name}»`}
-          aria-pressed={selected}
-          disabled={batchBusy}
-          onClick={(event) =>
-            selection.select(key, event.shiftKey, !event.shiftKey || event.ctrlKey || event.metaKey)
-          }
-          className={cn(
-            'absolute left-1 z-10 h-6 w-6 rounded-theme border text-xs focus:opacity-100',
-            viewMode === 'list' ? 'top-1/2 -translate-y-1/2' : 'top-1',
-            selected
-              ? 'border-brand bg-brand text-theme-on-brand'
-              : 'border-theme bg-theme-secondary text-theme-primary',
-            !selected && selectedItems.length === 0 && 'opacity-0 group-hover/explorer:opacity-100',
-          )}
-        >
-          {selected ? '✓' : '+'}
-        </button>
         {content}
-      </div>
+      </ExplorerSelectionItem>
     );
   }
 
+  async function favoriteSelected() {
+    if (!accessToken || batchBusy) return;
+    setBatchBusy(true);
+    const scope = activeScope.current;
+    const files = selectedItems.filter((item) => item.kind === 'file' && !isFavorite(item.id));
+    const result = await Promise.allSettled(
+      files.map(async (item) => {
+        await addFavorite(accessToken, item.id);
+        useFavoritesStore.getState().addFavoriteId(item.id);
+      }),
+    );
+    const added = result.filter((item) => item.status === 'fulfilled').length;
+    showToast(`Добавлено в избранное: ${added}`, added === files.length ? 'success' : 'error');
+    if (activeScope.current === scope) setBatchBusy(false);
+  }
+
+  const toggleAll = () => {
+    if (selectedItems.length === explorerKeys.length) selection.clear();
+    else selection.replace(explorerKeys);
+  };
+
+  const explorerActions = (
+    <ExplorerActions
+      count={selectedItems.length}
+      total={explorerKeys.length}
+      busy={batchBusy}
+      onToggleAll={toggleAll}
+      onClear={selection.clear}
+      menu={selectionMenu}
+      closeMenu={() => setSelectionMenu(undefined)}
+      actions={[
+        { label: 'Переместить', run: () => setBatchModal('move'), disabled: !canMoveSelected },
+        { label: 'Скачать', run: () => void downloadSelected(), disabled: !canDownloadSelected },
+        {
+          label: 'В избранное',
+          run: () => void favoriteSelected(),
+          disabled: !selectedItems.some((item) => item.kind === 'file' && !isFavorite(item.id)),
+        },
+        {
+          label: 'В корзину',
+          run: () => setBatchModal('trash'),
+          disabled: !canTrashSelected,
+          danger: true,
+        },
+      ]}
+    />
+  );
+
   return (
     <ExplorerSurface
-      disabled={batchBusy || !!batchModal || isAudioDirectory}
+      disabled={batchBusy || !!batchModal}
       hasSelection={selectedItems.length > 0}
       onSelect={selection.select}
       onClear={selection.clear}
       onSelectAll={() => selection.replace(explorerKeys)}
       onSelectBox={selection.replace}
       onContextMenu={handleContextMenu}
+      onSelectionMenu={(x, y) => setSelectionMenu({ x, y })}
     >
       <SEOHead
         title={titleName}
@@ -1523,7 +1558,8 @@ const DirectoryPage: React.FC = () => {
             </div>
           </div>
         ) : isAudioDirectory ? (
-          <div className="space-y-6">
+          <div className="space-y-3" data-explorer-background>
+            {explorerActions}
             {filteredSubdirectories.length > 0 && (
               <ItemGroup
                 title="Плейлисты"
@@ -1532,7 +1568,9 @@ const DirectoryPage: React.FC = () => {
                 isLoadingMore={isLoadingMoreDirs}
                 sentinelRef={dirsSentinelRef}
               >
-                {filteredSubdirectories.map(renderFolder)}
+                {filteredSubdirectories.map((item) =>
+                  renderExplorerItem('directory', item.id, item.name, renderFolder(item), 'grid'),
+                )}
               </ItemGroup>
             )}
             {formattedFiles.length > 0 && (
@@ -1543,7 +1581,9 @@ const DirectoryPage: React.FC = () => {
                 isLoadingMore={isLoadingMoreFiles}
                 sentinelRef={filesSentinelRef}
               >
-                {formattedFiles.map(renderFile)}
+                {formattedFiles.map((item) =>
+                  renderExplorerItem('file', item.id, item.name, renderFile(item), 'list'),
+                )}
               </ItemGroup>
             )}
           </div>
@@ -1552,64 +1592,7 @@ const DirectoryPage: React.FC = () => {
             data-explorer-background
             className="space-y-3 rounded-theme border border-theme bg-theme-secondary p-4 shadow-theme-card"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <span aria-live="polite" className="mr-2 text-sm text-theme-secondary">
-                {selectedItems.length ? `Выбрано: ${selectedItems.length}` : 'Файлы и папки'}
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={batchBusy}
-                onClick={() => selection.replace(explorerKeys)}
-              >
-                Выбрать всё загруженное
-              </Button>
-              {selectedItems.length > 0 && (
-                <>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={batchBusy || !canMoveSelected}
-                    onClick={() => setBatchModal('move')}
-                  >
-                    Переместить
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={batchBusy || !canDownloadSelected}
-                    onClick={() => void downloadSelected()}
-                  >
-                    Скачать
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    disabled={batchBusy || !canTrashSelected}
-                    onClick={() => setBatchModal('trash')}
-                  >
-                    В корзину
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={batchBusy}
-                    onClick={selection.clear}
-                  >
-                    Снять выделение
-                  </Button>
-                </>
-              )}
-              {batchBusy && archiveController.current && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => archiveController.current?.abort()}
-                >
-                  Отменить скачивание
-                </Button>
-              )}
-            </div>
+            {explorerActions}
             <div
               className={
                 viewMode === 'grid'
@@ -1634,7 +1617,12 @@ const DirectoryPage: React.FC = () => {
           </div>
         )}
       </div>
-      <div className="min-h-16 flex-1" data-explorer-background={!isAudioDirectory || undefined} />
+      {batchBusy && archiveController.current && (
+        <Button variant="secondary" onClick={() => archiveController.current?.abort()}>
+          Отменить скачивание
+        </Button>
+      )}
+      <div className="min-h-16 flex-1" data-explorer-background />
 
       <ConfirmModal
         isOpen={batchModal === 'trash'}

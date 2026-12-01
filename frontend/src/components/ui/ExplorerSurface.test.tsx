@@ -8,8 +8,12 @@ const keys = ['directory:a', 'file:a', 'file:b'];
 function Explorer({
   scope,
   onContextMenu,
+  onSelectionMenu,
+  onItemMenu,
 }: {
   scope: string;
+  onItemMenu?: () => void;
+  onSelectionMenu?: (x: number, y: number) => void;
   onContextMenu?: React.MouseEventHandler<HTMLDivElement>;
 }) {
   const { selected, select, clear, replace } = useExplorerSelection(scope, keys);
@@ -24,6 +28,7 @@ function Explorer({
       onSelectAll={() => replace(keys)}
       onSelectBox={replace}
       onContextMenu={onContextMenu}
+      onSelectionMenu={onSelectionMenu}
     >
       {keys.map((key) => (
         <div key={key} data-explorer-item={key} data-testid={key}>
@@ -36,6 +41,11 @@ function Explorer({
           >
             {key}
           </a>
+          {onItemMenu && (
+            <button type="button" data-explorer-item-menu onClick={onItemMenu}>
+              Меню: {key}
+            </button>
+          )}
         </div>
       ))}
       <div data-explorer-background data-testid="background" />
@@ -169,4 +179,64 @@ test('selects only items intersecting a marquee and preserves a plain context cl
   mousePointer(background, 'pointerdown', 0, 0);
   mousePointer(background, 'pointerup', 0, 0);
   expect(selected.textContent).toBe('');
+});
+
+test('routes a right click to group actions only while a selection is active', () => {
+  const ordinary = jest.fn();
+  const group = jest.fn();
+  render(<Explorer scope="one" onContextMenu={ordinary} onSelectionMenu={group} />);
+  const link = screen.getByRole('link', { name: 'file:a' });
+  fireEvent.contextMenu(link);
+  expect(ordinary).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(link, { detail: 1 });
+  fireEvent.contextMenu(link, { clientX: 45, clientY: 72 });
+  expect(group).toHaveBeenCalledWith(45, 72);
+  expect(ordinary).toHaveBeenCalledTimes(1);
+});
+
+test('долгое касание трех точек выделяет файл без открытия меню', () => {
+  jest.useFakeTimers();
+  try {
+    const pageMenu = jest.fn();
+    const itemMenu = jest.fn();
+    render(<Explorer scope="one" onContextMenu={pageMenu} onItemMenu={itemMenu} />);
+    const trigger = screen.getByRole('button', { name: 'Меню: file:a' });
+
+    touch(trigger, 'pointerdown');
+    fireEvent.contextMenu(screen.getByTestId('background'));
+    act(() => jest.advanceTimersByTime(600));
+    touch(trigger, 'pointerup');
+    fireEvent(
+      screen.getByTestId('background'),
+      Object.assign(new MouseEvent('pointerdown', { bubbles: true }), {
+        pointerType: 'mouse',
+        sourceCapabilities: { firesTouchEvents: true },
+      }),
+    );
+    fireEvent(
+      screen.getByTestId('background'),
+      Object.assign(new MouseEvent('contextmenu', { bubbles: true }), {
+        sourceCapabilities: { firesTouchEvents: true },
+      }),
+    );
+    fireEvent(
+      screen.getByTestId('background'),
+      Object.assign(new MouseEvent('click', { bubbles: true }), {
+        sourceCapabilities: { firesTouchEvents: true },
+      }),
+    );
+    fireEvent.click(trigger, { detail: 1 });
+
+    expect(screen.getByLabelText('Выбор').textContent).toBe('file:a');
+    expect(pageMenu).not.toHaveBeenCalled();
+    expect(itemMenu).not.toHaveBeenCalled();
+
+    touch(trigger, 'pointerdown');
+    touch(trigger, 'pointerup');
+    fireEvent.click(trigger, { detail: 1 });
+    expect(itemMenu).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+  }
 });
