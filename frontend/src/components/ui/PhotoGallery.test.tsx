@@ -2,7 +2,7 @@
 import React from 'react';
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { PhotoGallery } from './PhotoGallery';
+import { PhotoGallery, PhotoViewer } from './PhotoGallery';
 import { SelectableExplorer } from './SelectableExplorer';
 import { useToastStore } from '../../hooks/useToast';
 
@@ -52,6 +52,21 @@ test('persists the selected layout and hides navigation for one photo', () => {
   expect(screen.getByRole('button', { name: 'Крупно' }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: 'one.png' }));
   expect(screen.queryByRole('button', { name: 'Следующее фото' })).toBeNull();
+});
+
+test('opens a standalone image with zoom and without navigation', () => {
+  const close = jest.fn();
+  render(<PhotoViewer photo={photos[0]} index={0} total={1} canNavigate={false} onClose={close} />);
+  const dialog = screen.getByRole('dialog');
+  const viewer = within(dialog);
+  expect(viewer.queryByRole('button', { name: 'Следующее фото' })).toBeNull();
+  expect(viewer.queryByRole('button', { name: 'Предыдущее фото' })).toBeNull();
+  fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+  fireEvent.click(viewer.getByRole('button', { name: 'Увеличить' }));
+  expect(viewer.getByRole('img', { name: 'one.png' })).toBeVisible();
+  expect(viewer.getByText('150%')).toBeVisible();
+  fireEvent.click(viewer.getByRole('button', { name: 'Закрыть' }));
+  expect(close).toHaveBeenCalledTimes(1);
 });
 
 test('keeps the active photo and zoom when sharing from the viewer menu', () => {

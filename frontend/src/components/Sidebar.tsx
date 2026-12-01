@@ -1,6 +1,6 @@
 import React, { Fragment } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Star, Trash2, Share2, AudioLines, Film, Images } from 'lucide-react';
+import { Star, Trash2, Share2, AudioLines, Film, Images, FolderRoot } from 'lucide-react';
 import { useStorageUsageStore } from '../store/storageUsageStore';
 import { StorageIndicator } from './ui/StorageIndicator';
 import { QuotaIndicator } from './ui/QuotaIndicator';
@@ -66,7 +66,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                     to={item.path}
                     title={collapsed ? item.label : undefined}
                     aria-current={
-                      isActive && (!personal || currentPath === item.path) ? 'page' : undefined
+                      isActive && (!personal || (!showStorageChildren && currentPath === item.path))
+                        ? 'page'
+                        : undefined
                     }
                     className={cn(
                       'group flex min-h-10 items-center gap-3 overflow-hidden whitespace-nowrap rounded-theme px-[14px] py-2.5 text-sm font-medium transition-colors',
@@ -110,41 +112,41 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                       inert={!showStorageChildren}
                     >
                       <ul className="min-h-0 overflow-hidden pl-7 pr-1 text-sm">
-                        {musicPath && (
-                          <li>
-                            <Link
-                              draggable={false}
-                              to={musicPath}
-                              aria-current={currentPath === musicPath ? 'page' : undefined}
-                              className={cn(
-                                'flex min-h-9 items-center gap-2 rounded-theme px-3 hover:bg-theme-hover',
-                                currentPath === musicPath ? 'text-brand' : 'text-theme-secondary',
-                              )}
+                        {[
+                          { path: item.path, label: 'Корень', Icon: FolderRoot },
+                          { path: musicPath, label: 'Музыка', Icon: AudioLines },
+                          { label: 'Видео', Icon: Film },
+                          { path: photoPath, label: 'Картинки', Icon: Images },
+                        ].map(({ path, label, Icon }) =>
+                          path ? (
+                            <li key={label}>
+                              <Link
+                                draggable={false}
+                                to={path}
+                                aria-current={currentPath === path ? 'page' : undefined}
+                                className={cn(
+                                  'group flex min-h-9 items-center gap-2 rounded-theme px-3 hover:bg-theme-hover',
+                                  currentPath === path ? 'text-brand' : 'text-theme-secondary',
+                                )}
+                              >
+                                <Icon
+                                  size={16}
+                                  aria-hidden="true"
+                                  className="transition-colors group-hover:text-brand group-focus-visible:text-brand"
+                                />
+                                {label}
+                              </Link>
+                            </li>
+                          ) : label === 'Видео' ? (
+                            <li
+                              key={label}
+                              className="flex min-h-9 items-center gap-2 px-3 text-theme-muted"
                             >
-                              <AudioLines size={16} aria-hidden="true" />
-                              Музыка
-                            </Link>
-                          </li>
-                        )}
-                        <li className="flex min-h-9 items-center gap-2 px-3 text-theme-muted">
-                          <Film size={16} aria-hidden="true" />
-                          Видео
-                          <span className="ml-auto text-xs">Скоро</span>
-                        </li>
-                        {photoPath && (
-                          <li>
-                            <Link
-                              to={photoPath}
-                              aria-current={currentPath === photoPath ? 'page' : undefined}
-                              className={cn(
-                                'flex min-h-9 items-center gap-2 rounded-theme px-3 hover:bg-theme-hover',
-                                currentPath === photoPath ? 'text-brand' : 'text-theme-secondary',
-                              )}
-                            >
-                              <Images size={16} aria-hidden="true" />
-                              Картинки
-                            </Link>
-                          </li>
+                              <Icon size={16} aria-hidden="true" />
+                              {label}
+                              <span className="ml-auto text-xs">Скоро</span>
+                            </li>
+                          ) : null,
                         )}
                       </ul>
                     </div>
