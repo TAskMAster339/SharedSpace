@@ -3,7 +3,9 @@ package files
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +22,7 @@ type mockRepo struct {
 	dir           directoryRecord
 	dirErr        error
 	saveErr       error
+	filenames     map[string]bool
 	storageUsed   int64
 	storageQuota  int64
 	getStorageErr error
@@ -30,6 +33,7 @@ type mockRepo struct {
 	fileErr    error
 	softErr    error
 	restoreErr error
+	moveErr    error
 	hardErr    error
 
 	conv        conversionRecord
@@ -58,6 +62,9 @@ func (m *mockRepo) FindByID(_ context.Context, _ dbTX, _ string) (fileRecord, er
 func (m *mockRepo) Save(_ context.Context, _ dbTX, f fileRecord) (fileRecord, error) {
 	if m.saveErr != nil {
 		return fileRecord{}, m.saveErr
+	}
+	if m.filenames != nil {
+		m.filenames[f.Filename] = true
 	}
 	f.ID = "file-1"
 	f.CreatedAt = time.Unix(100, 0).UTC()
@@ -198,9 +205,12 @@ func (m *mockRepo) SoftDeleteFile(_ context.Context, _ dbTX, _ string, _ time.Ti
 func (m *mockRepo) RestoreFile(_ context.Context, _ dbTX, _ string) error    { return m.restoreErr }
 func (m *mockRepo) HardDeleteFile(_ context.Context, _ dbTX, _ string) error { return m.hardErr }
 func (m *mockRepo) MoveFile(_ context.Context, _ dbTX, _, _ string, _ *string) (fileRecord, error) {
-	return fileRecord{}, nil
+	return fileRecord{}, m.moveErr
 }
-func (m *mockRepo) FindByFilenameAndDirectory(_ context.Context, _ dbTX, _, _ string, _ ...string) (fileRecord, error) {
+func (m *mockRepo) FindByFilenameAndDirectory(_ context.Context, _ dbTX, name, _ string, _ ...string) (fileRecord, error) {
+	if m.filenames[name] {
+		return fileRecord{}, nil
+	}
 	return fileRecord{}, pgx.ErrNoRows
 }
 
@@ -231,6 +241,25 @@ func newTestService(repo RepositoryInterface, storage StorageClient) *Service {
 	}
 }
 
+func TestServiceUpdateReportsPhotoFolderContentRestriction(t *testing.T) {
+	destination := "photos"
+	svc := newTestService(&mockRepo{
+		file: fileRecord{ID: "spreadsheet", DirectoryID: "source"},
+		dir:  directoryRecord{ID: destination, Purpose: "image"},
+		moveErr: fmt.Errorf("update: %w", &pgconn.PgError{
+			Code: "23514", ConstraintName: "files_photo_content",
+		}),
+	}, &mockStorage{})
+
+	_, err := svc.Update(context.Background(), "owner", "spreadsheet", UpdateFileRequest{
+		ParentID: &destination, RenameOnConflict: true,
+	})
+	apiErr, ok := apperror.From(err)
+	if !ok || apiErr.Status() != http.StatusBadRequest || !strings.Contains(apiErr.Error(), "JPEG, PNG, GIF и WebP") {
+		t.Fatalf("expected photo-folder validation error, got %v", err)
+	}
+}
+
 func TestServiceUpload_Success(t *testing.T) {
 	repo := &mockRepo{
 		dir: directoryRecord{ID: "dir-1", OwnerID: "user-1"},
@@ -258,6 +287,38 @@ func TestServiceUpload_Success(t *testing.T) {
 	}
 	if storage.uploadedKey == "" {
 		t.Fatal("expected storage.Upload to be called")
+	}
+}
+
+func TestServiceUploadAllocatesFreeNames(t *testing.T) {
+	repo := &mockRepo{
+		dir:       directoryRecord{ID: "dir-1", OwnerID: "user-1"},
+		filenames: map[string]bool{"отчёт.pdf": true, "отчёт (3).pdf": true},
+	}
+	svc := newTestService(repo, &mockStorage{})
+	uploads := make([]FileUpload, 100)
+	for i := range uploads {
+		uploads[i] = FileUpload{
+			Filename: "отчёт.pdf", Extension: "pdf", MimeType: "application/pdf",
+			Size: 1, Content: strings.NewReader("a"),
+		}
+	}
+	result, err := svc.Upload(context.Background(), "user-1", "dir-1", uploads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, file := range result.Files {
+		suffix := i + 3
+		if i == 0 {
+			suffix = 2
+		}
+		want := fmt.Sprintf("отчёт (%d).pdf", suffix)
+		if file.Filename != want || file.Extension != "pdf" {
+			t.Fatalf("file %d = %q / %q, want %q / pdf", i, file.Filename, file.Extension, want)
+		}
+	}
+	if len(result.Files) != len(uploads) || len(repo.filenames) != len(uploads)+2 {
+		t.Fatalf("got %d files and %d occupied names", len(result.Files), len(repo.filenames))
 	}
 }
 

@@ -39,8 +39,9 @@ type FileContentResponse struct {
 }
 
 type UpdateFileRequest struct {
-	Filename *string `json:"filename"`
-	ParentID *string `json:"parent_id"`
+	Filename         *string `json:"filename"`
+	ParentID         *string `json:"parent_id"`
+	RenameOnConflict bool    `json:"rename_on_conflict,omitempty"`
 }
 
 type RenameFileRequest struct {

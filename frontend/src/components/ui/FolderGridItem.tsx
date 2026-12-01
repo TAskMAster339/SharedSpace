@@ -128,11 +128,7 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
             className="h-full w-full rounded-theme object-cover"
           />
         ) : (
-          <FolderIcon
-            size={64}
-            strokeWidth={1.5}
-            className={isMusicRoot ? 'text-brand' : undefined}
-          />
+          <FolderIcon size={64} strokeWidth={1.5} className="text-brand" />
         )}
         <ItemStatusBadges grid shared={hasShareLinks} />
       </Link>

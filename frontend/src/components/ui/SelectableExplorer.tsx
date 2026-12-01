@@ -1,0 +1,153 @@
+import React, { useState } from 'react';
+import { useExplorerSelection } from '../../hooks/useExplorerSelection';
+import { useToastStore } from '../../hooks/useToast';
+import { ExplorerActions, type ExplorerActionKind, type MenuPoint } from './ExplorerActions';
+import { ExplorerSelectionItem } from './ExplorerSelectionItem';
+import { ExplorerSurface } from './ExplorerSurface';
+import { ConfirmModal } from './ConfirmModal';
+import type { ViewMode } from './ViewToggle';
+
+export type SelectionOperation = {
+  kind: ExplorerActionKind;
+  label: string;
+  run: (keys: string[]) => Promise<string[] | void>;
+  confirm?: string;
+  undo?: (keys: string[]) => Promise<string[]>;
+};
+
+export function SelectableExplorer({
+  keys,
+  operations,
+  children,
+}: {
+  keys: string[];
+  operations: SelectionOperation[];
+  children: (
+    wrap: (id: string, mode: ViewMode, content: React.ReactNode) => React.ReactNode,
+  ) => React.ReactNode;
+}) {
+  const selection = useExplorerSelection('', keys);
+  const selected = keys.filter((key) => selection.selected.has(key));
+  const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState<MenuPoint>();
+  const [confirm, setConfirm] = useState<SelectionOperation>();
+  const showToast = useToastStore((state) => state.showToast);
+
+  async function run(operation: SelectionOperation) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const completed = await operation.run(selected);
+      if (completed) {
+        selection.setSelected(
+          (previous) => new Set([...previous].filter((key) => !completed.includes(key))),
+        );
+        const failed = selected.length - completed.length;
+        const reverse = operation.undo;
+        let undoing = false;
+        const undo =
+          reverse && completed.length
+            ? async () => {
+                if (undoing) return;
+                undoing = true;
+                try {
+                  const restored = await reverse(completed);
+                  const failed = completed.length - restored.length;
+                  showToast(
+                    `Отменено: ${restored.length}${failed ? `. Не удалось: ${failed}` : ''}`,
+                    failed ? 'error' : 'success',
+                  );
+                } catch (error) {
+                  showToast(
+                    error instanceof Error ? error.message : 'Не удалось отменить действие',
+                    'error',
+                  );
+                }
+              }
+            : undefined;
+        showToast(
+          `Обработано: ${completed.length}${failed ? `. Не удалось: ${failed}` : ''}`,
+          failed ? 'error' : 'success',
+          undo ? 'Отменить' : undefined,
+          undo,
+        );
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Не удалось выполнить действие', 'error');
+    } finally {
+      setBusy(false);
+      setConfirm(undefined);
+    }
+  }
+
+  return (
+    <ExplorerSurface
+      disabled={busy || !!confirm}
+      selected={selection.selected}
+      onSelect={selection.select}
+      onClear={selection.clear}
+      onSelectAll={() => selection.replace(keys)}
+      onSelectBox={selection.replace}
+      onSelectionMenu={(x, y) => setMenu({ x, y })}
+    >
+      <div data-explorer-background className="flex flex-1 flex-col gap-3">
+        <ExplorerActions
+          count={selected.length}
+          total={keys.length}
+          busy={busy}
+          menu={menu}
+          closeMenu={() => setMenu(undefined)}
+          onClear={selection.clear}
+          onSelectAll={() => selection.replace(keys)}
+          actions={operations.map((operation) => ({
+            kind: operation.kind,
+            label: operation.label,
+            danger: !!operation.confirm,
+            run: () => (operation.confirm ? setConfirm(operation) : void run(operation)),
+          }))}
+        />
+        {children((id, viewMode, content) => (
+          <ExplorerSelectionItem
+            key={id}
+            itemKey={id}
+            viewMode={viewMode}
+            selected={selection.selected.has(id)}
+            focused={selection.focused === id}
+          >
+            {content}
+          </ExplorerSelectionItem>
+        ))}
+      </div>
+      {confirm && (
+        <ConfirmModal
+          isOpen
+          title={confirm.confirm}
+          description={`Выбрано: ${selected.length}`}
+          isConfirming={busy}
+          onClose={() => {
+            if (!busy) setConfirm(undefined);
+          }}
+          confirmLabel={confirm.label}
+          onConfirm={() => void run(confirm)}
+        />
+      )}
+    </ExplorerSurface>
+  );
+}
+
+export async function runSelection<T>(
+  items: T[],
+  key: (item: T) => string,
+  operation: (item: T) => Promise<unknown>,
+) {
+  const completed: string[] = [];
+  for (const item of items) {
+    try {
+      await operation(item);
+      completed.push(key(item));
+    } catch {
+      continue;
+    }
+  }
+  return completed;
+}

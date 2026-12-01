@@ -12,6 +12,7 @@ interface ContextMenuProps {
 
 const MENU_WIDTH = 224;
 const EDGE = 8;
+const menuOpenedEvent = 'sharedspace:context-menu-opened';
 
 export const ContextMenu: React.FC<ContextMenuProps> = ({
   isOpen,
@@ -35,16 +36,31 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-
-    const onPointerDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+    const dismissOutside = (event: Event) => {
+      if (
+        event.target instanceof Node &&
+        menuRef.current &&
+        !menuRef.current.contains(event.target)
+      )
         onClose();
-      }
     };
-
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
+    const dismissForAnotherMenu = (event: Event) => {
+      if ((event as CustomEvent).detail !== menuRef.current) onClose();
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('click', dismissOutside, true);
+    document.addEventListener(menuOpenedEvent, dismissForAnotherMenu);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('click', dismissOutside, true);
+      document.removeEventListener(menuOpenedEvent, dismissForAnotherMenu);
+    };
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen || !position || !menuRef.current) return;
+    document.dispatchEvent(new CustomEvent(menuOpenedEvent, { detail: menuRef.current }));
+  }, [isOpen, position, isMobile]);
 
   useEffect(() => {
     if (!isOpen || isMobile) return;

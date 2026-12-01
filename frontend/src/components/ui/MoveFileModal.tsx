@@ -42,6 +42,12 @@ interface MoveFileModalProps {
   fileName: string;
   currentDirectoryId: string;
   itemType?: 'file' | 'directory';
+  batch?: {
+    count: number;
+    hasFiles: boolean;
+    folderIds: string[];
+    move: (destination: string) => Promise<void>;
+  };
   onMoveComplete?: (fileId: string, fileName: string, fromDirectoryId: string) => void;
 }
 
@@ -52,6 +58,7 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
   fileName,
   currentDirectoryId,
   itemType = 'file',
+  batch,
   onMoveComplete,
 }) => {
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -179,8 +186,25 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
     }
   }, [newFolderName, accessToken, currentDirId, loadDirectory, showToast]);
 
+  const batchDestinationUnavailable =
+    !!batch &&
+    (isLoading ||
+      !directoryInfo ||
+      directoryInfo.id !== selectedDirectoryId ||
+      (batch.hasFiles && !directoryInfo.permissions?.upload) ||
+      (batch.folderIds.length > 0 && !directoryInfo.permissions?.create_folder) ||
+      breadcrumbs.some((crumb) => batch.folderIds.includes(crumb.id)));
+
   const handleMove = useCallback(async () => {
-    if (!accessToken || !selectedDirectoryId || !fileId) return;
+    if (
+      !accessToken ||
+      !selectedDirectoryId ||
+      (!batch && !fileId) ||
+      batchDestinationUnavailable ||
+      isMoving
+    ) {
+      return;
+    }
 
     if (selectedDirectoryId === currentDirectoryId) {
       const label = itemType === 'directory' ? 'Папка' : 'Файл';
@@ -191,12 +215,14 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
 
     setIsMoving(true);
     try {
-      if (itemType === 'directory') {
+      if (batch) {
+        await batch.move(selectedDirectoryId);
+      } else if (itemType === 'directory') {
         await updateDirectory(accessToken, fileId, { parent_id: selectedDirectoryId });
       } else {
-        await moveFile(accessToken, fileId, selectedDirectoryId);
+        await moveFile(accessToken, fileId, selectedDirectoryId, { renameOnConflict: true });
       }
-      onMoveComplete?.(fileId, fileName, currentDirectoryId);
+      if (!batch) onMoveComplete?.(fileId, fileName, currentDirectoryId);
       onClose();
     } catch (err) {
       console.error('Failed to move:', err);
@@ -207,6 +233,9 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
     }
   }, [
     accessToken,
+    batch,
+    batchDestinationUnavailable,
+    isMoving,
     selectedDirectoryId,
     fileId,
     currentDirectoryId,
@@ -250,6 +279,7 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
     if (!contents) return [];
 
     return contents.subdirectories.filter((folder) => {
+      if (batch?.folderIds.includes(folder.id)) return false;
       const isShared = checkIsShared(folder.id);
 
       // Если директория общая и мы на корневом уровне - скрываем (она уже в списке)
@@ -264,15 +294,19 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
 
       return true;
     });
-  }, [contents, breadcrumbs, checkIsShared, getUserRole]);
+  }, [contents, breadcrumbs, checkIsShared, getUserRole, batch]);
 
   if (!isOpen) return null;
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
-      title={`Переместить${itemType === 'directory' ? ' папку' : ' файл'} «${fileName}»`}
+      onClose={isMoving ? () => undefined : onClose}
+      title={
+        batch
+          ? `Переместить выбранное (${batch.count})`
+          : `Переместить${itemType === 'directory' ? ' папку' : ' файл'} «${fileName}»`
+      }
       maxWidth="lg"
     >
       <div className="space-y-4">
@@ -454,7 +488,10 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
             variant="primary"
             onClick={handleMove}
             disabled={
-              !selectedDirectoryId || selectedDirectoryId === currentDirectoryId || isMoving
+              !selectedDirectoryId ||
+              selectedDirectoryId === currentDirectoryId ||
+              isMoving ||
+              batchDestinationUnavailable
             }
             className="flex-1"
           >
@@ -466,9 +503,13 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
             ) : selectedDirectoryId === currentDirectoryId ? (
               itemType === 'directory' ? (
                 'Папка уже здесь'
+              ) : batch ? (
+                'Выберите другую папку'
               ) : (
                 'Файл уже здесь'
               )
+            ) : batchDestinationUnavailable && !isLoading ? (
+              'Папка недоступна'
             ) : (
               'Переместить сюда'
             )}

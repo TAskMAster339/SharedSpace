@@ -60,6 +60,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
               return (
                 <Fragment key={item.path}>
                   <Link
+                    draggable={false}
                     to={item.path}
                     title={collapsed ? item.label : undefined}
                     aria-current={
@@ -110,6 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                         {musicPath && (
                           <li>
                             <Link
+                              draggable={false}
                               to={musicPath}
                               aria-current={currentPath === musicPath ? 'page' : undefined}
                               className={cn(
@@ -145,6 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
 
           <div className="mt-auto space-y-3 border-t border-theme pt-4 pb-2">
             <Link
+              draggable={false}
               to="/links"
               aria-label="Ссылки"
               title={collapsed ? 'Ссылки' : undefined}
