@@ -106,7 +106,9 @@ export const Toast: React.FC<ToastProps> = ({
         }}
       />
       <Icon aria-hidden="true" size={20} className={cn('shrink-0', style.iconColor)} />
-      <p className="text-sm text-theme-primary flex-1 min-w-0 break-words">{message}</p>
+      <p className="text-sm text-theme-primary flex-1 min-w-0 [overflow-wrap:anywhere]">
+        {message}
+      </p>
       {actionLabel && onAction && (
         <button
           type="button"

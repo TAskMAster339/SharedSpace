@@ -21,7 +21,7 @@ interface FavoritesListResponse {
 }
 
 export interface FavoritesPaginationParams {
-  purpose?: 'general' | 'audio';
+  purpose?: 'general' | 'audio' | 'image';
   limit?: number;
   cursor?: string;
 }

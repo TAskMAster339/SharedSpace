@@ -91,7 +91,18 @@ func (s *Service) getMediaFile(ctx context.Context, db dbTX, userID, kind string
 		return file, err
 	}
 	if payload.Save {
-		return file, requireMediaAccess(ctx, checker, userID, file.DirectoryID, access.ActionUpload)
+		if err := requireMediaAccess(ctx, checker, userID, file.DirectoryID, access.ActionUpload); err != nil {
+			return file, err
+		}
+		if payload.Target != "jpg" && payload.Target != "png" && payload.Target != "gif" && payload.Target != "webp" {
+			directory, err := s.repo.FindDirectoryByID(ctx, db, file.DirectoryID)
+			if err != nil {
+				return file, err
+			}
+			if directory.Purpose == "image" {
+				return file, apperror.Validation("результат конвертации нельзя сохранить в фото-папке")
+			}
+		}
 	}
 	return file, nil
 }

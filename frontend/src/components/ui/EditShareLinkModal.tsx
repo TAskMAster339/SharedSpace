@@ -8,6 +8,7 @@ import { cn } from '../../utils/cn';
 
 interface EditShareLinkModalProps {
   isOpen: boolean;
+  native?: boolean;
   onClose: () => void;
   link: ShareLink | null;
   accessToken: string;
@@ -66,6 +67,7 @@ function expiryToOption(expiresAt: string | null): string {
 
 export const EditShareLinkModal: React.FC<EditShareLinkModalProps> = ({
   isOpen,
+  native,
   onClose,
   link,
   accessToken,
@@ -144,7 +146,7 @@ export const EditShareLinkModal: React.FC<EditShareLinkModalProps> = ({
   const hasPassword = link.has_password;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Изменить ссылку" maxWidth="lg">
+    <Modal native={native} isOpen={isOpen} onClose={onClose} title="Изменить ссылку" maxWidth="lg">
       <div className="space-y-4">
         {link && (
           <div className="space-y-1">

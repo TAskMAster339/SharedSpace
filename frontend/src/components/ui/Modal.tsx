@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { preventModalContextMenu } from './preventModalContextMenu';
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
+import { useToastStore } from '../../hooks/useToast';
 
 interface ModalProps {
   isOpen: boolean;
@@ -31,6 +32,7 @@ export const Modal: React.FC<ModalProps> = ({
     const dialog = dialogRef.current;
     if (native && isOpen && dialog && !dialog.open) {
       dialog.showModal();
+      return useToastStore.getState().registerDialog(dialog);
     }
   }, [isOpen, native]);
 
@@ -62,7 +64,7 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   const panelClassName = cn(
-    'bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme max-h-[90vh] flex-col',
+    'bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme max-h-[90dvh] flex-col',
     maxWidthClasses[maxWidth],
     className,
   );
@@ -89,7 +91,7 @@ export const Modal: React.FC<ModalProps> = ({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">{children}</div>
     </>
   );
 
@@ -100,7 +102,9 @@ export const Modal: React.FC<ModalProps> = ({
         onContextMenu={preventModalContextMenu}
         aria-labelledby={titleId}
         {...{ closedby: 'any' }}
-        onClose={onClose}
+        onClose={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
         className={cn(
           panelClassName,
           'm-auto w-[calc(100%_-_2rem)] p-0 open:flex overscroll-contain backdrop:bg-black/50 backdrop:overflow-hidden backdrop:overscroll-contain',

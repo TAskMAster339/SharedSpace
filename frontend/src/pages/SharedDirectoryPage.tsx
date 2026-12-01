@@ -1,3 +1,4 @@
+import { PhotoGallery } from '../components/ui/PhotoGallery';
 import { SelectableExplorer } from '../components/ui/SelectableExplorer';
 import { downloadArchive } from '../utils/explorerArchive';
 import type { ExplorerEntry } from '../utils/explorerBatch';
@@ -17,6 +18,7 @@ import {
   Eye,
   EyeOff,
   Home,
+  Images,
   ChevronRight,
   Link as LinkIcon,
 } from 'lucide-react';
@@ -231,7 +233,9 @@ const SharedDirectoryPage: React.FC = () => {
 
         // Rebuild breadcrumbs from stored names
         setBreadcrumbs(() => {
-          const rootName = dirNamesRef.current['root'] || result.name;
+          const rootName =
+            dirNamesRef.current['root'] ||
+            (subDirId && result.purpose === 'image' ? 'Галерея' : result.name);
           const crumbs: Breadcrumb[] = [{ id: '', name: rootName }];
           pathIds.forEach((id) => {
             crumbs.push({
@@ -282,10 +286,10 @@ const SharedDirectoryPage: React.FC = () => {
   }, [token, subDirId, accessToken, savedPassword, dirsCursor, isLoadingMoreDirs]);
 
   const deepPreviewAttempt = useRef('');
-  const loadMoreFiles = useCallback(() => {
-    if (!token || !filesCursor || isLoadingMoreFiles) return;
+  const loadMoreFiles = useCallback(async () => {
+    if (!token || !filesCursor || isLoadingMoreFiles) return false;
     setIsLoadingMoreFiles(true);
-    resolveDirectoryShareLink(
+    return resolveDirectoryShareLink(
       token,
       { subDirId: subDirId || undefined, filesCursor, filesLimit: 20 },
       accessToken,
@@ -295,8 +299,12 @@ const SharedDirectoryPage: React.FC = () => {
         setAllFiles((prev) => [...prev, ...result.files]);
         setFilesCursor(result.next_files_cursor);
         setHasMoreFiles(!!result.next_files_cursor);
+        return true;
       })
-      .catch((err) => console.error('loadMoreFiles error', err))
+      .catch((err) => {
+        console.error('loadMoreFiles error', err);
+        return false;
+      })
       .finally(() => setIsLoadingMoreFiles(false));
   }, [token, subDirId, accessToken, savedPassword, filesCursor, isLoadingMoreFiles]);
 
@@ -326,17 +334,23 @@ const SharedDirectoryPage: React.FC = () => {
   );
 
   const handleCopyLink = useCallback(
-    (id: string, type: 'file' | 'dir') => {
+    async (id: string, type: 'file' | 'dir') => {
       if (!token) return;
+      const params = new URLSearchParams();
       if (type === 'file') {
-        const url = `${window.location.origin}/share/dir/${token}?file=${id}${pathParam ? '&path=' + pathParam : ''}`;
-        navigator.clipboard.writeText(url);
+        params.set('file', id);
+        if (pathParam) params.set('path', pathParam);
       } else {
-        const newPath = pathIds.length > 0 ? [...pathIds, id] : [id];
-        const url = `${window.location.origin}/share/dir/${token}?path=${encodePath(newPath)}`;
-        navigator.clipboard.writeText(url);
+        params.set('path', [...pathIds, id].join(','));
       }
-      showToast('Ссылка скопирована в буфер обмена', 'success');
+      try {
+        await navigator.clipboard.writeText(
+          `${window.location.origin}/share/dir/${token}?${params}`,
+        );
+        showToast('Ссылка скопирована в буфер обмена', 'success');
+      } catch {
+        showToast('Не удалось скопировать ссылку', 'error');
+      }
       setContextMenuItem(null);
       setContextMenuPos(null);
     },
@@ -805,7 +819,11 @@ const SharedDirectoryPage: React.FC = () => {
       />
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold text-theme-primary flex items-center gap-2 min-w-0">
-          <Folder size={28} className="text-brand shrink-0" />
+          {data.purpose === 'image' ? (
+            <Images size={28} className="text-brand shrink-0" />
+          ) : (
+            <Folder size={28} className="text-brand shrink-0" />
+          )}
           <span className="truncate">{data.name}</span>
         </h1>
         <p className="text-sm text-theme-muted mt-0.5">Директория, полученная по ссылке</p>
@@ -813,17 +831,21 @@ const SharedDirectoryPage: React.FC = () => {
 
       <nav className="flex items-center gap-1 text-sm min-w-0 flex-wrap" aria-label="Breadcrumb">
         <div className="flex items-center gap-1 min-w-0 flex-wrap">
-          <Link
-            to={accessToken ? '/dashboard' : '/'}
-            className="text-theme-secondary hover:text-brand transition-colors shrink-0"
-          >
-            <Home size={14} />
-          </Link>
+          {data.purpose !== 'image' && (
+            <Link
+              to={accessToken ? '/dashboard' : '/'}
+              className="text-theme-secondary hover:text-brand transition-colors shrink-0"
+            >
+              <Home size={14} />
+            </Link>
+          )}
           {crumbs.map((crumb, i) => {
             const isLast = i === crumbs.length - 1;
             return (
               <React.Fragment key={crumb.id}>
-                <ChevronRight size={14} className="text-theme-muted shrink-0" />
+                {(i > 0 || data.purpose !== 'image') && (
+                  <ChevronRight size={14} className="text-theme-muted shrink-0" />
+                )}
                 {isLast ? (
                   <span className="text-theme-primary font-medium truncate max-w-[200px]">
                     {crumb.name}
@@ -855,9 +877,11 @@ const SharedDirectoryPage: React.FC = () => {
               </button>
             )}
 
-          {data.purpose !== 'audio' && (allSubdirs.length > 0 || allFiles.length > 0) && (
-            <ViewToggle viewMode={viewMode} onViewModeChange={handleViewModeChange} />
-          )}
+          {data.purpose !== 'image' &&
+            data.purpose !== 'audio' &&
+            (allSubdirs.length > 0 || allFiles.length > 0) && (
+              <ViewToggle viewMode={viewMode} onViewModeChange={handleViewModeChange} />
+            )}
         </div>
       </nav>
 
@@ -895,6 +919,7 @@ const SharedDirectoryPage: React.FC = () => {
                         name={subdir.name}
                         coverUrl={subdir.cover_url}
                         isPlaylist={data.purpose === 'audio'}
+                        isPhotoFolder={data.purpose === 'image'}
                         to="#"
                         onClick={handleNavigate}
                         onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
@@ -908,6 +933,7 @@ const SharedDirectoryPage: React.FC = () => {
                         name={subdir.name}
                         coverUrl={subdir.cover_url}
                         isPlaylist={data.purpose === 'audio'}
+                        isPhotoFolder={data.purpose === 'image'}
                         to="#"
                         onClick={handleNavigate}
                         onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
@@ -919,7 +945,7 @@ const SharedDirectoryPage: React.FC = () => {
               </ItemGroup>
             )}
 
-            {allFiles.length > 0 && (
+            {data.purpose !== 'image' && allFiles.length > 0 && (
               <ItemGroup
                 title={data.purpose === 'audio' ? 'Треки' : 'Файлы'}
                 viewMode={data.purpose === 'audio' ? 'list' : viewMode}
@@ -991,9 +1017,37 @@ const SharedDirectoryPage: React.FC = () => {
                 })}
               </ItemGroup>
             )}
+            {data.purpose === 'image' && allFiles.length > 0 && (
+              <>
+                <PhotoGallery
+                  pagination={{
+                    hasMore: hasMoreFiles,
+                    loading: isLoadingMoreFiles,
+                    load: loadMoreFiles,
+                  }}
+                  key={data.id}
+                  photos={allFiles}
+                  renderTile={(id, tile) => wrap('file:' + id, 'grid', tile)}
+                  getFilePath={(photo) =>
+                    `/share/dir/${token}?${new URLSearchParams({
+                      ...(pathParam ? { path: pathParam } : {}),
+                      file: photo.id,
+                    })}`
+                  }
+                  getActions={({ id, url, filename }) => ({
+                    onDownload: url ? () => void handleDownload(url, filename) : undefined,
+                    onShare: () => handleCopyLink(id, 'file'),
+                    shareLabel: 'Скопировать ссылку',
+                  })}
+                />
+                {hasMoreFiles && <div ref={filesSentinelRef} />}
+                {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
+              </>
+            )}
           </>
         )}
       </SelectableExplorer>
+
       <ContextMenu isOpen={!!contextMenuItem} onClose={closeContextMenu} position={contextMenuPos}>
         {contextMenuItem?.type === 'file' && (
           <>

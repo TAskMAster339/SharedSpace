@@ -31,6 +31,7 @@ type DirectoryResponse struct {
 	Type              string              `json:"type"`
 	Purpose           string              `json:"purpose"`
 	IsMusicRoot       bool                `json:"is_music_root"`
+	IsPhotoRoot       bool                `json:"is_photo_root"`
 	FilesCount        int                 `json:"files_count"`
 	SizeBytes         int64               `json:"size_bytes"`
 	CreatedAt         time.Time           `json:"created_at"`
@@ -82,6 +83,7 @@ type directoryRecord struct {
 	Type          string
 	Purpose       string
 	IsMusicRoot   bool
+	IsPhotoRoot   bool
 	FilesCount    int
 	SizeBytes     int64
 	DeletedAt     *time.Time

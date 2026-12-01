@@ -3,6 +3,8 @@ import { ToastVariant, ToastItem } from '../components/ui/ToastContainer';
 
 interface ToastStore {
   toasts: ToastItem[];
+  dialogLayers: HTMLDialogElement[];
+  registerDialog: (dialog: HTMLDialogElement) => () => void;
   showToast: (
     message: string,
     variant?: ToastVariant,
@@ -21,6 +23,14 @@ interface ToastStore {
 
 export const useToastStore = create<ToastStore>((set) => ({
   toasts: [],
+  dialogLayers: [],
+  registerDialog: (dialog) => {
+    set(({ dialogLayers }) => ({ dialogLayers: [...dialogLayers, dialog] }));
+    return () =>
+      set(({ dialogLayers }) => ({
+        dialogLayers: dialogLayers.filter((layer) => layer !== dialog),
+      }));
+  },
   showToast: (message, variant = 'success', actionLabel?, onAction?) => {
     const id = Date.now().toString() + Math.random().toString(36).slice(2);
     const toast = { id, message, variant, actionLabel, onAction };

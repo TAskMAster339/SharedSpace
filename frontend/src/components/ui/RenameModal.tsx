@@ -6,6 +6,7 @@ import { cn } from '../../utils/cn';
 
 interface RenameModalProps {
   isOpen: boolean;
+  native?: boolean;
   onClose: () => void;
   currentName: string;
   extension?: string;
@@ -15,6 +16,7 @@ interface RenameModalProps {
 
 export const RenameModal: React.FC<RenameModalProps> = ({
   isOpen,
+  native,
   onClose,
   currentName,
   extension,
@@ -61,6 +63,7 @@ export const RenameModal: React.FC<RenameModalProps> = ({
 
   return (
     <Modal
+      native={native}
       isOpen={isOpen}
       onClose={onClose}
       title={`Переименовать ${type === 'file' ? 'файл' : 'папку'}`}

@@ -5,7 +5,6 @@ import { GridItemCaption } from './GridItemCaption';
 import { ItemStatusBadges } from './ItemStatusBadges';
 import { useGridItemMenu } from './useGridItemMenu';
 import { ItemActionsMenu } from './ItemActionsMenu';
-import { TrackFavoriteButton } from './TrackFavoriteButton';
 import { cn } from '../../utils/cn';
 import { FileIconType } from '../../utils/fileType';
 import { canEditOfficeFile } from '../../utils/officeFormats';
@@ -99,7 +98,6 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
       <GridItemCaption name={name} size={size} />
 
       <div className="flex items-center justify-center">
-        {type === 'audio' && onToggleFavorite && <TrackFavoriteButton fileId={id} />}
         <ItemActionsMenu
           documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
           properties={showProperties ? { kind: 'file', id } : undefined}

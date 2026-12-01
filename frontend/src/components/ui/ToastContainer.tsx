@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Toast, ToastVariant } from './Toast';
 import { useToastStore } from '../../hooks/useToast';
 
@@ -18,6 +19,7 @@ type ToastPopover = HTMLDivElement & {
 };
 
 export const ToastContainer: React.FC = () => {
+  const dialog = useToastStore((state) => state.dialogLayers[state.dialogLayers.length - 1]);
   const toasts = useToastStore((state) => state.toasts);
   const onRemove = useToastStore((state) => state.removeToast);
   const stack = React.useRef<ToastPopover>(null);
@@ -30,7 +32,7 @@ export const ToastContainer: React.FC = () => {
     if (!element || !supportsPopover) return;
     if (shown && !element.matches(':popover-open')) element.showPopover();
     if (!shown && element.matches(':popover-open')) element.hidePopover();
-  }, [shown, supportsPopover]);
+  }, [shown, supportsPopover, dialog]);
 
   React.useLayoutEffect(() => {
     const element = stack.current;
@@ -52,7 +54,7 @@ export const ToastContainer: React.FC = () => {
       window.removeEventListener('resize', update);
       useToastStore.getState().setToastDesktopTopOffsetPx(0);
     };
-  }, [shown]);
+  }, [shown, dialog]);
 
   React.useLayoutEffect(() => {
     const element = stack.current;
@@ -122,9 +124,9 @@ export const ToastContainer: React.FC = () => {
       element.style.removeProperty('--toast-left');
       element.style.removeProperty('--toast-right');
     };
-  }, [shown]);
+  }, [shown, dialog]);
 
-  return (
+  const content = (
     <>
       <div className="sr-only" role="status" aria-relevant="additions">
         {toasts.map(({ id, message }) => (
@@ -152,4 +154,5 @@ export const ToastContainer: React.FC = () => {
       </div>
     </>
   );
+  return dialog ? createPortal(content, dialog) : content;
 };
