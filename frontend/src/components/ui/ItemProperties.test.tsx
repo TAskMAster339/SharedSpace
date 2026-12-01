@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { ApiError } from '../../api/client';
 import { getDirectoryById } from '../../api/directories';
 import { FileMetadata, getFileMetadata } from '../../api/files';
+import { FileGridItem } from './FileGridItem';
 import { FileItem } from './FileItem';
 import { FolderGridItem } from './FolderGridItem';
 import { ItemPropertiesProvider } from './ItemProperties';
@@ -172,6 +173,30 @@ test.each([
   selectProperties();
   expect(await screen.findByRole('alert')).toHaveTextContent(message);
   expect(screen.queryByRole('button', { name: 'Повторить' })).not.toBeInTheDocument();
+});
+
+test('keeps favorites in the audio tile menu without adding a shortcut below the tile', () => {
+  const toggle = jest.fn();
+  render(
+    <ItemPropertiesProvider>
+      <FileGridItem
+        id="track"
+        name="Трек"
+        size=""
+        type="audio"
+        to="/files/track"
+        isFavorite
+        onToggleFavorite={toggle}
+      />
+    </ItemPropertiesProvider>,
+  );
+
+  const tile = screen.getByRole('link', { name: /Трек/ });
+  expect(within(tile).getByLabelText('В избранном')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /избранно/ })).not.toBeInTheDocument();
+  fireEvent.contextMenu(tile);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Убрать из избранного' }));
+  expect(toggle).toHaveBeenCalledWith('track');
 });
 
 test('starts a track from its mobile row and shows play only for a selected paused track', () => {
