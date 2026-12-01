@@ -16,13 +16,13 @@ function Explorer({
   onSelectionMenu?: (x: number, y: number) => void;
   onContextMenu?: React.MouseEventHandler<HTMLDivElement>;
 }) {
-  const { selected, select, clear, replace } = useExplorerSelection(scope, keys);
+  const { selected, focused, select, clear, replace } = useExplorerSelection(scope, keys);
   const [opened, setOpened] = useState(false);
   if (opened) return <h1>Открыто</h1>;
   return (
     <ExplorerSurface
       disabled={false}
-      hasSelection={selected.size > 0}
+      selected={selected}
       onSelect={select}
       onClear={clear}
       onSelectAll={() => replace(keys)}
@@ -31,7 +31,13 @@ function Explorer({
       onSelectionMenu={onSelectionMenu}
     >
       {keys.map((key) => (
-        <div key={key} data-explorer-item={key} data-testid={key}>
+        <div
+          key={key}
+          data-explorer-item={key}
+          data-testid={key}
+          data-explorer-focused={focused === key || undefined}
+          data-explorer-view="grid"
+        >
           <a
             href="/open"
             onClick={(event) => {
@@ -81,14 +87,25 @@ test('selects a range across folders and files and toggles an individual item', 
   expect(selected.textContent).toBe('');
 });
 
-test('opens an item on double click', () => {
+test('следующий обычный клик открывает единственный выделенный элемент', () => {
   render(<Explorer scope="one" />);
   const link = screen.getByRole('link', { name: 'directory:a' });
   fireEvent.click(link, { detail: 1 });
-  fireEvent.click(link, { detail: 2 });
   expect(screen.queryByRole('heading', { name: 'Открыто' })).toBeNull();
-  fireEvent.doubleClick(link);
+  fireEvent.click(link, { detail: 1 });
   expect(screen.getByRole('heading', { name: 'Открыто' })).toBeTruthy();
+});
+
+test('после снятия выделения стрелка продолжает обход с последнего файла', () => {
+  render(<Explorer scope="one" />);
+  const firstFile = screen.getByRole('link', { name: 'file:a' });
+  fireEvent.click(firstFile, { detail: 1 });
+  const background = screen.getByTestId('background');
+  fireEvent.click(background, { detail: 1 });
+  expect(screen.getByLabelText('Выбор').textContent).toBe('');
+  expect(screen.getByTestId('file:a').getAttribute('data-explorer-focused')).toBe('true');
+  fireEvent.keyDown(screen.getByTestId('background'), { key: 'ArrowRight' });
+  expect(screen.getByLabelText('Выбор').textContent).toBe('file:b');
 });
 
 function touch(target: Element, type: string, x = 0) {
@@ -192,7 +209,9 @@ test('routes a right click to group actions only while a selection is active', (
   fireEvent.click(link, { detail: 1 });
   fireEvent.contextMenu(link, { clientX: 45, clientY: 72 });
   expect(group).toHaveBeenCalledWith(45, 72);
-  expect(ordinary).toHaveBeenCalledTimes(1);
+  fireEvent.contextMenu(screen.getByRole('link', { name: 'file:b' }));
+  expect(group).toHaveBeenCalledTimes(1);
+  expect(ordinary).toHaveBeenCalledTimes(2);
 });
 
 test('долгое касание трех точек выделяет файл без открытия меню', () => {
@@ -235,8 +254,40 @@ test('долгое касание трех точек выделяет файл 
     touch(trigger, 'pointerdown');
     touch(trigger, 'pointerup');
     fireEvent.click(trigger, { detail: 1 });
+    expect(itemMenu).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Выбор').textContent).toBe('file:a');
+
+    const link = screen.getByRole('link', { name: 'file:a' });
+    touch(link, 'pointerdown');
+    touch(link, 'pointerup');
+    fireEvent.click(link, { detail: 1 });
+    expect(screen.getByLabelText('Выбор').textContent).toBe('');
+
+    touch(trigger, 'pointerdown');
+    touch(trigger, 'pointerup');
+    fireEvent.click(trigger, { detail: 1 });
     expect(itemMenu).toHaveBeenCalledTimes(1);
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('стрелка вниз выбирает элемент в том же столбце следующего ряда', () => {
+  render(<Explorer scope="one" />);
+  keys.forEach((key, index) => {
+    const left = index === 1 ? 110 : 0;
+    const top = index === 2 ? 110 : 0;
+    jest.spyOn(screen.getByTestId(key), 'getBoundingClientRect').mockReturnValue({
+      left,
+      top,
+      bottom: top + 100,
+      right: left + 100,
+      width: 100,
+      height: 100,
+    } as DOMRect);
+  });
+  const start = screen.getByRole('link', { name: 'directory:a' });
+  fireEvent.click(start, { detail: 1 });
+  fireEvent.keyDown(start, { key: 'ArrowDown' });
+  expect(screen.getByLabelText('Выбор').textContent).toBe('file:b');
 });

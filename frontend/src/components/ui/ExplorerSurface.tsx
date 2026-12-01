@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 interface Props {
   children: React.ReactNode;
-  hasSelection: boolean;
+  selected: ReadonlySet<string>;
   onSelect: (key: string, range?: boolean, toggle?: boolean) => void;
   onClear: () => void;
   onSelectAll: () => void;
@@ -46,9 +46,36 @@ function itemLink(target: EventTarget) {
   );
 }
 
+function adjacentItem(root: HTMLElement, current: HTMLElement | null, direction: string) {
+  const elements = Array.from(root.querySelectorAll<HTMLElement>('[data-explorer-item]'));
+  if (!current) return elements[0];
+  const index = elements.indexOf(current);
+  const step = direction === 'ArrowLeft' || direction === 'ArrowUp' ? -1 : 1;
+  const horizontal = direction === 'ArrowLeft' || direction === 'ArrowRight';
+  if (horizontal || current.dataset.explorerView !== 'grid') return elements[index + step];
+
+  const bounds = current.getBoundingClientRect();
+  const center = bounds.left + bounds.width / 2;
+  const visualRows = elements
+    .map((item) => ({ item, rect: item.getBoundingClientRect() }))
+    .filter(({ rect }) =>
+      step > 0 ? rect.top >= bounds.bottom - 1 : rect.bottom <= bounds.top + 1,
+    )
+    .sort((a, b) => step * (a.rect.top - b.rect.top));
+  const nearest = visualRows[0];
+  if (!nearest) return undefined;
+  return visualRows
+    .filter(({ rect }) => Math.abs(rect.top - nearest.rect.top) <= 1)
+    .sort(
+      (a, b) =>
+        Math.abs(a.rect.left + a.rect.width / 2 - center) -
+        Math.abs(b.rect.left + b.rect.width / 2 - center),
+    )[0]?.item;
+}
+
 export function ExplorerSurface({
   children,
-  hasSelection,
+  selected,
   onSelect,
   onClear,
   onSelectAll,
@@ -57,6 +84,7 @@ export function ExplorerSurface({
   onContextMenu,
   onSelectionMenu,
 }: Props) {
+  const hasSelection = selected.size > 0;
   const touchStart = useRef<Point | undefined>(undefined);
   const touchTimer = useRef<number | undefined>(undefined);
   const touchClick = useRef(false);
@@ -75,6 +103,7 @@ export function ExplorerSurface({
   return (
     <div
       className="relative flex flex-1 flex-col focus:outline-none [-webkit-touch-callout:none]"
+      data-explorer-selecting={hasSelection || undefined}
       tabIndex={disabled ? undefined : -1}
       onContextMenu={onContextMenu}
       onPointerDownCapture={(event) => {
@@ -161,8 +190,8 @@ export function ExplorerSurface({
       onContextMenuCapture={(event) => {
         if (!event.currentTarget.contains(event.target as Node)) return;
         const touch = isTouchEvent(event.nativeEvent) || touchClick.current;
-        const groupMenu =
-          !touch && !!itemKey(event.target) && !disabled && hasSelection && onSelectionMenu;
+        const key = itemKey(event.target);
+        const groupMenu = !touch && key && selected.has(key) && !disabled && onSelectionMenu;
         if (!touch && !groupMenu) return;
         event.preventDefault();
         event.stopPropagation();
@@ -195,43 +224,48 @@ export function ExplorerSurface({
           }
           return;
         }
+        const touch = touchClick.current || isTouchEvent(event.nativeEvent);
+        if (
+          touch &&
+          hasSelection &&
+          (event.target as HTMLElement).closest('[data-explorer-item-menu]')
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         const link = itemLink(event.target);
         if (!link) return;
         if (event.detail === 0) {
           if (disabled) event.preventDefault();
           return;
         }
-        const touch = touchClick.current || isTouchEvent(event.nativeEvent);
         const playback = (event.target as HTMLElement).closest('[data-explorer-play]');
         if (playback && !disabled && !(touch && (held.current || hasSelection))) return;
         if (touch && !held.current && !hasSelection && !disabled) {
           if (!link.contains(event.target as Node)) link.click();
           return;
         }
+        if (
+          !disabled &&
+          !touch &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.shiftKey &&
+          selected.size === 1 &&
+          selected.has(key)
+        ) {
+          if (!link.contains(event.target as Node)) {
+            event.preventDefault();
+            link.click();
+          }
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         if (disabled || (touch && held.current)) return;
-        if (!touch && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.detail > 1)
-          return;
         if (!touch) link.focus({ preventScroll: true });
         onSelect(key, event.shiftKey, touch || event.ctrlKey || event.metaKey);
-      }}
-      onDoubleClickCapture={(event) => {
-        const link = itemLink(event.target);
-        if (
-          disabled ||
-          touchClick.current ||
-          (event.target as HTMLElement).closest('[data-explorer-play]') ||
-          !link ||
-          !itemKey(event.target) ||
-          event.ctrlKey ||
-          event.metaKey ||
-          event.shiftKey
-        ) {
-          return;
-        }
-        link.focus();
-        link.click();
       }}
       onKeyDown={(event) => {
         if (
@@ -246,6 +280,24 @@ export function ExplorerSurface({
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
           event.preventDefault();
           onSelectAll();
+        } else if (
+          ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          (event.target === event.currentTarget ||
+            (event.target as HTMLElement).matches('[data-explorer-background]') ||
+            (key && itemLink(event.target)))
+        ) {
+          const current =
+            (event.target as HTMLElement).closest<HTMLElement>('[data-explorer-item]') ??
+            event.currentTarget.querySelector<HTMLElement>('[data-explorer-focused]');
+          const next = adjacentItem(event.currentTarget, current, event.key);
+          event.preventDefault();
+          if (!next?.dataset.explorerItem) return;
+          onSelect(next.dataset.explorerItem, event.shiftKey);
+          itemLink(next)?.focus({ preventScroll: true });
+          next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         } else if (event.key === 'Escape' && hasSelection && !event.defaultPrevented) {
           onClear();
         } else if (

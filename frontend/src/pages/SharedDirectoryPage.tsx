@@ -871,7 +871,7 @@ const SharedDirectoryPage: React.FC = () => {
           ...allSubdirs.map((item) => 'directory:' + item.id),
           ...allFiles.map((item) => 'file:' + item.id),
         ]}
-        operations={[{ label: 'Скачать', run: downloadPublicSelection }]}
+        operations={[{ kind: 'download', label: 'Скачать', run: downloadPublicSelection }]}
       >
         {(wrap) => (
           <>
@@ -886,7 +886,6 @@ const SharedDirectoryPage: React.FC = () => {
                 {allSubdirs.map((subdir) =>
                   wrap(
                     'directory:' + subdir.id,
-                    subdir.name,
                     data.purpose === 'audio' ? 'grid' : viewMode,
                     data.purpose === 'audio' || viewMode === 'grid' ? (
                       <FolderGridItem
@@ -932,7 +931,6 @@ const SharedDirectoryPage: React.FC = () => {
                   const iconType = resolveFileIconType(file.mime_type, file.extension);
                   return wrap(
                     'file:' + file.id,
-                    file.filename,
                     data.purpose === 'audio' ? 'list' : viewMode,
                     data.purpose !== 'audio' && viewMode === 'grid' ? (
                       <FileGridItem

@@ -86,7 +86,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
           <div
             className={cn(
               'flex-1 min-w-0 flex flex-col',
-              workspace ? 'min-h-0 overflow-hidden' : 'overflow-y-auto overflow-x-clip',
+              workspace ? 'min-h-0 overflow-hidden' : 'overflow-x-clip',
             )}
           >
             <div

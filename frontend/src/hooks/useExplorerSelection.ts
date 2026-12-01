@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 export function useExplorerSelection(scope: string, keys: string[]) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [focused, setFocused] = useState<string | null>(null);
   const anchor = useRef<string | null>(null);
 
   function clear() {
@@ -11,10 +12,12 @@ export function useExplorerSelection(scope: string, keys: string[]) {
 
   useEffect(() => {
     anchor.current = null;
+    setFocused(null);
     setSelected(new Set());
   }, [scope]);
 
   function select(key: string, range = false, toggle = false) {
+    setFocused(key);
     const start = anchor.current === null ? -1 : keys.indexOf(anchor.current);
     const end = keys.indexOf(key);
     if (range && start !== -1 && end !== -1) {
@@ -34,8 +37,9 @@ export function useExplorerSelection(scope: string, keys: string[]) {
 
   function replace(keysToSelect: string[]) {
     anchor.current = keysToSelect[0] ?? null;
+    setFocused(anchor.current);
     setSelected(new Set(keysToSelect));
   }
 
-  return { selected, setSelected, select, replace, clear };
+  return { selected, focused, setSelected, select, replace, clear };
 }

@@ -189,7 +189,26 @@
 
   .explorer-selection-frame {
     box-shadow: inset 0 0 0 2px var(--brand);
-    background-color: color-mix(in srgb, var(--brand) 13%, transparent);
+  }
+
+  [data-explorer-view='grid'][data-explorer-selected] .item-grid-preview,
+  [data-explorer-view='grid'][data-explorer-focused] .item-grid-preview {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
+  }
+
+  [data-explorer-view='grid'][data-explorer-selected] .item-grid-preview {
+    background-color: color-mix(in srgb, var(--brand) 13%, var(--bg-tertiary));
+  }
+
+  [data-explorer-view='list'][data-explorer-selected] .item-list-thumbnail {
+    background-color: var(--brand-light);
+  }
+
+  @media (max-width: 767px) {
+    [data-explorer-selecting] [data-explorer-item-menu] {
+      visibility: hidden;
+    }
   }
 
   .explorer-marquee {

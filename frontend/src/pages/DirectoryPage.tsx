@@ -1,4 +1,4 @@
-import { addFavorite } from '../api/favorites';
+import { addFavorite, removeFavorite } from '../api/favorites';
 import { useFavoritesStore } from '../store/favoritesStore';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
@@ -1339,7 +1339,6 @@ const DirectoryPage: React.FC = () => {
   function renderExplorerItem(
     kind: ExplorerEntry['kind'],
     itemId: string,
-    name: string,
     content: React.ReactNode,
     mode = viewMode,
   ) {
@@ -1348,57 +1347,75 @@ const DirectoryPage: React.FC = () => {
       <ExplorerSelectionItem
         key={key}
         itemKey={key}
-        name={name}
         selected={selection.selected.has(key)}
-        active={selectedItems.length > 0}
+        focused={selection.focused === key}
         viewMode={mode}
-        disabled={batchBusy}
-        onToggle={() => selection.select(key, false, true)}
       >
         {content}
       </ExplorerSelectionItem>
     );
   }
 
-  async function favoriteSelected() {
+  const selectedFiles = selectedItems.filter((item) => item.kind === 'file');
+  const allSelectedFilesFavorite =
+    selectedFiles.length > 0 && selectedFiles.every((item) => isFavorite(item.id));
+
+  async function changeSelectedFavorites() {
     if (!accessToken || batchBusy) return;
     setBatchBusy(true);
     const scope = activeScope.current;
-    const files = selectedItems.filter((item) => item.kind === 'file' && !isFavorite(item.id));
+    const remove = allSelectedFilesFavorite;
+    const files = selectedFiles.filter((item) => remove || !isFavorite(item.id));
     const result = await Promise.allSettled(
       files.map(async (item) => {
-        await addFavorite(accessToken, item.id);
-        useFavoritesStore.getState().addFavoriteId(item.id);
+        if (remove) {
+          await removeFavorite(accessToken, item.id);
+          useFavoritesStore.getState().removeFavoriteId(item.id);
+        } else {
+          await addFavorite(accessToken, item.id);
+          useFavoritesStore.getState().addFavoriteId(item.id);
+        }
       }),
     );
-    const added = result.filter((item) => item.status === 'fulfilled').length;
-    showToast(`Добавлено в избранное: ${added}`, added === files.length ? 'success' : 'error');
+    const changed = result.filter((item) => item.status === 'fulfilled').length;
+    const failed = files.length - changed;
+    showToast(
+      `${remove ? 'Убрано из избранного' : 'Добавлено в избранное'}: ${changed}${failed ? `. Не удалось: ${failed}` : ''}`,
+      failed ? 'error' : 'success',
+    );
     if (activeScope.current === scope) setBatchBusy(false);
   }
-
-  const toggleAll = () => {
-    if (selectedItems.length === explorerKeys.length) selection.clear();
-    else selection.replace(explorerKeys);
-  };
 
   const explorerActions = (
     <ExplorerActions
       count={selectedItems.length}
       total={explorerKeys.length}
       busy={batchBusy}
-      onToggleAll={toggleAll}
+      onSelectAll={() => selection.replace(explorerKeys)}
       onClear={selection.clear}
       menu={selectionMenu}
       closeMenu={() => setSelectionMenu(undefined)}
       actions={[
-        { label: 'Переместить', run: () => setBatchModal('move'), disabled: !canMoveSelected },
-        { label: 'Скачать', run: () => void downloadSelected(), disabled: !canDownloadSelected },
         {
-          label: 'В избранное',
-          run: () => void favoriteSelected(),
-          disabled: !selectedItems.some((item) => item.kind === 'file' && !isFavorite(item.id)),
+          kind: 'move',
+          label: 'Переместить',
+          run: () => setBatchModal('move'),
+          disabled: !canMoveSelected,
         },
         {
+          kind: 'download',
+          label: 'Скачать',
+          run: () => void downloadSelected(),
+          disabled: !canDownloadSelected,
+        },
+        {
+          kind: allSelectedFilesFavorite ? 'unfavorite' : 'favorite',
+          label: allSelectedFilesFavorite ? 'Убрать из избранного' : 'В избранное',
+          run: () => void changeSelectedFavorites(),
+          disabled: selectedFiles.length === 0,
+        },
+        {
+          kind: 'trash',
           label: 'В корзину',
           run: () => setBatchModal('trash'),
           disabled: !canTrashSelected,
@@ -1411,7 +1428,7 @@ const DirectoryPage: React.FC = () => {
   return (
     <ExplorerSurface
       disabled={batchBusy || !!batchModal}
-      hasSelection={selectedItems.length > 0}
+      selected={selection.selected}
       onSelect={selection.select}
       onClear={selection.clear}
       onSelectAll={() => selection.replace(explorerKeys)}
@@ -1569,7 +1586,7 @@ const DirectoryPage: React.FC = () => {
                 sentinelRef={dirsSentinelRef}
               >
                 {filteredSubdirectories.map((item) =>
-                  renderExplorerItem('directory', item.id, item.name, renderFolder(item), 'grid'),
+                  renderExplorerItem('directory', item.id, renderFolder(item), 'grid'),
                 )}
               </ItemGroup>
             )}
@@ -1582,7 +1599,7 @@ const DirectoryPage: React.FC = () => {
                 sentinelRef={filesSentinelRef}
               >
                 {formattedFiles.map((item) =>
-                  renderExplorerItem('file', item.id, item.name, renderFile(item), 'list'),
+                  renderExplorerItem('file', item.id, renderFile(item), 'list'),
                 )}
               </ItemGroup>
             )}
@@ -1601,11 +1618,9 @@ const DirectoryPage: React.FC = () => {
               }
             >
               {filteredSubdirectories.map((item) =>
-                renderExplorerItem('directory', item.id, item.name, renderFolder(item)),
+                renderExplorerItem('directory', item.id, renderFolder(item)),
               )}
-              {formattedFiles.map((item) =>
-                renderExplorerItem('file', item.id, item.name, renderFile(item)),
-              )}
+              {formattedFiles.map((item) => renderExplorerItem('file', item.id, renderFile(item)))}
             </div>
             {hasMoreDirs && <div ref={dirsSentinelRef} className="h-2" />}
             {hasMoreFiles && <div ref={filesSentinelRef} className="h-2" />}

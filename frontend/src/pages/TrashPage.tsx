@@ -322,8 +322,13 @@ const TrashPage: React.FC = () => {
         <SelectableExplorer
           keys={[...directories, ...files].map(trashKey)}
           operations={[
-            { label: 'Восстановить', run: (keys) => changeSelectedTrash(keys, false) },
             {
+              kind: 'restore',
+              label: 'Восстановить',
+              run: (keys) => changeSelectedTrash(keys, false),
+            },
+            {
+              kind: 'trash',
               label: 'Удалить навсегда',
               confirm: 'Удалить выбранное навсегда?',
               run: (keys) => changeSelectedTrash(keys, true),
@@ -338,7 +343,6 @@ const TrashPage: React.FC = () => {
                     {directories.map((item) =>
                       wrap(
                         trashKey(item),
-                        item.name,
                         viewMode,
                         viewMode === 'grid' ? (
                           renderGridItem(item)
@@ -392,7 +396,6 @@ const TrashPage: React.FC = () => {
                     {files.map((item) =>
                       wrap(
                         trashKey(item),
-                        item.name,
                         viewMode,
                         viewMode === 'grid' ? (
                           renderGridItem(item)

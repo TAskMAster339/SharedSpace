@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useExplorerSelection } from '../../hooks/useExplorerSelection';
 import { useToastStore } from '../../hooks/useToast';
-import { ExplorerActions, type MenuPoint } from './ExplorerActions';
+import { ExplorerActions, type ExplorerActionKind, type MenuPoint } from './ExplorerActions';
 import { ExplorerSelectionItem } from './ExplorerSelectionItem';
 import { ExplorerSurface } from './ExplorerSurface';
 import { ConfirmModal } from './ConfirmModal';
 import type { ViewMode } from './ViewToggle';
 
 export type SelectionOperation = {
+  kind: ExplorerActionKind;
   label: string;
   run: (keys: string[]) => Promise<string[] | void>;
   confirm?: string;
@@ -21,7 +22,7 @@ export function SelectableExplorer({
   keys: string[];
   operations: SelectionOperation[];
   children: (
-    wrap: (id: string, name: string, mode: ViewMode, content: React.ReactNode) => React.ReactNode,
+    wrap: (id: string, mode: ViewMode, content: React.ReactNode) => React.ReactNode,
   ) => React.ReactNode;
 }) {
   const selection = useExplorerSelection('', keys);
@@ -57,7 +58,7 @@ export function SelectableExplorer({
   return (
     <ExplorerSurface
       disabled={busy || !!confirm}
-      hasSelection={!!selected.length}
+      selected={selection.selected}
       onSelect={selection.select}
       onClear={selection.clear}
       onSelectAll={() => selection.replace(keys)}
@@ -72,25 +73,21 @@ export function SelectableExplorer({
           menu={menu}
           closeMenu={() => setMenu(undefined)}
           onClear={selection.clear}
-          onToggleAll={() =>
-            selected.length === keys.length ? selection.clear() : selection.replace(keys)
-          }
+          onSelectAll={() => selection.replace(keys)}
           actions={operations.map((operation) => ({
+            kind: operation.kind,
             label: operation.label,
             danger: !!operation.confirm,
             run: () => (operation.confirm ? setConfirm(operation) : void run(operation)),
           }))}
         />
-        {children((id, name, viewMode, content) => (
+        {children((id, viewMode, content) => (
           <ExplorerSelectionItem
             key={id}
             itemKey={id}
-            name={name}
             viewMode={viewMode}
             selected={selection.selected.has(id)}
-            active={!!selected.length}
-            disabled={busy}
-            onToggle={() => selection.select(id, false, true)}
+            focused={selection.focused === id}
           >
             {content}
           </ExplorerSelectionItem>

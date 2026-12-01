@@ -316,6 +316,7 @@ const MyLinksPage: React.FC = () => {
           keys={[...directories, ...files].map(linkKey)}
           operations={[
             {
+              kind: 'download',
               label: 'Скачать',
               run: async (keys) => {
                 if (!accessToken) return;
@@ -334,6 +335,7 @@ const MyLinksPage: React.FC = () => {
               },
             },
             {
+              kind: 'unlink',
               label: 'Удалить ссылки',
               confirm: 'Удалить ссылки на выбранные элементы?',
               run: async (keys) => {
@@ -360,7 +362,6 @@ const MyLinksPage: React.FC = () => {
                     {directories.map((item) =>
                       wrap(
                         linkKey(item),
-                        item.filename,
                         viewMode,
                         viewMode === 'grid' ? (
                           <FolderGridItem
@@ -423,7 +424,6 @@ const MyLinksPage: React.FC = () => {
                     {files.map((item) =>
                       wrap(
                         linkKey(item),
-                        item.filename,
                         viewMode,
                         viewMode === 'grid' ? (
                           <FileGridItem

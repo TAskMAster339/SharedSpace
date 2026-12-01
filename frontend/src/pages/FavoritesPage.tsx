@@ -345,6 +345,7 @@ const FavoritesPage: React.FC = () => {
           keys={files.map((file) => file.id)}
           operations={[
             {
+              kind: 'download',
               label: 'Скачать',
               run: async (keys) => {
                 if (!accessToken) return;
@@ -363,6 +364,7 @@ const FavoritesPage: React.FC = () => {
               },
             },
             {
+              kind: 'unfavorite',
               label: 'Убрать из избранного',
               run: async (keys) => {
                 if (!accessToken) return;
@@ -392,7 +394,6 @@ const FavoritesPage: React.FC = () => {
                   {files.map((file) =>
                     wrap(
                       file.id,
-                      file.filename,
                       purpose === 'audio' ? 'list' : viewMode,
                       purpose !== 'audio' && viewMode === 'grid' ? (
                         <FileGridItem
