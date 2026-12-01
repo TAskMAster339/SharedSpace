@@ -8,19 +8,19 @@ import {
   MoreHorizontal,
   RotateCcw,
   Star,
-  StarOff,
   Trash2,
   X,
 } from 'lucide-react';
 import { Button } from './Button';
 import { ContextMenu } from './ContextMenu';
+import { FavoriteActionIcon } from './FavoriteActionIcon';
 import { cn } from '../../utils/cn';
 
 export const explorerActionIcons = {
   move: Move,
   download: Download,
   favorite: Star,
-  unfavorite: StarOff,
+  unfavorite: Star,
   trash: Trash2,
   restore: RotateCcw,
   unlink: Link2Off,
@@ -148,6 +148,7 @@ export function ExplorerActions({
             </Button>
             {actions.map((action) => {
               const Icon = explorerActionIcons[action.kind];
+              const favorite = action.kind === 'favorite' || action.kind === 'unfavorite';
               return (
                 <Button
                   key={action.kind}
@@ -158,7 +159,11 @@ export function ExplorerActions({
                   disabled={busy || action.disabled}
                   onClick={action.run}
                 >
-                  <Icon aria-hidden="true" size={16} />
+                  {favorite ? (
+                    <FavoriteActionIcon isFavorite={action.kind === 'unfavorite'} size={16} />
+                  ) : (
+                    <Icon aria-hidden="true" size={16} />
+                  )}
                   {action.label}
                 </Button>
               );
@@ -186,6 +191,7 @@ export function ExplorerActions({
       <ContextMenu isOpen={count > 0 && !!position} position={position ?? null} onClose={dismiss}>
         {actions.map((action) => {
           const Icon = explorerActionIcons[action.kind];
+          const favorite = action.kind === 'favorite' || action.kind === 'unfavorite';
           return (
             <button
               key={action.kind}
@@ -202,18 +208,20 @@ export function ExplorerActions({
                 action.run();
               }}
             >
-              <Icon
-                size={18}
-                aria-hidden="true"
-                className={cn(
-                  'transition-colors',
-                  action.danger || action.kind === 'unlink'
-                    ? 'group-hover:text-red-500 group-focus-visible:text-red-500'
-                    : action.kind === 'favorite' || action.kind === 'unfavorite'
-                      ? 'group-hover:text-yellow-400 group-focus-visible:text-yellow-400'
+              {favorite ? (
+                <FavoriteActionIcon isFavorite={action.kind === 'unfavorite'} />
+              ) : (
+                <Icon
+                  size={18}
+                  aria-hidden="true"
+                  className={cn(
+                    'transition-colors',
+                    action.danger || action.kind === 'unlink'
+                      ? 'group-hover:text-red-500 group-focus-visible:text-red-500'
                       : 'group-hover:text-brand group-focus-visible:text-brand',
-                )}
-              />
+                  )}
+                />
+              )}
               {action.label}
             </button>
           );

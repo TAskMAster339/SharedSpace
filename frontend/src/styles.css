@@ -4,6 +4,7 @@
 
 /* Светлая тема (по умолчанию) */
 :root {
+  --app-header-height: 4rem;
   /* Фоны */
   --bg-primary: #fcfcfc;
   --bg-secondary: #ffffff;

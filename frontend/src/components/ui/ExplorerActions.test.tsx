@@ -61,3 +61,20 @@ test('offers one undo for the successfully changed elements of a partial selecti
   expect(useToastStore.getState().toasts[1]?.message).toBe('Отменено: 1');
   useToastStore.setState({ toasts: [] });
 });
+
+test('uses a filled yellow star when the selected files are already favorites', () => {
+  render(
+    <SelectableExplorer
+      keys={['one']}
+      operations={[{ kind: 'unfavorite', label: 'Убрать из избранного', run: jest.fn() }]}
+    >
+      {() => null}
+    </SelectableExplorer>,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Выбрать всё' }));
+
+  const command = screen.getByRole('button', { name: 'Убрать из избранного' });
+  expect(command.innerHTML).toContain('fill="currentColor"');
+  expect(command.innerHTML).toContain('text-yellow-400');
+});

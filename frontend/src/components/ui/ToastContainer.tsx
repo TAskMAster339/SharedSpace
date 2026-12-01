@@ -78,7 +78,7 @@ export const ToastContainer: React.FC = () => {
         {...(supportsPopover ? { popover: 'manual' } : {})}
         role="region"
         aria-label="Уведомления"
-        className={`pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] bottom-auto z-[60] m-0 max-h-[min(50dvh,24rem)] w-full max-w-none flex-col gap-2 overflow-y-auto border-0 bg-transparent p-0 md:bottom-4 md:left-auto md:right-4 md:top-auto md:w-96 ${shown ? 'flex' : 'hidden'}`}
+        className={`pointer-events-none fixed inset-x-0 top-[calc(var(--app-header-height)+env(safe-area-inset-top)+0.5rem)] bottom-auto z-[60] m-0 max-h-[min(50dvh,24rem)] w-full max-w-none flex-col gap-2 overflow-y-auto border-0 bg-transparent p-0 md:bottom-4 md:left-auto md:right-4 md:top-auto md:w-96 ${shown ? 'flex' : 'hidden'}`}
       >
         {toasts.map((toast) => (
           <div className="pointer-events-auto shrink-0" key={toast.id}>

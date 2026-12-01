@@ -145,7 +145,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 flex h-16 w-full shrink-0 items-center justify-between border-b border-theme bg-theme-secondary sm:px-6',
+        'sticky top-0 z-50 flex h-[var(--app-header-height)] w-full shrink-0 items-center justify-between border-b border-theme bg-theme-secondary sm:px-6',
         workspace ? 'gap-2 px-2' : 'px-4',
       )}
     >
