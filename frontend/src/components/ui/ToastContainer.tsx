@@ -82,7 +82,7 @@ export const ToastContainer: React.FC = () => {
 
     function update() {
       const toolbar = mobile.matches
-        ? document.querySelector<HTMLElement>('[data-explorer-toolbar-active]')
+        ? document.querySelector<HTMLElement>('[data-explorer-toolbar]')
         : null;
       if (toolbar !== observedToolbar) {
         if (observedToolbar) sizeObserver?.unobserve(observedToolbar);
@@ -90,11 +90,25 @@ export const ToastContainer: React.FC = () => {
         observedToolbar = toolbar;
       }
 
+      const bounds = toolbar?.getBoundingClientRect();
+      if (bounds?.width) {
+        element!.style.setProperty('--toast-left', `${bounds.left}px`);
+        element!.style.setProperty(
+          '--toast-right',
+          `${document.documentElement.clientWidth - bounds.right}px`,
+        );
+      } else {
+        element!.style.removeProperty('--toast-left');
+        element!.style.removeProperty('--toast-right');
+      }
+
       const gap = 8;
       const top = Number.parseFloat(window.getComputedStyle(element!).top);
-      const bounds = toolbar?.getBoundingClientRect();
       const overlaps =
-        bounds && bounds.bottom > top && bounds.top < top + element!.offsetHeight + gap;
+        toolbar?.hasAttribute('data-explorer-toolbar-active') &&
+        bounds &&
+        bounds.bottom > top &&
+        bounds.top < top + element!.offsetHeight + gap;
       const offset = overlaps ? Math.ceil(bounds.bottom + gap - top) : 0;
       element!.style.setProperty('--toast-selection-offset', `${offset}px`);
     }
@@ -117,6 +131,8 @@ export const ToastContainer: React.FC = () => {
       window.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', schedule);
       element.style.removeProperty('--toast-selection-offset');
+      element.style.removeProperty('--toast-left');
+      element.style.removeProperty('--toast-right');
     };
   }, [shown]);
 
@@ -132,7 +148,7 @@ export const ToastContainer: React.FC = () => {
         {...(supportsPopover ? { popover: 'manual' } : {})}
         role="region"
         aria-label="Уведомления"
-        className={`pointer-events-none fixed inset-x-0 top-[calc(var(--app-header-height)+env(safe-area-inset-top)+0.5rem)] bottom-auto z-[60] m-0 mt-[var(--toast-selection-offset,0px)] max-h-[min(50dvh,24rem)] w-full max-w-none flex-col gap-2 overflow-y-auto border-0 bg-transparent p-0 md:bottom-4 md:left-auto md:right-4 md:top-auto md:mt-0 md:w-96 ${shown ? 'flex' : 'hidden'}`}
+        className={`pointer-events-none fixed left-[var(--toast-left,1rem)] right-[var(--toast-right,1rem)] top-[calc(var(--app-header-height)+env(safe-area-inset-top)+0.5rem)] bottom-auto z-[60] m-0 mt-[var(--toast-selection-offset,0px)] max-h-[min(50dvh,24rem)] w-auto max-w-none flex-col gap-2 overflow-y-auto border-0 bg-transparent p-0 sm:left-[var(--toast-left,1.5rem)] sm:right-[var(--toast-right,1.5rem)] md:bottom-4 md:left-auto md:right-4 md:top-auto md:mt-0 md:w-96 ${shown ? 'flex' : 'hidden'}`}
       >
         {toasts.map((toast) => (
           <div className="pointer-events-auto shrink-0" key={toast.id}>
