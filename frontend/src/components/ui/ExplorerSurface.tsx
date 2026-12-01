@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useExplorerDesktop } from '../../hooks/useExplorerDesktop';
 
 interface Props {
   children: React.ReactNode;
@@ -95,6 +96,8 @@ export function ExplorerSurface({
   onSelectionMenu,
 }: Props) {
   const hasSelection = selected.size > 0;
+  const desktop = useExplorerDesktop();
+  const hasGroup = selected.size >= (desktop ? 2 : 1);
   const touchStart = useRef<Point | undefined>(undefined);
   const touchTimer = useRef<number | undefined>(undefined);
   const touchClick = useRef(false);
@@ -226,7 +229,8 @@ export function ExplorerSurface({
         if (!event.currentTarget.contains(event.target as Node)) return;
         const touch = isTouchEvent(event.nativeEvent) || touchClick.current;
         const key = itemKey(event.target);
-        const groupMenu = !touch && key && selected.has(key) && !disabled && onSelectionMenu;
+        const groupMenu =
+          !touch && hasGroup && key && selected.has(key) && !disabled && onSelectionMenu;
         if (!touch && !groupMenu) return;
         event.preventDefault();
         event.stopPropagation();

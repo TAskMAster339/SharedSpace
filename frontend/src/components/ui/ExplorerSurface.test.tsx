@@ -200,7 +200,7 @@ test('selects only items intersecting a marquee and preserves a plain context cl
   expect(selected.textContent).toBe('');
 });
 
-test('routes a right click to group actions only while a selection is active', () => {
+test('routes a right click to group actions only for multiple selected elements on desktop', () => {
   const ordinary = jest.fn();
   const group = jest.fn();
   render(<Explorer scope="one" onContextMenu={ordinary} onSelectionMenu={group} />);
@@ -209,11 +209,16 @@ test('routes a right click to group actions only while a selection is active', (
   expect(ordinary).toHaveBeenCalledTimes(1);
 
   fireEvent.click(link, { detail: 1 });
+  fireEvent.contextMenu(link);
+  expect(group).not.toHaveBeenCalled();
+  expect(ordinary).toHaveBeenCalledTimes(2);
+
+  fireEvent.click(screen.getByRole('link', { name: 'directory:a' }), { detail: 1, ctrlKey: true });
   fireEvent.contextMenu(link, { clientX: 45, clientY: 72 });
   expect(group).toHaveBeenCalledWith(45, 72);
   fireEvent.contextMenu(screen.getByRole('link', { name: 'file:b' }));
   expect(group).toHaveBeenCalledTimes(1);
-  expect(ordinary).toHaveBeenCalledTimes(2);
+  expect(ordinary).toHaveBeenCalledTimes(3);
 });
 
 test('долгое касание трех точек выделяет файл без открытия меню', () => {

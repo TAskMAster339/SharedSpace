@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitForElementToBeRemoved } from '@testing-library/react';
 import { useToastStore } from '../../hooks/useToast';
 import { SelectableExplorer } from './SelectableExplorer';
 
@@ -47,7 +47,10 @@ test('offers one undo for the successfully changed elements of a partial selecti
   fireEvent.click(screen.getByRole('button', { name: 'Выбрать всё' }));
   fireEvent.click(screen.getByRole('button', { name: 'Убрать из избранного' }));
 
-  expect(await screen.findByText('Выбрано: 1')).toBeTruthy();
+  await waitForElementToBeRemoved(() =>
+    screen.queryByRole('button', { name: 'Убрать из избранного' }),
+  );
+  expect(screen.getByRole('button', { name: 'Выбрать всё' })).toBeTruthy();
   const action = useToastStore.getState().toasts[0].onAction;
   expect(useToastStore.getState().toasts[0].actionLabel).toBe('Отменить');
   await act(async () => {
@@ -65,7 +68,7 @@ test('offers one undo for the successfully changed elements of a partial selecti
 test('uses a filled yellow star when the selected files are already favorites', () => {
   render(
     <SelectableExplorer
-      keys={['one']}
+      keys={['one', 'two']}
       operations={[{ kind: 'unfavorite', label: 'Убрать из избранного', run: jest.fn() }]}
     >
       {() => null}
@@ -77,4 +80,23 @@ test('uses a filled yellow star when the selected files are already favorites', 
   const command = screen.getByRole('button', { name: 'Убрать из избранного' });
   expect(command.innerHTML).toContain('fill="currentColor"');
   expect(command.innerHTML).toContain('text-yellow-400');
+});
+
+test.each([
+  { width: 1440, visible: false },
+  { width: 390, visible: true },
+])('shows actions for a single selected file on mobile only ($width)', ({ width, visible }) => {
+  const previous = window.innerWidth;
+  window.innerWidth = width;
+  try {
+    render(
+      <SelectableExplorer keys={['one']} operations={[]}>
+        {(wrap) => wrap('one', 'list', <a href="/one">Первый</a>)}
+      </SelectableExplorer>,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Первый' }), { detail: 1 });
+    expect(!!screen.queryByRole('group', { name: 'Действия с выделенным' })).toBe(visible);
+  } finally {
+    window.innerWidth = previous;
+  }
 });
