@@ -10,6 +10,7 @@ export interface MobileReaderLayoutProps {
   onBack: () => void;
   onStandardPreview: () => void;
   onDownload?: () => void;
+  toolbarAction?: React.ReactNode;
   privateFile?: { id: string; token: string };
 }
 
@@ -20,6 +21,7 @@ export function MobileReaderLayout({
   onBack,
   onStandardPreview,
   onDownload,
+  toolbarAction,
   privateFile,
   children,
 }: React.PropsWithChildren<MobileReaderLayoutProps>) {
@@ -82,6 +84,7 @@ export function MobileReaderLayout({
             <Pencil size={18} aria-hidden="true" />
           </Link>
         )}
+        {toolbarAction}
         {onDownload && (
           <Button
             type="button"

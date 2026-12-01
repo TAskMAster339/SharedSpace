@@ -1678,6 +1678,74 @@
                 }
             }
         },
+        "/api/v1/files/copy": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Copy an accessible file or linked directory to personal storage",
+                "parameters": [
+                    {
+                        "description": "Source file ID or share token, optionally with a directory ID",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_files.CopyRequest"
+                        }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Password for a protected share link",
+                        "name": "X-SharedLink-Password",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_files.CopyResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/files/favorites": {
             "get": {
                 "security": [
@@ -3431,6 +3499,37 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/og/share/{token}/image": {
+            "get": {
+                "tags": [
+                    "share-links"
+                ],
+                "summary": "Image for a public file link card",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Share link token",
+                        "name": "token",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/sharedspace_internal_apperror.Response"
                         }
@@ -5565,6 +5664,34 @@
                     "type": "boolean"
                 },
                 "target_format": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_files.CopyRequest": {
+            "type": "object",
+            "properties": {
+                "directory_id": {
+                    "type": "string"
+                },
+                "file_id": {
+                    "type": "string"
+                },
+                "share_token": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_files.CopyResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
                     "type": "string"
                 }
             }

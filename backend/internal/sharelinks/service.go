@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -370,32 +371,9 @@ func (s *Service) DeleteAllByUser(ctx context.Context, userID string) error {
 }
 
 func (s *Service) Resolve(ctx context.Context, token, password string, authenticated bool) (FileContentResponse, error) {
-	link, err := s.repo.FindByToken(ctx, s.db, token)
+	file, err := s.resolveFile(ctx, token, password, authenticated)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return FileContentResponse{}, apperror.NotFound("ссылка не найдена")
-		}
-		return FileContentResponse{}, apperror.WrapInternal("поиск ссылки", err)
-	}
-
-	if !link.IsActive {
-		return FileContentResponse{}, apperror.NotFound("файл недоступен")
-	}
-
-	if link.FileID == nil {
-		return FileContentResponse{}, apperror.NotFound("неверный тип ссылки")
-	}
-
-	if err := s.checkLinkAccess(link, password, authenticated); err != nil {
 		return FileContentResponse{}, err
-	}
-
-	file, err := s.repo.GetFileByID(ctx, s.db, *link.FileID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return FileContentResponse{}, apperror.NotFound("файл не найден")
-		}
-		return FileContentResponse{}, apperror.WrapInternal("поиск файла", err)
 	}
 
 	username, err := s.repo.GetUsernameByID(ctx, s.db, file.OwnerID)
@@ -428,6 +406,57 @@ func (s *Service) Resolve(ctx context.Context, token, password string, authentic
 	}, nil
 }
 
+func (s *Service) resolveFile(ctx context.Context, token, password string, authenticated bool) (fileRecord, error) {
+	link, err := s.repo.FindByToken(ctx, s.db, token)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fileRecord{}, apperror.NotFound("ссылка не найдена")
+		}
+		return fileRecord{}, apperror.WrapInternal("поиск ссылки", err)
+	}
+
+	if !link.IsActive {
+		return fileRecord{}, apperror.NotFound("файл недоступен")
+	}
+
+	if link.FileID == nil {
+		return fileRecord{}, apperror.NotFound("неверный тип ссылки")
+	}
+
+	if err := checkLinkAccess(link, password, authenticated); err != nil {
+		return fileRecord{}, err
+	}
+
+	file, err := s.repo.GetFileByID(ctx, s.db, *link.FileID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fileRecord{}, apperror.NotFound("файл не найден")
+		}
+		return fileRecord{}, apperror.WrapInternal("поиск файла", err)
+	}
+
+	return file, nil
+}
+
+func (s *Service) OpenCardImage(ctx context.Context, token string) (io.ReadCloser, error) {
+	file, err := s.resolveFile(ctx, token, "", false)
+	if err != nil {
+		return nil, apperror.NotFound("превью недоступно")
+	}
+	key := file.PreviewKey
+	if key == "" && strings.HasPrefix(file.MimeType, "image/") {
+		key = file.ObjectKey
+	}
+	if key == "" {
+		return nil, apperror.NotFound("превью недоступно")
+	}
+	image, err := s.storage.Get(ctx, key)
+	if err != nil {
+		return nil, apperror.NotFound("превью недоступно")
+	}
+	return image, nil
+}
+
 func (s *Service) ResolveDirectory(ctx context.Context, token, password string, authenticated bool, params ResolveDirectoryParams) (DirectoryContentResponse, error) {
 	link, err := s.repo.FindByToken(ctx, s.db, token)
 	if err != nil {
@@ -445,7 +474,7 @@ func (s *Service) ResolveDirectory(ctx context.Context, token, password string, 
 		return DirectoryContentResponse{}, apperror.NotFound("неверный тип ссылки")
 	}
 
-	if err := s.checkLinkAccess(link, password, authenticated); err != nil {
+	if err := checkLinkAccess(link, password, authenticated); err != nil {
 		return DirectoryContentResponse{}, err
 	}
 
@@ -602,7 +631,7 @@ func (s *Service) ListPublicShareLinks(ctx context.Context) ([]sitemapEntry, err
 	return s.repo.ListPublicShareLinks(ctx, s.db)
 }
 
-func (s *Service) checkLinkAccess(link shareLinkRecord, password string, authenticated bool) error {
+func checkLinkAccess(link shareLinkRecord, password string, authenticated bool) error {
 	if link.AccessType == "authenticated" && !authenticated {
 		return apperror.Unauthorized("требуется авторизация")
 	}

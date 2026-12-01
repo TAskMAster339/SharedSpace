@@ -1,3 +1,4 @@
+import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { PhotoViewer } from '../components/ui/PhotoGallery';
 import React, { useEffect, useState, useCallback, useId, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
@@ -615,6 +616,12 @@ const FileViewPage: React.FC = () => {
     );
   }
 
+  const copyAction =
+    directory?.permissions?.download &&
+    (directory.shared_directory_id || (user && directory.owner_id !== user.id)) ? (
+      <CopyToStorageButton key={file.id} source={{ file_id: file.id }} />
+    ) : undefined;
+
   if (showMobileReader && accessToken) {
     return (
       <>
@@ -628,6 +635,7 @@ const FileViewPage: React.FC = () => {
             key={file.id}
             filename={file.filename}
             onBack={handleGoBack}
+            toolbarAction={copyAction}
             onStandardPreview={() => setStandardPreviewFile(file.id)}
             privateFile={{ id: file.id, token: accessToken }}
           >
@@ -649,6 +657,7 @@ const FileViewPage: React.FC = () => {
             size={file.size}
             loadUrl={loadReaderUrl}
             onBack={handleGoBack}
+            toolbarAction={copyAction}
             onStandardPreview={() => setStandardPreviewFile(file.id)}
             privateFile={{ id: file.id, token: accessToken }}
           />
@@ -728,6 +737,7 @@ const FileViewPage: React.FC = () => {
                     }}
                   />
                 )}
+                {copyAction}
                 <button
                   onClick={downloadFile}
                   aria-label="Скачать файл"

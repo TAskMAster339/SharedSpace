@@ -24,7 +24,7 @@ func (s *Service) AuthorizeOfficePreview(ctx context.Context, token, password st
 	if err := checkOfficePreviewLink(link, err); err != nil {
 		return OfficePreviewLink{}, err
 	}
-	if err := s.checkLinkAccess(link, password, authenticated); err != nil {
+	if err := checkLinkAccess(link, password, authenticated); err != nil {
 		return OfficePreviewLink{}, err
 	}
 	return OfficePreviewLink{ID: link.ID, FileID: *link.FileID, ExpiresAt: link.ExpiresAt, Proof: officePreviewProof(link, secret)}, nil

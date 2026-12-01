@@ -2,6 +2,7 @@ package sharelinks
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -21,6 +22,7 @@ type ServiceInterface interface {
 	Resolve(ctx context.Context, token, password string, authenticated bool) (FileContentResponse, error)
 	ResolveDirectory(ctx context.Context, token, password string, authenticated bool, params ResolveDirectoryParams) (DirectoryContentResponse, error)
 	ListPublicShareLinks(ctx context.Context) ([]sitemapEntry, error)
+	OpenCardImage(context.Context, string) (io.ReadCloser, error)
 }
 
 type RepositoryInterface interface {
@@ -52,6 +54,7 @@ type RepositoryInterface interface {
 }
 
 type StorageClient interface {
+	Get(context.Context, string) (io.ReadCloser, error)
 	PresignedGetURL(ctx context.Context, objectKey string, expiry time.Duration) (string, error)
 }
 

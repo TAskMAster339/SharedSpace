@@ -89,6 +89,8 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 			r.Get("/s/{token}", middleware.AppError(shareLinksHandler.Resolve))
 			r.Get("/sd/{token}", middleware.AppError(shareLinksHandler.ResolveDirectory))
 			r.Get("/og/share/{token}", middleware.AppError(shareLinksHandler.ServeOG))
+			r.Get("/og/share/{token}/image", middleware.AppError(shareLinksHandler.ServeCardImage))
+			r.Head("/og/share/{token}/image", middleware.AppError(shareLinksHandler.ServeCardImage))
 			r.Get("/og/share/dir/{token}", middleware.AppError(shareLinksHandler.ServeDirectoryOG))
 			r.Get("/sitemap.xml", middleware.AppError(shareLinksHandler.ServeSitemap))
 		}
@@ -131,6 +133,7 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 					r.Route("/files", func(r chi.Router) {
 						r.Post("/", middleware.AppError(filesHandler.Upload))
 						r.Get("/recent", middleware.AppError(filesHandler.GetRecent))
+						r.Post("/copy", middleware.AppError(filesHandler.Copy))
 						r.Get("/jobs/{jobID}", middleware.AppError(filesHandler.MediaJob))
 						r.Get("/favorites", middleware.AppError(favoritesHandler.List))
 						r.Post("/{id}/favorite", middleware.AppError(favoritesHandler.Add))
