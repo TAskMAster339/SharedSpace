@@ -27,6 +27,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   dropdown = false,
 }) => {
   const [isMobile, setIsMobile] = useState(false);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [adjustedY, setAdjustedY] = useState<number | null>(null);
 
@@ -45,6 +46,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         event.target instanceof Node &&
         menuRef.current &&
         !menuRef.current.contains(event.target) &&
+        event.target !== backdropRef.current &&
         !trigger?.contains(event.target)
       )
         onClose();
@@ -148,14 +150,16 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   const displayY = adjustedY !== null ? adjustedY : Math.min(position.y, window.innerHeight - EDGE);
 
   return createPortal(
-    isMobile && !dropdown ? (
+    isMobile ? (
       <>
         <div
+          ref={backdropRef}
           className="fixed inset-0 z-[60] bg-black/40"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
             onClose();
+            trigger?.focus({ preventScroll: true });
           }}
         />
         <div

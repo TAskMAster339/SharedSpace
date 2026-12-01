@@ -64,7 +64,7 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   const panelClassName = cn(
-    'bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme max-h-[90vh] flex-col',
+    'bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme max-h-[90dvh] flex-col',
     maxWidthClasses[maxWidth],
     className,
   );
@@ -91,7 +91,7 @@ export const Modal: React.FC<ModalProps> = ({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">{children}</div>
     </>
   );
 

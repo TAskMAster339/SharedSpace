@@ -193,13 +193,15 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    [data-explorer-view='grid'][data-explorer-focused] .item-grid-preview {
+    [data-explorer-view='grid'][data-explorer-focused]
+      :is(.item-grid-preview, .photo-gallery__tile) {
       outline: 2px solid var(--brand);
       outline-offset: -2px;
     }
   }
 
-  [data-explorer-view='grid'][data-explorer-selected] .item-grid-preview {
+  [data-explorer-view='grid'][data-explorer-selected]
+    :is(.item-grid-preview, .photo-gallery__tile) {
     outline: 2px solid var(--brand);
     outline-offset: -2px;
     background-color: color-mix(in srgb, var(--brand) 13%, var(--bg-tertiary));

@@ -1,5 +1,6 @@
 /// <reference types="jest" />
 import React from 'react';
+import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PhotoGallery } from './PhotoGallery';
 import { SelectableExplorer } from './SelectableExplorer';
@@ -76,6 +77,28 @@ test('keeps the active photo and zoom when sharing from the viewer menu', () => 
   expect(viewer.getByText('150%')).toBeTruthy();
   fireEvent.click(viewer.getByRole('button', { name: 'Сбросить масштаб' }));
   expect(viewer.getByText('100%')).toBeTruthy();
+});
+
+test('opens the viewer actions as a bottom sheet on phones and returns focus on Escape', () => {
+  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+    matches: query === '(max-width: 639px)',
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  }));
+  render(<PhotoGallery photos={photos} getActions={() => ({ onShare: jest.fn() })} />);
+  fireEvent.click(screen.getByRole('button', { name: 'one.png' }));
+  const viewer = within(screen.getByRole('dialog'));
+  const trigger = viewer.getByRole('button', { name: 'Открыть меню действий' });
+
+  fireEvent.click(trigger);
+  const menu = viewer.getByRole('menu');
+  expect(menu).toHaveClass('bottom-0');
+  const share = viewer.getByRole('menuitem', { name: 'Поделиться ссылкой' });
+  expect(share).toHaveFocus();
+  fireEvent.keyDown(share, { key: 'Escape' });
+  expect(viewer.queryByRole('menu')).toBeNull();
+  expect(trigger).toHaveFocus();
+  expect(viewer.getByRole('img', { name: 'one.png' })).toBeTruthy();
 });
 
 test('uses the right-clicked tile for file actions', () => {

@@ -87,7 +87,7 @@ function PhotoTile({
     <button
       ref={tile}
       type="button"
-      className="photo-gallery__tile item-grid-preview"
+      className="photo-gallery__tile"
       data-explorer-open
       data-explorer-open-on-click
       onClick={onOpen}
@@ -136,7 +136,7 @@ function PhotoViewer({
   onClose: () => void;
   navigationMessage?: string;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>();
   const [arrowsVisible, setArrowsVisible] = useState(true);
   const [contextPosition, setContextPosition] = useState<{ x: number; y: number }>();
@@ -157,15 +157,14 @@ function PhotoViewer({
   const url = photo.url ?? (source?.id === photo.id ? source.url : undefined);
 
   useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    element.showModal();
-    const unregister = useToastStore.getState().registerDialog(element);
+    if (!dialog) return;
+    dialog.showModal();
+    const unregister = useToastStore.getState().registerDialog(dialog);
     return () => {
       unregister();
-      element.close();
+      dialog.close();
     };
-  }, []);
+  }, [dialog]);
 
   useEffect(() => {
     if (!token || photo.url) return;
@@ -193,7 +192,7 @@ function PhotoViewer({
 
   return (
     <dialog
-      ref={dialog}
+      ref={setDialog}
       className="photo-viewer"
       aria-label="Просмотр фотографий"
       onCancel={(event) => {
@@ -238,7 +237,7 @@ function PhotoViewer({
           <ItemActionsMenu
             {...actions}
             className="photo-viewer__menu"
-            portalTarget={dialog.current}
+            portalTarget={dialog}
             dropdown={!contextPosition}
             openMenu={!!contextPosition}
             menuPosition={contextPosition}
