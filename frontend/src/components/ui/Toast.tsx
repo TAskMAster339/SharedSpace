@@ -24,7 +24,7 @@ export const Toast: React.FC<ToastProps> = ({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  const duration = variant === 'pending' ? 20_000 : onAction ? 15_000 : 5000;
+  const duration = variant === 'pending' ? 10_000 : 5000;
 
   useEffect(() => {
     if (!isVisible) return;

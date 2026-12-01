@@ -23,7 +23,7 @@ const cases: [ToastVariant, number][] = [
   ['undo', 5000],
   ['favorite', 5000],
   ['move', 5000],
-  ['pending', 20_000],
+  ['pending', 10_000],
 ];
 
 function showToast(message: string, variant: ToastVariant, onAction?: () => void) {
@@ -44,12 +44,12 @@ test.each(cases)('automatically removes a %s notification', (variant, duration) 
   expect(screen.queryByText('Результат операции')).toBeNull();
 });
 
-test('allows undo for 15 seconds and does not restore an expired batch notification', () => {
+test('allows undo for 5 seconds and does not restore an expired batch notification', () => {
   const undo = jest.fn();
   showToast('Перемещено: 10', 'success', undo);
   render(<ToastContainer />);
 
-  act(() => jest.advanceTimersByTime(14_999));
+  act(() => jest.advanceTimersByTime(4999));
   expect(screen.getByRole('button', { name: 'Отменить' })).toBeEnabled();
 
   act(() => jest.advanceTimersByTime(1));
