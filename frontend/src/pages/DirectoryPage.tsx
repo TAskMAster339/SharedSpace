@@ -462,7 +462,7 @@ const DirectoryPage: React.FC = () => {
   );
 
   const handleCreateFolder = useCallback(async () => {
-    if (!newFolderName.trim() || !accessToken || !actualId) return;
+    if (!newFolderName.trim() || !accessToken || !actualId || isCreatingFolder) return;
 
     setIsCreatingFolder(true);
     try {
@@ -476,12 +476,17 @@ const DirectoryPage: React.FC = () => {
       setIsCreateFolderModalOpen(false);
       setNewFolderName('');
     } catch (err) {
-      console.error('Failed to create folder:', err);
-      setError('Не удалось создать папку');
+      const message =
+        err instanceof ApiError && err.status === 409
+          ? 'Папка с таким именем уже существует'
+          : err instanceof ApiError
+            ? err.message
+            : 'Не удалось создать папку';
+      showToast(message, 'error');
     } finally {
       setIsCreatingFolder(false);
     }
-  }, [newFolderName, accessToken, actualId, loadDirectory]);
+  }, [newFolderName, accessToken, actualId, isCreatingFolder, loadDirectory, showToast]);
 
   const handleDeleteFile = useCallback(
     async (fileId: string) => {
@@ -851,7 +856,6 @@ const DirectoryPage: React.FC = () => {
         errors.size ? 'error' : 'success',
         completed.length ? 'Отменить' : undefined,
         completed.length ? undo : undefined,
-        true,
       );
       if (activeScope.current !== scope) return;
       selection.setSelected(
@@ -1316,7 +1320,6 @@ const DirectoryPage: React.FC = () => {
       outcome.errors.size ? 'error' : 'success',
       completed.length ? 'Отменить' : undefined,
       completed.length ? undo : undefined,
-      true,
     );
     if (activeScope.current === scope) setBatchBusy(false);
   }

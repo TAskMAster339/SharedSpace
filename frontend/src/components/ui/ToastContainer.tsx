@@ -1,7 +1,6 @@
 import React from 'react';
 import { Toast, ToastVariant } from './Toast';
 import { useToastStore } from '../../hooks/useToast';
-import { useAuthStore } from '../../store/authStore';
 
 export type { ToastVariant };
 
@@ -20,20 +19,9 @@ type ToastPopover = HTMLDivElement & {
 
 export const ToastContainer: React.FC = () => {
   const toasts = useToastStore((state) => state.toasts);
-  const lastUndo = useToastStore((state) => state.lastUndo);
-  const dismiss = useToastStore((state) => state.dismissToast);
-  const runAction = useToastStore((state) => state.runAction);
-  const userId = useAuthStore((state) => state.user?.id);
-  const previousUser = React.useRef(userId);
-  React.useEffect(() => {
-    if (previousUser.current !== userId) useToastStore.setState({ lastUndo: undefined });
-    previousUser.current = userId;
-  }, [userId]);
   const onRemove = useToastStore((state) => state.removeToast);
   const stack = React.useRef<ToastPopover>(null);
-  const retained =
-    lastUndo && !toasts.some((toast) => toast.id === lastUndo.id) ? lastUndo : undefined;
-  const shown = toasts.length > 0 || !!retained;
+  const shown = toasts.length > 0;
   const supportsPopover =
     typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
 
@@ -156,26 +144,11 @@ export const ToastContainer: React.FC = () => {
               message={toast.message}
               variant={toast.variant}
               onClose={() => onRemove(toast.id)}
-              onDismiss={() => dismiss(toast.id)}
-              duration={5000}
               actionLabel={toast.actionLabel}
-              onAction={toast.onAction ? () => runAction(toast) : undefined}
+              onAction={toast.onAction}
             />
           </div>
         ))}
-        {retained && (
-          <div className="pointer-events-auto shrink-0" key={'retained:' + retained.id}>
-            <Toast
-              message={retained.message}
-              variant={retained.variant}
-              persistent
-              actionLabel={retained.actionLabel}
-              onAction={() => runAction(retained)}
-              onDismiss={() => dismiss(retained.id)}
-              onClose={() => dismiss(retained.id)}
-            />
-          </div>
-        )}
       </div>
     </>
   );

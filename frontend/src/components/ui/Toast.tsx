@@ -7,10 +7,7 @@ export type ToastVariant = 'success' | 'error' | 'info' | 'undo' | 'favorite' | 
 interface ToastProps {
   message: string;
   variant?: ToastVariant;
-  duration?: number;
   onClose: () => void;
-  onDismiss?: () => void;
-  persistent?: boolean;
   actionLabel?: string;
   onAction?: () => void;
 }
@@ -18,10 +15,7 @@ interface ToastProps {
 export const Toast: React.FC<ToastProps> = ({
   message,
   variant = 'success',
-  duration = 5000,
   onClose,
-  onDismiss,
-  persistent: keepVisible,
   actionLabel,
   onAction,
 }) => {
@@ -30,13 +24,13 @@ export const Toast: React.FC<ToastProps> = ({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  const persistent = keepVisible || variant === 'pending';
+  const duration = variant === 'pending' ? 20_000 : onAction ? 15_000 : 5000;
 
   useEffect(() => {
-    if (persistent || !isVisible) return;
+    if (!isVisible) return;
     const timer = setTimeout(() => setIsVisible(false), duration);
     return () => clearTimeout(timer);
-  }, [duration, isVisible, persistent]);
+  }, [duration, isVisible]);
 
   useEffect(() => {
     if (isVisible) return;
@@ -45,10 +39,9 @@ export const Toast: React.FC<ToastProps> = ({
   }, [isVisible]);
 
   useEffect(() => {
-    if (persistent) return;
     const raf = requestAnimationFrame(() => setProgress(0));
     return () => cancelAnimationFrame(raf);
-  }, [persistent]);
+  }, []);
 
   // Фон уведомления всегда непрозрачный и зависит только от темы
   // (светлый в светлой теме, тёмный в тёмной). Цветом отличается только
@@ -82,7 +75,7 @@ export const Toast: React.FC<ToastProps> = ({
     pending: {
       icon: Clock3,
       iconColor: 'text-brand',
-      progressColor: '',
+      progressColor: 'bg-brand',
     },
     move: {
       icon: CheckCircle,
@@ -103,24 +96,24 @@ export const Toast: React.FC<ToastProps> = ({
         isVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0',
       )}
     >
-      {!persistent && (
-        <div
-          className={cn('absolute top-0 left-0 h-1', style.progressColor)}
-          style={{
-            width: `${progress}%`,
-            transitionProperty: 'width',
-            transitionTimingFunction: 'linear',
-            transitionDuration: `${duration}ms`,
-          }}
-        />
-      )}
+      <div
+        className={cn('absolute top-0 left-0 h-1', style.progressColor)}
+        style={{
+          width: `${progress}%`,
+          transitionProperty: 'width',
+          transitionTimingFunction: 'linear',
+          transitionDuration: `${duration}ms`,
+        }}
+      />
       <Icon aria-hidden="true" size={20} className={cn('shrink-0', style.iconColor)} />
       <p className="text-sm text-theme-primary flex-1 min-w-0 break-words">{message}</p>
       {actionLabel && onAction && (
         <button
+          type="button"
+          disabled={!isVisible}
           onClick={() => {
-            onAction();
             setIsVisible(false);
+            onAction();
           }}
           className="shrink-0 text-brand hover:text-brand-hover font-medium text-sm transition-colors flex items-center gap-1"
         >
@@ -131,13 +124,11 @@ export const Toast: React.FC<ToastProps> = ({
       <button
         type="button"
         aria-label="Закрыть уведомление"
-        onClick={() => {
-          if (onDismiss) onDismiss();
-          else setIsVisible(false);
-        }}
+        disabled={!isVisible}
+        onClick={() => setIsVisible(false)}
         className={cn(
           'shrink-0 text-theme-muted hover:text-theme-primary transition-colors focus-visible:ring-2 focus-visible:ring-brand rounded-theme',
-          persistent && 'grid min-h-11 min-w-11 place-items-center',
+          variant === 'pending' && 'grid min-h-11 min-w-11 place-items-center',
         )}
       >
         <X size={16} />

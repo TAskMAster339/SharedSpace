@@ -70,7 +70,6 @@ export function SelectableExplorer({
           failed ? 'error' : 'success',
           undo ? 'Отменить' : undefined,
           undo,
-          true,
         );
       }
     } catch (error) {
