@@ -6,6 +6,7 @@ import (
 	"log"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
@@ -539,4 +540,37 @@ func (h *Handler) GetPreview(w http.ResponseWriter, r *http.Request) error {
 		return writeMediaAccepted(w, resp)
 	}
 	return writeJSON(w, http.StatusOK, resp.Preview)
+}
+
+// @Summary Copy an accessible file or linked directory to personal storage
+// @Tags files
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param body body CopyRequest true "Source file ID or share token, optionally with a directory ID"
+// @Param X-SharedLink-Password header string false "Password for a protected share link"
+// @Success 201 {object} CopyResponse
+// @Failure 400 {object} apperror.Response
+// @Failure 401 {object} apperror.Response
+// @Failure 403 {object} apperror.Response
+// @Failure 404 {object} apperror.Response
+// @Router /api/v1/files/copy [post]
+func (h *Handler) Copy(w http.ResponseWriter, r *http.Request) error {
+	claims, ok := auth.ClaimsFromCtx(r.Context())
+	if !ok {
+		return apperror.Unauthorized("не авторизован")
+	}
+	var request CopyRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil {
+		return apperror.Validation("некорректный JSON")
+	}
+	password, err := url.QueryUnescape(r.Header.Get("X-SharedLink-Password"))
+	if err != nil {
+		return apperror.Validation("некорректный пароль ссылки")
+	}
+	result, err := h.service.Copy(r.Context(), claims.UserID, request, password)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusCreated, result)
 }

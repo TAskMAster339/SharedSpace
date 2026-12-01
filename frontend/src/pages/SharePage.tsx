@@ -1,3 +1,4 @@
+import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { playTrack, useAudioPlayback } from '../store/audioPlaybackStore';
 import React, { useEffect, useState, useCallback, useId, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
@@ -423,7 +424,7 @@ const SharedFile = ({ token, mode, setMode }: SharedFileProps) => {
   const ogDescription = file
     ? `Файл · ${formatFileSize(file.size)} · Владелец: ${file.owner_username}`
     : 'Просмотр файла в SharedSpace';
-  const ogImage = file && file.mime_type.startsWith('image/') && file.url ? file.url : undefined;
+  const ogImage = file?.cover_url ?? (file?.mime_type.startsWith('image/') ? file.url : undefined);
 
   if (needsPassword && !file) {
     return (
@@ -512,6 +513,14 @@ const SharedFile = ({ token, mode, setMode }: SharedFileProps) => {
     );
   }
 
+  const copyAction = token && (
+    <CopyToStorageButton
+      key={token}
+      source={{ share_token: token }}
+      password={acceptedPassword.current}
+    />
+  );
+
   if (showMobileReader) {
     return (
       <>
@@ -526,6 +535,7 @@ const SharedFile = ({ token, mode, setMode }: SharedFileProps) => {
             onBack={() => navigate(accessToken ? '/dashboard' : '/')}
             onStandardPreview={() => setMode('preview')}
             onDownload={handleDownload}
+            toolbarAction={copyAction}
           >
             <div className="min-h-0 flex-1 pb-[env(safe-area-inset-bottom)]">
               <OfficeFrame
@@ -544,6 +554,7 @@ const SharedFile = ({ token, mode, setMode }: SharedFileProps) => {
             onBack={() => navigate(accessToken ? '/dashboard' : '/')}
             onStandardPreview={() => setMode('preview')}
             onDownload={handleDownload}
+            toolbarAction={copyAction}
           />
         )}
       </>
@@ -621,6 +632,7 @@ const SharedFile = ({ token, mode, setMode }: SharedFileProps) => {
                     )}
                   </Button>
                 )}
+                {copyAction}
                 <button
                   onClick={handleDownload}
                   aria-label="Скачать файл"

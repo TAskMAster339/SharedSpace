@@ -146,3 +146,14 @@ func (s *Storage) ListOldObjectPage(ctx context.Context, prefix, after string, o
 	}
 	return keys, last, ctx.Err()
 }
+
+func (s *Storage) Copy(ctx context.Context, source, destination string) error {
+	_, err := s.client.CopyObject(ctx,
+		minio.CopyDestOptions{Bucket: s.bucket, Object: destination},
+		minio.CopySrcOptions{Bucket: s.bucket, Object: source},
+	)
+	if err != nil {
+		return fmt.Errorf("copy %s: %w", source, err)
+	}
+	return nil
+}

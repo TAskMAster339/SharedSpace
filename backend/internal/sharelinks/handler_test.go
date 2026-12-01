@@ -15,6 +15,7 @@ import (
 )
 
 type mockService struct {
+	ServiceInterface
 	createFn          func(string, string, CreateShareLinkRequest) (ShareLinkResponse, error)
 	createDirFn       func(string, string, CreateShareLinkRequest) (ShareLinkResponse, error)
 	listByFileFn      func(string, string, int) ([]ShareLinkResponse, error)
@@ -516,7 +517,7 @@ func TestShareOGImages(t *testing.T) {
 		err       error
 		want      string
 	}{
-		{name: "file", want: "https://storage.example/cover.jpg?a=1&amp;b=2"},
+		{name: "track cover", want: "https://shared-space.ru/api/v1/og/share/example/image"},
 		{name: "playlist", directory: true, want: "https://storage.example/cover.jpg?a=1&amp;b=2"},
 		{name: "protected", err: apperror.Forbidden("login required"), want: "https://shared-space.ru/prefab.png"},
 		{name: "expired playlist", directory: true, err: apperror.NotFound("expired"), want: "https://shared-space.ru/prefab.png"},
@@ -527,7 +528,7 @@ func TestShareOGImages(t *testing.T) {
 					if password != "" || authenticated {
 						t.Fatal("expected anonymous request")
 					}
-					return FileContentResponse{Filename: "<track>", PreviewURL: preview}, tc.err
+					return FileContentResponse{Filename: "<track>", CoverURL: preview}, tc.err
 				},
 				resolveDirFn: func(_ string, password string, authenticated bool, _ ResolveDirectoryParams) (DirectoryContentResponse, error) {
 					if password != "" || authenticated {

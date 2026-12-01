@@ -114,7 +114,7 @@ function PhotoTile({
   );
 }
 
-function PhotoViewer({
+export function PhotoViewer({
   photo,
   token,
   index,
@@ -132,7 +132,7 @@ function PhotoViewer({
   index: number;
   total: number;
   canNavigate: boolean;
-  onStep: (offset: number) => void;
+  onStep?: (offset: number) => void;
   onClose: () => void;
   navigationMessage?: string;
 }) {
@@ -149,7 +149,7 @@ function PhotoViewer({
   }, []);
   const gestures = usePhotoGestures((offset) => {
     reveal();
-    onStep(offset);
+    if (canNavigate) onStep?.(offset);
   }, reveal);
   const { position, reset } = gestures;
   const filePath = getFilePath?.(photo) ?? (token ? `/files/${photo.id}` : undefined);
@@ -187,7 +187,7 @@ function PhotoViewer({
 
   const step = (offset: number) => {
     reveal();
-    onStep(offset);
+    if (canNavigate) onStep?.(offset);
   };
 
   return (
@@ -203,7 +203,7 @@ function PhotoViewer({
         if (event.altKey || (event.target as HTMLElement).closest('[role="menu"]')) return;
         const key = event.key;
         if (key === 'ArrowLeft' || key === 'ArrowRight') {
-          if (event.ctrlKey || event.metaKey) return;
+          if (!canNavigate || event.ctrlKey || event.metaKey) return;
           event.preventDefault();
           step(key === 'ArrowLeft' ? -1 : 1);
         } else if (['+', '=', '-', '−', '0'].includes(key)) {
@@ -219,9 +219,11 @@ function PhotoViewer({
           <div className="truncate font-medium" title={photo.filename}>
             {photo.filename}
           </div>
-          <div className="text-sm text-white/75" aria-live="polite">
-            {navigationMessage ?? `${index + 1} / ${total}`}
-          </div>
+          {canNavigate && (
+            <div className="text-sm text-white/75" aria-live="polite">
+              {navigationMessage ?? `${index + 1} / ${total}`}
+            </div>
+          )}
         </div>
         <div className="photo-viewer__controls">
           {onFavorite && (
@@ -234,15 +236,17 @@ function PhotoViewer({
               <Star size={20} fill={favorites?.has(photo.id) ? 'currentColor' : 'none'} />
             </button>
           )}
-          <ItemActionsMenu
-            {...actions}
-            className="photo-viewer__menu"
-            portalTarget={dialog}
-            dropdown={!contextPosition}
-            openMenu={!!contextPosition}
-            menuPosition={contextPosition}
-            onCloseMenu={() => setContextPosition(undefined)}
-          />
+          {actions && (
+            <ItemActionsMenu
+              {...actions}
+              className="photo-viewer__menu"
+              portalTarget={dialog}
+              dropdown={!contextPosition}
+              openMenu={!!contextPosition}
+              menuPosition={contextPosition}
+              onCloseMenu={() => setContextPosition(undefined)}
+            />
+          )}
           <button type="button" aria-label="Закрыть" onClick={onClose}>
             <X size={24} />
           </button>
@@ -262,6 +266,7 @@ function PhotoViewer({
             gestures.setZoom(position.zoom === 1 ? 2 : 1, { x: event.clientX, y: event.clientY })
           }
           onContextMenu={(event) => {
+            if (!actions) return;
             event.preventDefault();
             event.stopPropagation();
             setContextPosition({ x: event.clientX, y: event.clientY });

@@ -10,6 +10,7 @@ import (
 )
 
 type StorageClient interface {
+	Copy(context.Context, string, string) error
 	Upload(ctx context.Context, objectKey string, r io.Reader, size int64, contentType string) error
 	PresignedGetURL(ctx context.Context, objectKey string, expiry time.Duration) (string, error)
 	PresignedDownloadURL(ctx context.Context, objectKey string, expiry time.Duration, filename string) (string, error)
@@ -20,6 +21,7 @@ type StorageClient interface {
 }
 
 type ServiceInterface interface {
+	Copy(context.Context, string, CopyRequest, string) (CopyResponse, error)
 	RequestPreview(ctx context.Context, userID, fileID string, async bool) (MediaJobResponse, error)
 	MediaJob(ctx context.Context, userID, id string) (MediaJobResponse, error)
 	Upload(ctx context.Context, userID, directoryID string, uploads []FileUpload) (UploadFilesResponse, error)

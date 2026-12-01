@@ -1188,7 +1188,7 @@ const DirectoryPage: React.FC = () => {
         key={file.id}
         id={file.id}
         name={file.name}
-        coverUrl={isAudioDirectory ? (file.coverUrl ?? directoryContents.cover_url) : undefined}
+        coverUrl={file.coverUrl ?? (isAudioDirectory ? directoryContents.cover_url : undefined)}
         size={file.size}
         type={file.type}
         to={`/files/${file.id}`}
@@ -1229,7 +1229,7 @@ const DirectoryPage: React.FC = () => {
         key={file.id}
         id={file.id}
         name={file.name}
-        coverUrl={isAudioDirectory ? (file.coverUrl ?? directoryContents.cover_url) : undefined}
+        coverUrl={file.coverUrl ?? (isAudioDirectory ? directoryContents.cover_url : undefined)}
         date={file.date}
         size={file.size}
         type={file.type}

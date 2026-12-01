@@ -61,6 +61,8 @@ export function ExplorerActions({
   const [mobileMenu, setMobileMenu] = useState<MenuPoint>();
   const position = menu ?? mobileMenu;
   const allSelected = total > 0 && count === total;
+  const showDrag = !!onGroupDrag && count > 1;
+  const moveAction = actions.find((action) => action.kind === 'move');
   const desktop = useExplorerDesktop();
   const active = count >= (desktop ? 2 : 1) && total > 0;
   const toolbar = useRef<HTMLDivElement>(null);
@@ -139,9 +141,10 @@ export function ExplorerActions({
             data-explorer-toolbar
             data-explorer-toolbar-active={active || undefined}
             className={cn(
-              'grid',
-              active &&
-                'sticky top-[calc(var(--app-header-height)+0.75rem)] z-30 rounded-theme border border-theme bg-theme-secondary p-1 shadow-theme-card md:p-2',
+              'grid rounded-theme border p-1 md:p-2',
+              active
+                ? 'sticky top-[calc(var(--app-header-height)+0.75rem)] z-30 border-theme bg-theme-secondary shadow-theme-card'
+                : 'border-transparent',
               active &&
                 pinned &&
                 'md:fixed md:left-[var(--explorer-toolbar-left)] md:w-[var(--explorer-toolbar-width)]',
@@ -155,7 +158,7 @@ export function ExplorerActions({
               <Button
                 variant="secondary"
                 size="sm"
-                className="min-h-11"
+                className="min-h-11 self-stretch"
                 disabled={busy || allSelected || active}
                 onClick={onSelectAll}
               >
@@ -169,25 +172,32 @@ export function ExplorerActions({
               className="col-start-1 row-start-1 flex items-center gap-1 transition-opacity md:flex-wrap duration-200 motion-reduce:transition-none"
               style={{ opacity: active ? 1 : 0, visibility: active ? 'visible' : 'hidden' }}
             >
-              {onGroupDrag && count > 1 && (
+              {(onGroupDrag || moveAction) && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="hidden min-h-11 cursor-grab items-center active:cursor-grabbing md:inline-flex"
+                  className={cn(
+                    'hidden min-h-11 cursor-grab items-center active:cursor-grabbing md:inline-flex',
+                    !showDrag && 'invisible',
+                  )}
+                  aria-hidden={!showDrag || !active}
                   aria-label="Переместить выделенную группу"
                   title="Перетащить выделенную группу или открыть выбор папки"
-                  disabled={busy}
+                  disabled={busy || !showDrag || !active}
                   onPointerDown={onGroupDrag}
-                  onClick={actions.find((action) => action.kind === 'move')?.run}
+                  onClick={moveAction?.run}
                 >
                   <GripVertical size={18} aria-hidden="true" />
                 </Button>
               )}
               <span
-                className="mr-auto whitespace-nowrap pl-3 pr-1 text-sm tabular-nums text-theme-primary md:mr-0 md:px-2"
+                className="mr-auto grid whitespace-nowrap pl-3 pr-1 text-sm tabular-nums text-theme-primary md:mr-0 md:px-2"
                 aria-live="polite"
               >
-                Выбрано: {count}
+                <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+                  Выбрано: {'0'.repeat(String(total).length)}
+                </span>
+                <span className="col-start-1 row-start-1">Выбрано: {count}</span>
               </span>
               <Button
                 variant="secondary"
@@ -234,7 +244,16 @@ export function ExplorerActions({
                     ) : (
                       <Icon aria-hidden="true" size={16} />
                     )}
-                    {action.label}
+                    {favorite ? (
+                      <span className="grid">
+                        <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+                          Убрать из избранного
+                        </span>
+                        <span className="col-start-1 row-start-1">{action.label}</span>
+                      </span>
+                    ) : (
+                      action.label
+                    )}
                   </Button>
                 );
               })}

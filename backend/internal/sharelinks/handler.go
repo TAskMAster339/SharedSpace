@@ -1,9 +1,12 @@
 package sharelinks
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -363,7 +366,7 @@ func formatFileSizeForOG(size int64) string {
 func writeOGHTML(w http.ResponseWriter, title, description, image, url string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Add("Vary", "User-Agent")
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.Header().Set("Cache-Control", "no-cache")
 	fmt.Fprintf(w, `<!doctype html>
 <html lang="ru">
 <head>
@@ -410,16 +413,54 @@ func (h *Handler) ServeOG(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	ogImage := baseURL + "/prefab.png"
-	if resp.PreviewURL != "" {
-		ogImage = resp.PreviewURL
-	} else if strings.HasPrefix(resp.MimeType, "image/") && resp.URL != "" {
-		ogImage = resp.URL
+	if resp.CoverURL != "" || resp.PreviewURL != "" || supportedCardImage(resp.MimeType) {
+		ogImage = baseURL + "/api/v1/og/share/" + url.PathEscape(token) + "/image"
 	}
 
 	description := fmt.Sprintf("Файл · %s · Владелец: %s", formatFileSizeForOG(resp.Size), resp.OwnerUsername)
 
 	writeOGHTML(w, resp.Filename, description, ogImage, shareURL)
 	return nil
+}
+
+// @Summary Image for a public file link card
+// @Tags share-links
+// @Param token path string true "Share link token"
+// @Success 200 {file} file
+// @Failure 404 {object} apperror.Response
+// @Router /api/v1/og/share/{token}/image [get]
+func (h *Handler) ServeCardImage(w http.ResponseWriter, r *http.Request) error {
+	w.Header().Set("Cache-Control", "no-store")
+	image, err := h.service.OpenCardImage(r.Context(), chi.URLParam(r, "token"))
+	if err != nil {
+		return err
+	}
+	defer image.Close()
+
+	var prefix [512]byte
+	n, err := io.ReadFull(image, prefix[:])
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return apperror.NotFound("превью недоступно")
+	}
+	contentType := http.DetectContentType(prefix[:n])
+	if !supportedCardImage(contentType) {
+		return apperror.NotFound("превью недоступно")
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if r.Method != http.MethodHead {
+		_, _ = io.Copy(w, io.MultiReader(bytes.NewReader(prefix[:n]), image))
+	}
+	return nil
+}
+
+func supportedCardImage(mimeType string) bool {
+	switch mimeType {
+	case "image/jpeg", "image/png", "image/gif", "image/webp":
+		return true
+	default:
+		return false
+	}
 }
 
 // ServeDirectoryOG returns an HTML page with OG meta tags for a shared directory link.

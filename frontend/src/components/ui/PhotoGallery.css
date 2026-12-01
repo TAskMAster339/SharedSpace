@@ -255,9 +255,21 @@
 }
 
 .photo-viewer__body[data-arrows-visible='false']
-  :is(.photo-viewer__previous, .photo-viewer__next):not(:focus-visible) {
+  :is(.photo-viewer__previous, .photo-viewer__next):not(:hover, :focus-visible) {
   opacity: 0;
-  pointer-events: none;
+}
+
+.photo-viewer__controls > button[aria-pressed]:is(:hover, :focus-visible),
+.photo-viewer__controls > button[aria-pressed='true'] {
+  color: #facc15;
+}
+
+.photo-viewer__controls > button[aria-label='Закрыть']:is(:hover, :focus-visible) {
+  color: #fca5a5;
+}
+
+.photo-viewer__menu > button:is(:hover, :focus-visible) {
+  color: #93c5fd;
 }
 
 .photo-actions-dropdown [role='menuitem'] {

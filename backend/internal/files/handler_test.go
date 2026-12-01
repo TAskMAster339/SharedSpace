@@ -21,6 +21,7 @@ import (
 )
 
 type mockService struct {
+	ServiceInterface
 	uploadFn func(string, string, []FileUpload) (UploadFilesResponse, error)
 
 	uploadUserID  string

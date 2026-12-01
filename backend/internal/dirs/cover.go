@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -131,8 +132,8 @@ func renderCover(ctx context.Context, data []byte) ([]byte, error) {
 	return preview, nil
 }
 
-func (s *Service) trackCoverURL(ctx context.Context, dir directoryRecord, file fileRecord) string {
-	if (dir.Purpose != "audio" && dir.Purpose != "image") || file.CoverKey == "" {
+func (s *Service) fileCoverURL(ctx context.Context, dir directoryRecord, file fileRecord) string {
+	if (dir.Purpose != "audio" && dir.Purpose != "image" && !strings.HasPrefix(file.MimeType, "audio/")) || file.CoverKey == "" {
 		return ""
 	}
 	url, _ := s.storage.PresignedGetURL(ctx, file.CoverKey, time.Hour)

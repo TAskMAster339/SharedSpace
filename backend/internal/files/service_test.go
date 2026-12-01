@@ -101,6 +101,7 @@ func (m *mockRepo) FindConversionsByFile(_ context.Context, _ dbTX, _ string) ([
 }
 
 type mockStorage struct {
+	StorageClient
 	uploadedKey string
 	err         error
 	getData     []byte

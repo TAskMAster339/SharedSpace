@@ -152,6 +152,7 @@ func (m *mockRepo) SetActiveByDirectoryIDs(_ context.Context, _ dbTX, _ []string
 }
 
 type mockStorage struct {
+	StorageClient
 	presignedURL string
 }
 

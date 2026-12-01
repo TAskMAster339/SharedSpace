@@ -1,3 +1,4 @@
+import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { PhotoGallery } from '../components/ui/PhotoGallery';
 import { SelectableExplorer } from '../components/ui/SelectableExplorer';
 import { downloadArchive } from '../utils/explorerArchive';
@@ -703,6 +704,12 @@ const SharedDirectoryPage: React.FC = () => {
             <div className="bg-theme-secondary border border-theme rounded-theme p-4 shadow-theme-card">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h2 className="text-sm font-medium text-theme-secondary">Предпросмотр</h2>
+                {token && (
+                  <CopyToStorageButton
+                    source={{ share_token: token, file_id: previewFile.id }}
+                    password={savedPassword}
+                  />
+                )}
                 <button
                   onClick={() => handleDownload(previewFile.url, previewFile.filename)}
                   aria-label="Скачать файл"
@@ -863,6 +870,12 @@ const SharedDirectoryPage: React.FC = () => {
           })}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {token && (
+            <CopyToStorageButton
+              source={{ share_token: token, directory_id: subDirId || undefined }}
+              password={savedPassword}
+            />
+          )}
           {data.purpose === 'audio' &&
             allFiles.some((file) => file.mime_type.startsWith('audio/')) && (
               <button

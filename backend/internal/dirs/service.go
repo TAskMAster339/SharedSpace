@@ -137,7 +137,7 @@ func (s *Service) loadContentsPaginated(ctx context.Context, userID string, dir 
 	fileItems := make([]FileItem, 0, len(files))
 	for _, f := range files {
 		fileItems = append(fileItems, FileItem{
-			CoverURL:  s.trackCoverURL(ctx, dir, f),
+			CoverURL:  s.fileCoverURL(ctx, dir, f),
 			ID:        f.ID,
 			Filename:  f.Filename,
 			Extension: f.Extension,
@@ -416,7 +416,7 @@ func (s *Service) loadContents(ctx context.Context, userID string, dir directory
 	fileItems := make([]FileItem, 0, len(files))
 	for _, f := range files {
 		fileItems = append(fileItems, FileItem{
-			CoverURL:  s.trackCoverURL(ctx, dir, f),
+			CoverURL:  s.fileCoverURL(ctx, dir, f),
 			ID:        f.ID,
 			Filename:  f.Filename,
 			Extension: f.Extension,

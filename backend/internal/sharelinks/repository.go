@@ -2,7 +2,12 @@ package sharelinks
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"sharedspace/internal/apperror"
 )
 
 type Repository struct{}
@@ -446,4 +451,24 @@ func (r *Repository) IsSubdirectory(ctx context.Context, db dbTX, parentID, chil
 		return false, err
 	}
 	return count > 0, nil
+}
+
+func (r *Repository) CopySource(ctx context.Context, db dbTX, token, password string) (fileID, directoryID string, err error) {
+	link, err := r.FindByToken(ctx, db, token)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !link.IsActive) {
+		return "", "", apperror.NotFound("ссылка недоступна")
+	}
+	if err != nil {
+		return "", "", apperror.WrapInternal("поиск ссылки", err)
+	}
+	if err := checkLinkAccess(link, password, true); err != nil {
+		return "", "", err
+	}
+	if link.FileID != nil {
+		fileID = *link.FileID
+	}
+	if link.DirectoryID != nil {
+		directoryID = *link.DirectoryID
+	}
+	return fileID, directoryID, nil
 }
