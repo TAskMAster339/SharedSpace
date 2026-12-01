@@ -188,7 +188,6 @@ export function ExplorerSurface({
   return (
     <div
       ref={surface}
-      data-explorer-root
       className="relative flex flex-1 flex-col focus:outline-none [-webkit-touch-callout:none]"
       data-explorer-selecting={hasSelection || undefined}
       tabIndex={disabled ? undefined : -1}

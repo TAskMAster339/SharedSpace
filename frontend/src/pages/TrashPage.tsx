@@ -289,11 +289,7 @@ const TrashPage: React.FC = () => {
   );
 
   return (
-    <div
-      data-explorer-page
-      className="flex flex-col flex-1 space-y-6"
-      onContextMenu={handlePageContextMenu}
-    >
+    <div className="flex flex-col flex-1 space-y-6" onContextMenu={handlePageContextMenu}>
       <SEOHead title="Корзина" description="Удалённые файлы и папки." />
       <div className="flex items-start justify-between gap-4">
         <div>
