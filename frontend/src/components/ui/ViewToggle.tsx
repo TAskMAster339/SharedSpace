@@ -25,7 +25,7 @@ export const ViewToggle: React.FC<ViewToggleProps> = ({
       <button
         onClick={() => onViewModeChange('grid')}
         className={cn(
-          'p-2 transition-colors',
+          'grid place-items-center p-2 transition-colors max-md:min-h-[42px] max-md:min-w-11',
           viewMode === 'grid'
             ? 'bg-brand text-theme-on-brand'
             : 'bg-theme-secondary text-theme-muted hover:bg-theme-hover',
@@ -37,7 +37,7 @@ export const ViewToggle: React.FC<ViewToggleProps> = ({
       <button
         onClick={() => onViewModeChange('list')}
         className={cn(
-          'p-2 transition-colors',
+          'grid place-items-center p-2 transition-colors max-md:min-h-[42px] max-md:min-w-11',
           viewMode === 'list'
             ? 'bg-brand text-theme-on-brand'
             : 'bg-theme-secondary text-theme-muted hover:bg-theme-hover',

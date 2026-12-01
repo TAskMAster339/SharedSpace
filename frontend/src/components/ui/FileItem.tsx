@@ -161,6 +161,7 @@ export const FileItem: React.FC<FileItemProps> = ({
       {row}
       <button
         type="button"
+        data-explorer-play
         aria-label={`${playing ? 'Пауза' : 'Воспроизвести'}: ${name}`}
         className={cn(
           'absolute left-[13px] top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center rounded-theme text-theme-on-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 motion-safe:transition-opacity',

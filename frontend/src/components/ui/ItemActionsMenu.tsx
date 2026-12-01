@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MoreVertical,
   ExternalLink,
-  Star,
   Trash2,
   Move,
   Share2,
@@ -15,6 +14,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getDocumentHistory } from '../../api/documents';
 import { useAuthStore } from '../../store/authStore';
 import { ContextMenu } from './ContextMenu';
+import { FavoriteActionIcon } from './FavoriteActionIcon';
 import { ItemPropertiesAction, PropertiesTarget } from './ItemProperties';
 
 export interface ItemActionsMenuProps {
@@ -251,15 +251,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
           onClick={(e) => handleSelect(e, onToggleFavorite)}
           className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
         >
-          <Star
-            size={18}
-            fill={isFavorite ? 'currentColor' : 'transparent'}
-            className={cn(
-              'transition-[fill,color] duration-200',
-              isFavorite ? 'text-yellow-400' : 'text-theme-muted group-hover:fill-transparent',
-              isFavorite ? '' : 'group-hover:text-yellow-400',
-            )}
-          />
+          <FavoriteActionIcon isFavorite={!!isFavorite} />
           {isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
         </button>
       )}
@@ -290,6 +282,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
       {!contextAnchor && (
         <button
           ref={triggerRef}
+          data-explorer-item-menu
           type="button"
           aria-label="Открыть меню действий"
           aria-haspopup="menu"
@@ -301,7 +294,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
             setIsOpen((prev) => !prev);
           }}
           className={cn(
-            'p-2 -m-1 rounded-theme text-theme-muted hover:text-theme-primary hover:bg-theme-hover transition-colors',
+            'p-2 md:-m-1 rounded-theme text-theme-muted hover:text-theme-primary hover:bg-theme-hover transition-colors',
             contextAnchor,
           )}
         >

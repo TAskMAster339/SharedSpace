@@ -2,7 +2,6 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Toast, ToastVariant } from './Toast';
 import { useToastStore } from '../../hooks/useToast';
-import { useUploadStore } from '../../store/uploadStore';
 
 export type { ToastVariant };
 
@@ -23,19 +22,12 @@ export const ToastContainer: React.FC = () => {
   const dialog = useToastStore((state) => state.dialogLayers[state.dialogLayers.length - 1]);
   const toasts = useToastStore((state) => state.toasts);
   const onRemove = useToastStore((state) => state.removeToast);
-  const toastDesktopBottomPx = useToastStore((s) => s.toastDesktopBottomPx);
-
-  const uploadsMinimized = useUploadStore((s) => s.isMinimized);
-  const bottomClass = uploadsMinimized
-    ? 'md:bottom-[max(var(--toast-desktop-bottom),4.25rem)]'
-    : 'md:bottom-[var(--toast-desktop-bottom)]';
-
   const stack = React.useRef<ToastPopover>(null);
   const shown = toasts.length > 0;
   const supportsPopover =
     typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const element = stack.current;
     if (!element || !supportsPopover) return;
     if (shown && !element.matches(':popover-open')) element.showPopover();
@@ -62,7 +54,77 @@ export const ToastContainer: React.FC = () => {
       window.removeEventListener('resize', update);
       useToastStore.getState().setToastDesktopTopOffsetPx(0);
     };
-  }, [shown, toastDesktopBottomPx, uploadsMinimized, dialog]);
+  }, [shown, dialog]);
+
+  React.useLayoutEffect(() => {
+    const element = stack.current;
+    if (!element || !shown) return;
+    const mobile = window.matchMedia('(width < 768px)');
+    let frame = 0;
+    let observedToolbar: HTMLElement | null = null;
+    const sizeObserver =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule);
+
+    function schedule() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    }
+
+    function update() {
+      const toolbar = mobile.matches
+        ? document.querySelector<HTMLElement>('[data-explorer-toolbar]')
+        : null;
+      if (toolbar !== observedToolbar) {
+        if (observedToolbar) sizeObserver?.unobserve(observedToolbar);
+        if (toolbar) sizeObserver?.observe(toolbar);
+        observedToolbar = toolbar;
+      }
+
+      const bounds = toolbar?.getBoundingClientRect();
+      if (bounds?.width) {
+        element!.style.setProperty('--toast-left', `${bounds.left}px`);
+        element!.style.setProperty(
+          '--toast-right',
+          `${document.documentElement.clientWidth - bounds.right}px`,
+        );
+      } else {
+        element!.style.removeProperty('--toast-left');
+        element!.style.removeProperty('--toast-right');
+      }
+
+      const gap = 8;
+      const top = Number.parseFloat(window.getComputedStyle(element!).top);
+      const overlaps =
+        toolbar?.hasAttribute('data-explorer-toolbar-active') &&
+        bounds &&
+        bounds.bottom > top &&
+        bounds.top < top + element!.offsetHeight + gap;
+      const offset = overlaps ? Math.ceil(bounds.bottom + gap - top) : 0;
+      element!.style.setProperty('--toast-selection-offset', `${offset}px`);
+    }
+
+    update();
+    sizeObserver?.observe(element);
+    const toolbarObserver = new MutationObserver(schedule);
+    toolbarObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['data-explorer-toolbar-active'],
+      childList: true,
+      subtree: true,
+    });
+    window.addEventListener('scroll', schedule, true);
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      sizeObserver?.disconnect();
+      toolbarObserver.disconnect();
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      element.style.removeProperty('--toast-selection-offset');
+      element.style.removeProperty('--toast-left');
+      element.style.removeProperty('--toast-right');
+    };
+  }, [shown, dialog]);
 
   const content = (
     <>
@@ -76,12 +138,7 @@ export const ToastContainer: React.FC = () => {
         {...(supportsPopover ? { popover: 'manual' } : {})}
         role="region"
         aria-label="Уведомления"
-        className={`pointer-events-none fixed m-0 max-w-none top-20 md:top-auto right-4 left-4 md:left-auto lg:right-6 z-[60] flex-col gap-2 w-[calc(100%_-_2rem)] md:w-96 border-0 bg-transparent p-0 max-h-[min(50dvh,24rem)] overflow-y-auto ${bottomClass} ${shown ? 'flex' : 'hidden'}`}
-        style={
-          {
-            '--toast-desktop-bottom': `${toastDesktopBottomPx}px`,
-          } as React.CSSProperties
-        }
+        className={`pointer-events-none fixed left-[var(--toast-left,1rem)] right-[var(--toast-right,1rem)] top-[calc(var(--app-header-height)+env(safe-area-inset-top)+0.5rem)] bottom-auto z-[60] m-0 mt-[var(--toast-selection-offset,0px)] max-h-[min(50dvh,24rem)] w-auto max-w-none flex-col gap-2 overflow-y-auto border-0 bg-transparent p-0 sm:left-[var(--toast-left,1.5rem)] sm:right-[var(--toast-right,1.5rem)] md:bottom-4 md:left-auto md:right-4 md:top-auto md:mt-0 md:w-96 ${shown ? 'flex' : 'hidden'}`}
       >
         {toasts.map((toast) => (
           <div className="pointer-events-auto shrink-0" key={toast.id}>
@@ -89,7 +146,6 @@ export const ToastContainer: React.FC = () => {
               message={toast.message}
               variant={toast.variant}
               onClose={() => onRemove(toast.id)}
-              duration={5000}
               actionLabel={toast.actionLabel}
               onAction={toast.onAction}
             />

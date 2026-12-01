@@ -33,8 +33,9 @@ export const useToastStore = create<ToastStore>((set) => ({
   },
   showToast: (message, variant = 'success', actionLabel?, onAction?) => {
     const id = Date.now().toString() + Math.random().toString(36).slice(2);
+    const toast = { id, message, variant, actionLabel, onAction };
     set((state) => ({
-      toasts: [...state.toasts, { id, message, variant, actionLabel, onAction }],
+      toasts: [...state.toasts, toast],
     }));
     return id;
   },

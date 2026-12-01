@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"sharedspace/internal/access"
@@ -173,7 +174,16 @@ func (s *Service) Upload(ctx context.Context, userID, directoryID string, upload
 
 	filesPerDir := make(map[string]int, len(records))
 	results := make([]UploadResponse, 0, len(records))
+	nextSuffix := make(map[string]int)
 	for i, rec := range records {
+		original := rec.Filename
+		name, suffix, err := s.availableFilename(ctx, tx, rec.DirectoryID, original, "", nextSuffix[original], true)
+		if err != nil {
+			s.cleanupObjects(uploadedKeys)
+			return UploadFilesResponse{}, err
+		}
+		nextSuffix[original] = suffix + 1
+		rec.Filename = name
 		saved, err := s.repo.Save(ctx, tx, rec)
 		if err != nil {
 			s.cleanupObjects(uploadedKeys)
@@ -422,10 +432,12 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 		return FileMetadataResponse{}, apperror.WrapInternal("блокировка дерева директорий", err)
 	}
 
-	if _, err := s.repo.FindByFilenameAndDirectory(ctx, tx, targetFilename, targetParent, fileID); err == nil {
-		return FileMetadataResponse{}, apperror.Conflict("файл с таким именем уже существует в целевой директории")
-	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return FileMetadataResponse{}, apperror.WrapInternal("проверка дубликата имени", err)
+	name, _, err := s.availableFilename(ctx, tx, targetParent, targetFilename, fileID, 1, req.RenameOnConflict && req.ParentID != nil)
+	if err != nil {
+		return FileMetadataResponse{}, err
+	}
+	if name != targetFilename || req.Filename != nil {
+		req.Filename = &name
 	}
 
 	if verifiedMIME != "" && verifiedMIME != file.MimeType {
@@ -440,6 +452,10 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 
 	updated, err := s.repo.MoveFile(ctx, tx, fileID, targetParent, req.Filename)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23514" && pgErr.ConstraintName == "files_photo_content" {
+			return FileMetadataResponse{}, apperror.Validation("в папку «Картинки» можно перемещать только изображения JPEG, PNG, GIF и WebP")
+		}
 		return FileMetadataResponse{}, apperror.WrapInternal("перемещение файла", err)
 	}
 	if verifiedMIME != "" && updated.ObjectKey != file.ObjectKey {
@@ -462,6 +478,35 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 		return FileMetadataResponse{}, apperror.WrapInternal("проверка общих ссылок", err)
 	}
 	return toMetadataResponse(updated, links[updated.ID]), nil
+}
+
+func (s *Service) availableFilename(ctx context.Context, tx dbTX, directoryID, original, excludeID string, firstSuffix int, rename bool) (string, int, error) {
+	ext := filepath.Ext(original)
+	if ext == original {
+		ext = ""
+	}
+	base := []rune(strings.TrimSuffix(original, ext))
+	for suffix := max(1, firstSuffix); ; suffix++ {
+		name := original
+		if suffix > 1 {
+			ending := fmt.Sprintf(" (%d)%s", suffix, ext)
+			room := 255 - len([]rune(ending))
+			if room < 1 {
+				return "", 0, apperror.Validation("расширение файла слишком длинное для подбора имени")
+			}
+			name = string(base[:min(len(base), room)]) + ending
+		}
+		_, err := s.repo.FindByFilenameAndDirectory(ctx, tx, name, directoryID, excludeID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return name, suffix, nil
+		}
+		if err != nil {
+			return "", 0, apperror.WrapInternal("проверка дубликата имени", err)
+		}
+		if !rename {
+			return "", 0, apperror.Conflict("файл с таким именем уже существует в целевой директории")
+		}
+	}
 }
 
 func (s *Service) cleanupObjects(keys []string) {

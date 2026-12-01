@@ -104,11 +104,13 @@ export function getDirectoryContents(
   token: string,
   directoryId: string,
   pagination?: DirectoryPaginationParams,
+  signal?: AbortSignal,
 ): Promise<DirectoryContents> {
   const query = buildPaginationQuery(pagination);
   return apiRequest<DirectoryContents>(`/directories/${directoryId}/contents${query}`, {
     method: 'GET',
     token,
+    signal,
   });
 }
 

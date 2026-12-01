@@ -9,6 +9,7 @@ interface FavoritesState {
   loadFavorites: (accessToken: string, force?: boolean) => Promise<void>;
   toggleFavorite: (accessToken: string, fileId: string) => Promise<boolean>;
   addFavoriteId: (fileId: string) => void;
+  removeFavoriteId: (fileId: string) => void;
   reset: () => void;
 }
 
@@ -81,6 +82,14 @@ export const useFavoritesStore = create<FavoritesState>((set, get) => ({
       const next = new Set(state.favoriteIds);
       next.add(fileId);
       return { favoriteIds: next };
+    });
+  },
+
+  removeFavoriteId: (fileId) => {
+    set((state) => {
+      const next = new Set(state.favoriteIds);
+      next.delete(fileId);
+      return { favoriteIds: next, favorites: state.favorites.filter((file) => file.id !== fileId) };
     });
   },
 

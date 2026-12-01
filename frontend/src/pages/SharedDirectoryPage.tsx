@@ -1,4 +1,7 @@
 import { PhotoGallery } from '../components/ui/PhotoGallery';
+import { SelectableExplorer } from '../components/ui/SelectableExplorer';
+import { downloadArchive } from '../utils/explorerArchive';
+import type { ExplorerEntry } from '../utils/explorerBatch';
 import {
   PlaybackTrack,
   playTrack,
@@ -764,10 +767,51 @@ const SharedDirectoryPage: React.FC = () => {
 
   const crumbs = breadcrumbs.length > 0 ? breadcrumbs : data ? [{ id: '', name: data.name }] : [];
 
+  async function downloadPublicSelection(keys: string[]) {
+    if (!token) return;
+    const entries: ExplorerEntry[] = [
+      ...allSubdirs.map(
+        (item): ExplorerEntry => ({ id: item.id, name: item.name, kind: 'directory' }),
+      ),
+      ...allFiles.map(
+        (item): ExplorerEntry => ({
+          id: item.id,
+          name: item.filename,
+          size: item.size,
+          url: item.url,
+          kind: 'file',
+        }),
+      ),
+    ];
+    await downloadArchive(
+      entries.filter((entry) => keys.includes(entry.kind + ':' + entry.id)),
+      new AbortController().signal,
+      {
+        list: (id, filesCursor, dirsCursor) =>
+          resolveDirectoryShareLink(
+            token,
+            {
+              subDirId: id,
+              filesLimit: 100,
+              dirsLimit: 100,
+              filesCursor,
+              dirsCursor,
+            },
+            accessToken,
+            savedPassword,
+          ),
+        url: async (entry) => {
+          if (!entry.url) throw new Error('Ссылка на скачивание недоступна');
+          return entry.url;
+        },
+      },
+    );
+  }
+
   const fileCount = allFiles.length + allSubdirs.length;
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col gap-6">
       <SEOHead
         title={data.name + ' — общая папка'}
         description={`Общая папка · ${fileCount} элементов · Владелец: ${data.owner_username}`}
@@ -823,7 +867,7 @@ const SharedDirectoryPage: React.FC = () => {
             allFiles.some((file) => file.mime_type.startsWith('audio/')) && (
               <button
                 type="button"
-                className="rounded-theme bg-brand px-4 py-2 text-sm font-medium text-theme-on-brand hover:bg-brand-hover motion-safe:transition-transform motion-safe:active:scale-95"
+                className="rounded-theme bg-brand px-4 py-2 max-md:min-h-11 text-sm font-medium text-theme-on-brand hover:bg-brand-hover motion-safe:transition-transform motion-safe:active:scale-95"
                 onClick={() => {
                   const first = allFiles.find((file) => file.mime_type.startsWith('audio/'));
                   if (first) playTrack(publicTrack(first));
@@ -845,48 +889,137 @@ const SharedDirectoryPage: React.FC = () => {
         <EmptyState icon={<Folder size={24} />} description="Директория пуста" />
       )}
 
-      {allSubdirs.length > 0 && (
-        <ItemGroup
-          title={data.purpose === 'audio' ? 'Плейлисты' : 'Папки'}
-          viewMode={data.purpose === 'audio' ? 'grid' : viewMode}
-          hasMore={hasMoreDirs}
-          isLoadingMore={isLoadingMoreDirs}
-          sentinelRef={dirsSentinelRef}
-        >
-          {allSubdirs.map((subdir) =>
-            data.purpose === 'audio' || viewMode === 'grid' ? (
-              <FolderGridItem
-                key={subdir.id}
-                id={subdir.id}
-                sizeBytes={subdir.size_bytes}
-                name={subdir.name}
-                coverUrl={subdir.cover_url}
-                isPlaylist={data.purpose === 'audio'}
-                isPhotoFolder={data.purpose === 'image'}
-                to="#"
-                onClick={handleNavigate}
-                onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
-                onShare={(id) => handleCopyLink(id, 'dir')}
-              />
-            ) : (
-              <FolderItem
-                key={subdir.id}
-                id={subdir.id}
-                sizeBytes={subdir.size_bytes}
-                name={subdir.name}
-                coverUrl={subdir.cover_url}
-                isPlaylist={data.purpose === 'audio'}
-                isPhotoFolder={data.purpose === 'image'}
-                to="#"
-                onClick={handleNavigate}
-                onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
-                onShare={(id) => handleCopyLink(id, 'dir')}
-              />
-            ),
-          )}
-        </ItemGroup>
-      )}
+      <SelectableExplorer
+        key={data.id}
+        keys={[
+          ...allSubdirs.map((item) => 'directory:' + item.id),
+          ...(data.purpose === 'image' ? [] : allFiles.map((item) => 'file:' + item.id)),
+        ]}
+        operations={[{ kind: 'download', label: 'Скачать', run: downloadPublicSelection }]}
+      >
+        {(wrap) => (
+          <>
+            {allSubdirs.length > 0 && (
+              <ItemGroup
+                title={data.purpose === 'audio' ? 'Плейлисты' : 'Папки'}
+                viewMode={data.purpose === 'audio' ? 'grid' : viewMode}
+                hasMore={hasMoreDirs}
+                isLoadingMore={isLoadingMoreDirs}
+                sentinelRef={dirsSentinelRef}
+              >
+                {allSubdirs.map((subdir) =>
+                  wrap(
+                    'directory:' + subdir.id,
+                    data.purpose === 'audio' ? 'grid' : viewMode,
+                    data.purpose === 'audio' || viewMode === 'grid' ? (
+                      <FolderGridItem
+                        key={subdir.id}
+                        id={subdir.id}
+                        sizeBytes={subdir.size_bytes}
+                        name={subdir.name}
+                        coverUrl={subdir.cover_url}
+                        isPlaylist={data.purpose === 'audio'}
+                        isPhotoFolder={data.purpose === 'image'}
+                        to="#"
+                        onClick={handleNavigate}
+                        onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
+                        onShare={(id) => handleCopyLink(id, 'dir')}
+                      />
+                    ) : (
+                      <FolderItem
+                        key={subdir.id}
+                        id={subdir.id}
+                        sizeBytes={subdir.size_bytes}
+                        name={subdir.name}
+                        coverUrl={subdir.cover_url}
+                        isPlaylist={data.purpose === 'audio'}
+                        isPhotoFolder={data.purpose === 'image'}
+                        to="#"
+                        onClick={handleNavigate}
+                        onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
+                        onShare={(id) => handleCopyLink(id, 'dir')}
+                      />
+                    ),
+                  ),
+                )}
+              </ItemGroup>
+            )}
 
+            {data.purpose !== 'image' && allFiles.length > 0 && (
+              <ItemGroup
+                title={data.purpose === 'audio' ? 'Треки' : 'Файлы'}
+                viewMode={data.purpose === 'audio' ? 'list' : viewMode}
+                hasMore={hasMoreFiles}
+                isLoadingMore={isLoadingMoreFiles}
+                sentinelRef={filesSentinelRef}
+              >
+                {allFiles.map((file) => {
+                  const iconType = resolveFileIconType(file.mime_type, file.extension);
+                  return wrap(
+                    'file:' + file.id,
+                    data.purpose === 'audio' ? 'list' : viewMode,
+                    data.purpose !== 'audio' && viewMode === 'grid' ? (
+                      <FileGridItem
+                        key={file.id}
+                        id={file.id}
+                        name={file.filename}
+                        coverUrl={file.cover_url ?? data.cover_url}
+                        size={formatFileSize(file.size)}
+                        type={iconType}
+                        to="#"
+                        onClick={(id) => {
+                          const f = allFiles.find((x) => x.id === id);
+                          if (f) handleFileClick(f);
+                        }}
+                        onContextMenu={(e, id) => handleContextMenu(e, id, 'file')}
+                        onShare={(id) => handleCopyLink(id, 'file')}
+                        onDownload={(id) => {
+                          const f = allFiles.find((x) => x.id === id);
+                          if (f) handleDownload(f.url, f.filename);
+                        }}
+                      />
+                    ) : (
+                      <FileItem
+                        key={file.id}
+                        id={file.id}
+                        name={file.filename}
+                        coverUrl={file.cover_url ?? data.cover_url}
+                        type={iconType}
+                        date={formatDate(file.created_at)}
+                        size={formatFileSize(file.size)}
+                        to="#"
+                        onPlaybackToggle={
+                          data.purpose === 'audio' && iconType === 'audio'
+                            ? () => toggleTrack(publicTrack(file))
+                            : undefined
+                        }
+                        playbackSelected={
+                          playbackTrack?.id === file.id && !!playbackTrack.publicPath
+                        }
+                        playing={
+                          playbackActive &&
+                          playbackTrack?.id === file.id &&
+                          !!playbackTrack.publicPath
+                        }
+                        onClick={(id) => {
+                          const f = allFiles.find((x) => x.id === id);
+                          if (f) handleFileClick(f);
+                        }}
+                        onContextMenu={(e, id) => handleContextMenu(e, id, 'file')}
+                        onShare={(id) => handleCopyLink(id, 'file')}
+                        onDownload={(id) => {
+                          const f = allFiles.find((x) => x.id === id);
+                          if (f) handleDownload(f.url, f.filename);
+                        }}
+                      />
+                    ),
+                  );
+                })}
+              </ItemGroup>
+            )}
+          </>
+        )}
+      </SelectableExplorer>
       {data.purpose === 'image' && allFiles.length > 0 && (
         <>
           <PhotoGallery
@@ -908,70 +1041,6 @@ const SharedDirectoryPage: React.FC = () => {
           {hasMoreFiles && <div ref={filesSentinelRef} />}
           {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
         </>
-      )}
-      {data.purpose !== 'image' && allFiles.length > 0 && (
-        <ItemGroup
-          title={data.purpose === 'audio' ? 'Треки' : 'Файлы'}
-          viewMode={data.purpose === 'audio' ? 'list' : viewMode}
-          hasMore={hasMoreFiles}
-          isLoadingMore={isLoadingMoreFiles}
-          sentinelRef={filesSentinelRef}
-        >
-          {allFiles.map((file) => {
-            const iconType = resolveFileIconType(file.mime_type, file.extension);
-            return data.purpose !== 'audio' && viewMode === 'grid' ? (
-              <FileGridItem
-                key={file.id}
-                id={file.id}
-                name={file.filename}
-                coverUrl={file.cover_url ?? data.cover_url}
-                size={formatFileSize(file.size)}
-                type={iconType}
-                to="#"
-                onClick={(id) => {
-                  const f = allFiles.find((x) => x.id === id);
-                  if (f) handleFileClick(f);
-                }}
-                onContextMenu={(e, id) => handleContextMenu(e, id, 'file')}
-                onShare={(id) => handleCopyLink(id, 'file')}
-                onDownload={(id) => {
-                  const f = allFiles.find((x) => x.id === id);
-                  if (f) handleDownload(f.url, f.filename);
-                }}
-              />
-            ) : (
-              <FileItem
-                key={file.id}
-                id={file.id}
-                name={file.filename}
-                coverUrl={file.cover_url ?? data.cover_url}
-                type={iconType}
-                date={formatDate(file.created_at)}
-                size={formatFileSize(file.size)}
-                to="#"
-                onPlaybackToggle={
-                  data.purpose === 'audio' && iconType === 'audio'
-                    ? () => toggleTrack(publicTrack(file))
-                    : undefined
-                }
-                playbackSelected={playbackTrack?.id === file.id && !!playbackTrack.publicPath}
-                playing={
-                  playbackActive && playbackTrack?.id === file.id && !!playbackTrack.publicPath
-                }
-                onClick={(id) => {
-                  const f = allFiles.find((x) => x.id === id);
-                  if (f) handleFileClick(f);
-                }}
-                onContextMenu={(e, id) => handleContextMenu(e, id, 'file')}
-                onShare={(id) => handleCopyLink(id, 'file')}
-                onDownload={(id) => {
-                  const f = allFiles.find((x) => x.id === id);
-                  if (f) handleDownload(f.url, f.filename);
-                }}
-              />
-            );
-          })}
-        </ItemGroup>
       )}
 
       <ContextMenu isOpen={!!contextMenuItem} onClose={closeContextMenu} position={contextMenuPos}>
