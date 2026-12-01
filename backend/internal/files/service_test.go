@@ -3,6 +3,7 @@ package files
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -20,6 +21,7 @@ type mockRepo struct {
 	dir           directoryRecord
 	dirErr        error
 	saveErr       error
+	filenames     map[string]bool
 	storageUsed   int64
 	storageQuota  int64
 	getStorageErr error
@@ -58,6 +60,9 @@ func (m *mockRepo) FindByID(_ context.Context, _ dbTX, _ string) (fileRecord, er
 func (m *mockRepo) Save(_ context.Context, _ dbTX, f fileRecord) (fileRecord, error) {
 	if m.saveErr != nil {
 		return fileRecord{}, m.saveErr
+	}
+	if m.filenames != nil {
+		m.filenames[f.Filename] = true
 	}
 	f.ID = "file-1"
 	f.CreatedAt = time.Unix(100, 0).UTC()
@@ -200,7 +205,10 @@ func (m *mockRepo) HardDeleteFile(_ context.Context, _ dbTX, _ string) error { r
 func (m *mockRepo) MoveFile(_ context.Context, _ dbTX, _, _ string, _ *string) (fileRecord, error) {
 	return fileRecord{}, nil
 }
-func (m *mockRepo) FindByFilenameAndDirectory(_ context.Context, _ dbTX, _, _ string, _ ...string) (fileRecord, error) {
+func (m *mockRepo) FindByFilenameAndDirectory(_ context.Context, _ dbTX, name, _ string, _ ...string) (fileRecord, error) {
+	if m.filenames[name] {
+		return fileRecord{}, nil
+	}
 	return fileRecord{}, pgx.ErrNoRows
 }
 
@@ -258,6 +266,38 @@ func TestServiceUpload_Success(t *testing.T) {
 	}
 	if storage.uploadedKey == "" {
 		t.Fatal("expected storage.Upload to be called")
+	}
+}
+
+func TestServiceUploadAllocatesFreeNames(t *testing.T) {
+	repo := &mockRepo{
+		dir:       directoryRecord{ID: "dir-1", OwnerID: "user-1"},
+		filenames: map[string]bool{"отчёт.pdf": true, "отчёт (3).pdf": true},
+	}
+	svc := newTestService(repo, &mockStorage{})
+	uploads := make([]FileUpload, 100)
+	for i := range uploads {
+		uploads[i] = FileUpload{
+			Filename: "отчёт.pdf", Extension: "pdf", MimeType: "application/pdf",
+			Size: 1, Content: strings.NewReader("a"),
+		}
+	}
+	result, err := svc.Upload(context.Background(), "user-1", "dir-1", uploads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, file := range result.Files {
+		suffix := i + 3
+		if i == 0 {
+			suffix = 2
+		}
+		want := fmt.Sprintf("отчёт (%d).pdf", suffix)
+		if file.Filename != want || file.Extension != "pdf" {
+			t.Fatalf("file %d = %q / %q, want %q / pdf", i, file.Filename, file.Extension, want)
+		}
+	}
+	if len(result.Files) != len(uploads) || len(repo.filenames) != len(uploads)+2 {
+		t.Fatalf("got %d files and %d occupied names", len(result.Files), len(repo.filenames))
 	}
 }
 

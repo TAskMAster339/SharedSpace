@@ -5675,6 +5675,9 @@ const docTemplate = `{
                 },
                 "parent_id": {
                     "type": "string"
+                },
+                "rename_on_conflict": {
+                    "type": "boolean"
                 }
             }
         },
