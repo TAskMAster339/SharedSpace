@@ -32,9 +32,12 @@ import { ExplorerActions, type MenuPoint } from '../components/ui/ExplorerAction
 import { ExplorerSelectionItem } from '../components/ui/ExplorerSelectionItem';
 import { ExplorerSurface } from '../components/ui/ExplorerSurface';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { useExplorerDragScroll } from '../hooks/useExplorerDragScroll';
 import { useExplorerSelection } from '../hooks/useExplorerSelection';
 import { downloadExplorerArchive, saveExplorerDownload } from '../utils/explorerArchive';
 import {
+  collectExplorerBatch,
+  describeExplorerBatch,
   explorerKey,
   getExplorerDragGroup,
   runExplorerBatch,
@@ -92,6 +95,7 @@ interface BreadcrumbItem {
 }
 
 const DirectoryPage: React.FC = () => {
+  const startDragScroll = useExplorerDragScroll();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -806,17 +810,38 @@ const DirectoryPage: React.FC = () => {
     setBatchBusy(true);
     const scope = activeScope.current;
     try {
-      const succeeded = await runExplorerBatch(
+      const outcome = await runExplorerBatch(
         accessToken,
         selectedItems,
         action === 'move' && destination ? { kind: 'move', destination } : { kind: 'trash' },
       );
-      const failed = selectedItems.length - succeeded.size;
+      const { succeeded, errors } = outcome;
       if (succeeded.size && action === 'trash') void refreshUser();
-      const result = action === 'move' ? 'Перемещено' : 'Отправлено в корзину';
+      const completed = selectedItems.filter((item) => succeeded.has(explorerKey(item)));
+      let undoing = false;
+      const undo = async () => {
+        const auth = useAuthStore.getState();
+        if (undoing || !auth.accessToken || auth.user?.id !== user?.id) return;
+        undoing = true;
+        const reversed = await runExplorerBatch(
+          auth.accessToken,
+          completed,
+          action === 'move' ? { kind: 'move', destination: actualId } : { kind: 'restore' },
+        );
+        if (action === 'trash' && reversed.succeeded.size) void refreshUser();
+        if (activeScope.current === scope && reversed.succeeded.size) {
+          void loadDirectory(actualId, true);
+        }
+        showToast(
+          describeExplorerBatch('Отменено', reversed),
+          reversed.errors.size ? 'error' : 'success',
+        );
+      };
       showToast(
-        `${result}: ${succeeded.size}${failed ? `. Не удалось: ${failed}` : ''}`,
-        failed ? 'error' : 'success',
+        describeExplorerBatch(action === 'move' ? 'Перемещено' : 'Отправлено в корзину', outcome),
+        errors.size ? 'error' : 'success',
+        completed.length ? 'Отменить' : undefined,
+        completed.length ? undo : undefined,
       );
       if (activeScope.current !== scope) return;
       selection.setSelected(
@@ -846,6 +871,7 @@ const DirectoryPage: React.FC = () => {
     event.dataTransfer.setData(`application/x-sharedspace-${type}-id`, itemId);
     event.dataTransfer.setData(`application/x-sharedspace-${type}-name`, name);
     event.dataTransfer.effectAllowed = 'move';
+    startDragScroll();
 
     const group = getExplorerDragGroup({ kind, id: itemId }, selectedItems);
     if (!group.length) return;
@@ -1366,22 +1392,38 @@ const DirectoryPage: React.FC = () => {
     const scope = activeScope.current;
     const remove = allSelectedFilesFavorite;
     const files = selectedFiles.filter((item) => remove || !isFavorite(item.id));
-    const result = await Promise.allSettled(
-      files.map(async (item) => {
-        if (remove) {
-          await removeFavorite(accessToken, item.id);
-          useFavoritesStore.getState().removeFavoriteId(item.id);
-        } else {
-          await addFavorite(accessToken, item.id);
-          useFavoritesStore.getState().addFavoriteId(item.id);
-        }
-      }),
+    const changeFavorite = async (item: ExplorerEntry, remove: boolean, token: string) => {
+      if (remove) {
+        await removeFavorite(token, item.id);
+        useFavoritesStore.getState().removeFavoriteId(item.id);
+      } else {
+        await addFavorite(token, item.id);
+        useFavoritesStore.getState().addFavoriteId(item.id);
+      }
+    };
+    const outcome = await collectExplorerBatch(files, (item) =>
+      changeFavorite(item, remove, accessToken),
     );
-    const changed = result.filter((item) => item.status === 'fulfilled').length;
-    const failed = files.length - changed;
+    const completed = files.filter((item) => outcome.succeeded.has(explorerKey(item)));
+    let undoing = false;
+    const undo = async () => {
+      const auth = useAuthStore.getState();
+      if (undoing || !auth.accessToken || auth.user?.id !== user?.id) return;
+      undoing = true;
+      const token = auth.accessToken;
+      const reversed = await collectExplorerBatch(completed, (item) =>
+        changeFavorite(item, !remove, token),
+      );
+      showToast(
+        describeExplorerBatch('Отменено', reversed),
+        reversed.errors.size ? 'error' : 'success',
+      );
+    };
     showToast(
-      `${remove ? 'Убрано из избранного' : 'Добавлено в избранное'}: ${changed}${failed ? `. Не удалось: ${failed}` : ''}`,
-      failed ? 'error' : 'success',
+      describeExplorerBatch(remove ? 'Убрано из избранного' : 'Добавлено в избранное', outcome),
+      outcome.errors.size ? 'error' : 'success',
+      completed.length ? 'Отменить' : undefined,
+      completed.length ? undo : undefined,
     );
     if (activeScope.current === scope) setBatchBusy(false);
   }
@@ -1444,7 +1486,7 @@ const DirectoryPage: React.FC = () => {
             : `Директория · ${filteredSubdirectories.length + allFiles.length} элементов`
         }
       />
-      <div className="space-y-6">
+      <div className="mb-3 space-y-6">
         {isSharedDirectory && (
           <button
             onClick={() => navigate('/directories')}
@@ -1486,7 +1528,8 @@ const DirectoryPage: React.FC = () => {
             {perms?.upload && (
               <button
                 onClick={() => setIsUploadModalOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-brand text-theme-on-brand rounded-theme hover:bg-brand-hover transition-colors text-sm font-medium"
+                aria-label="Загрузить"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 max-md:min-h-11 max-md:min-w-11 bg-brand text-theme-on-brand rounded-theme hover:bg-brand-hover transition-colors text-sm font-medium"
               >
                 <Upload size={16} />
                 <span className="hidden sm:inline">Загрузить</span>
@@ -1495,7 +1538,8 @@ const DirectoryPage: React.FC = () => {
             {perms?.create_folder && (
               <button
                 onClick={() => setIsCreateFolderModalOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                aria-label={createFolderLabel}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 max-md:min-h-11 max-md:min-w-11 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
               >
                 <FolderPlus size={16} />
                 <span className="hidden sm:inline">{createFolderLabel}</span>
@@ -1504,7 +1548,7 @@ const DirectoryPage: React.FC = () => {
             {isAudioDirectory && perms?.upload && (
               <Button
                 variant="secondary"
-                className="inline-flex items-center gap-2 border border-theme bg-theme-secondary"
+                className="inline-flex items-center gap-2 border border-theme bg-theme-secondary max-md:min-h-11"
                 onClick={() =>
                   actualId && setCoverTarget({ id: actualId, url: directoryContents.cover_url })
                 }
@@ -1522,7 +1566,7 @@ const DirectoryPage: React.FC = () => {
                       : `/directories/${actualId}/settings`,
                   )
                 }
-                className="inline-flex items-center gap-2 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 max-md:min-h-11 max-md:min-w-11 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
               >
                 <Settings size={16} />
                 <span className="hidden sm:inline">
@@ -1536,7 +1580,7 @@ const DirectoryPage: React.FC = () => {
             )}
             {firstTrack && (
               <Button
-                className="inline-flex items-center gap-2"
+                className="inline-flex items-center gap-2 max-md:min-h-11"
                 onClick={() => void startTrack(firstTrack.id, false)}
               >
                 <Play size={16} fill="currentColor" aria-hidden="true" />
@@ -1545,7 +1589,9 @@ const DirectoryPage: React.FC = () => {
             )}
           </div>
         </div>
-
+      </div>
+      {!isEmpty && explorerActions}
+      <div className="mt-3">
         {isEmpty ? (
           <div className="mt-4">
             {perms?.upload ? (
@@ -1576,7 +1622,6 @@ const DirectoryPage: React.FC = () => {
           </div>
         ) : isAudioDirectory ? (
           <div className="space-y-3" data-explorer-background>
-            {explorerActions}
             {filteredSubdirectories.length > 0 && (
               <ItemGroup
                 title="Плейлисты"
@@ -1609,7 +1654,6 @@ const DirectoryPage: React.FC = () => {
             data-explorer-background
             className="space-y-3 rounded-theme border border-theme bg-theme-secondary p-4 shadow-theme-card"
           >
-            {explorerActions}
             <div
               className={
                 viewMode === 'grid'

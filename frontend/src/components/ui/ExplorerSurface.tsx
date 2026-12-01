@@ -26,6 +26,16 @@ function isTouchEvent(event: MouseEvent) {
 type Point = { x: number; y: number };
 type Box = { left: number; top: number; width: number; height: number };
 
+function isBackground(root: HTMLElement, target: EventTarget) {
+  const element = target as HTMLElement;
+  return (
+    root.contains(element) &&
+    !element.closest(
+      '[data-explorer-item], [data-explorer-toolbar], button, input, a, textarea, select, [contenteditable], [role="menu"], [role="menuitem"], [role="dialog"]',
+    )
+  );
+}
+
 function itemKey(target: EventTarget) {
   return (target as HTMLElement).closest<HTMLElement>('[data-explorer-item]')?.dataset.explorerItem;
 }
@@ -115,6 +125,7 @@ export function ExplorerSurface({
           stopHold();
           touchClick.current = true;
           held.current = false;
+          if (event.isPrimary === false) return;
         }
         if (disabled) return;
         const key = itemKey(event.target);
@@ -122,9 +133,7 @@ export function ExplorerSurface({
           event.pointerType === 'mouse' &&
           !isTouchEvent(event.nativeEvent) &&
           event.button === 0 &&
-          !key &&
-          (event.target as HTMLElement).closest('[data-explorer-background]') &&
-          !(event.target as HTMLElement).closest('button, input, a, [role="menuitem"]')
+          isBackground(event.currentTarget, event.target)
         ) {
           start.current = { x: event.clientX, y: event.clientY };
           event.preventDefault();
@@ -214,11 +223,7 @@ export function ExplorerSurface({
         }
         const key = itemKey(event.target);
         if (!key) {
-          if (
-            !disabled &&
-            (event.target as HTMLElement).closest('[data-explorer-background]') &&
-            !(event.target as HTMLElement).closest('button, input, a')
-          ) {
+          if (!disabled && isBackground(event.currentTarget, event.target)) {
             onClear();
             event.currentTarget.focus({ preventScroll: true });
           }
@@ -270,6 +275,9 @@ export function ExplorerSurface({
       onKeyDown={(event) => {
         if (
           disabled ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          !event.currentTarget.contains(event.target as Node) ||
           (event.target as HTMLElement).closest(
             'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]',
           )
@@ -277,7 +285,12 @@ export function ExplorerSurface({
           return;
         }
         const key = itemKey(event.target);
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          !event.shiftKey &&
+          !event.altKey &&
+          (event.code === 'KeyA' || ['a', 'ф'].includes(event.key.toLowerCase()))
+        ) {
           event.preventDefault();
           onSelectAll();
         } else if (

@@ -12,6 +12,7 @@ export type SelectionOperation = {
   label: string;
   run: (keys: string[]) => Promise<string[] | void>;
   confirm?: string;
+  undo?: (keys: string[]) => Promise<string[]>;
 };
 
 export function SelectableExplorer({
@@ -42,9 +43,33 @@ export function SelectableExplorer({
           (previous) => new Set([...previous].filter((key) => !completed.includes(key))),
         );
         const failed = selected.length - completed.length;
+        const reverse = operation.undo;
+        let undoing = false;
+        const undo =
+          reverse && completed.length
+            ? async () => {
+                if (undoing) return;
+                undoing = true;
+                try {
+                  const restored = await reverse(completed);
+                  const failed = completed.length - restored.length;
+                  showToast(
+                    `Отменено: ${restored.length}${failed ? `. Не удалось: ${failed}` : ''}`,
+                    failed ? 'error' : 'success',
+                  );
+                } catch (error) {
+                  showToast(
+                    error instanceof Error ? error.message : 'Не удалось отменить действие',
+                    'error',
+                  );
+                }
+              }
+            : undefined;
         showToast(
           `Обработано: ${completed.length}${failed ? `. Не удалось: ${failed}` : ''}`,
           failed ? 'error' : 'success',
+          undo ? 'Отменить' : undefined,
+          undo,
         );
       }
     } catch (error) {

@@ -55,6 +55,8 @@ function Explorer({
         </div>
       ))}
       <div data-explorer-background data-testid="background" />
+      <div data-testid="workspace-gap" />
+      <input aria-label="Поиск" />
       <output aria-label="Выбор">{[...selected].join(', ')}</output>
     </ExplorerSurface>
   );
@@ -159,7 +161,7 @@ function mousePointer(target: Element, type: string, x: number, y: number, butto
 test('selects only items intersecting a marquee and preserves a plain context click', () => {
   const onContextMenu = jest.fn();
   render(<Explorer scope="one" onContextMenu={onContextMenu} />);
-  const background = screen.getByTestId('background');
+  const background = screen.getByTestId('workspace-gap');
   const selected = screen.getByLabelText('Выбор');
 
   keys.forEach((key, index) => {
@@ -290,4 +292,15 @@ test('стрелка вниз выбирает элемент в том же с�
   fireEvent.click(start, { detail: 1 });
   fireEvent.keyDown(start, { key: 'ArrowDown' });
   expect(screen.getByLabelText('Выбор').textContent).toBe('file:b');
+});
+
+test.each([
+  { code: 'KeyA', key: 'ф', ctrlKey: true },
+  { key: 'Ф', metaKey: true },
+])('selects all with the Russian keyboard layout (%j)', (shortcut) => {
+  render(<Explorer scope="one" />);
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Поиск' }), shortcut);
+  expect(screen.getByLabelText('Выбор').textContent).toBe('');
+  fireEvent.keyDown(screen.getByRole('link', { name: 'file:a' }), shortcut);
+  expect(screen.getByLabelText('Выбор').textContent).toBe(keys.join(', '));
 });

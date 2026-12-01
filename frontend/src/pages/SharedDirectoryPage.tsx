@@ -797,7 +797,7 @@ const SharedDirectoryPage: React.FC = () => {
   const fileCount = allFiles.length + allSubdirs.length;
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col gap-6">
       <SEOHead
         title={data.name + ' — общая папка'}
         description={`Общая папка · ${fileCount} элементов · Владелец: ${data.owner_username}`}
@@ -845,7 +845,7 @@ const SharedDirectoryPage: React.FC = () => {
             allFiles.some((file) => file.mime_type.startsWith('audio/')) && (
               <button
                 type="button"
-                className="rounded-theme bg-brand px-4 py-2 text-sm font-medium text-theme-on-brand hover:bg-brand-hover motion-safe:transition-transform motion-safe:active:scale-95"
+                className="rounded-theme bg-brand px-4 py-2 max-md:min-h-11 text-sm font-medium text-theme-on-brand hover:bg-brand-hover motion-safe:transition-transform motion-safe:active:scale-95"
                 onClick={() => {
                   const first = allFiles.find((file) => file.mime_type.startsWith('audio/'));
                   if (first) playTrack(publicTrack(first));

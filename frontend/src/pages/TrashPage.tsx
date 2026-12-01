@@ -303,7 +303,8 @@ const TrashPage: React.FC = () => {
                 setClearAllError('');
                 setIsClearAllOpen(true);
               }}
-              className="flex items-center gap-1.5 !bg-danger !text-white hover:brightness-110 transition-all duration-200"
+              aria-label="Очистить корзину"
+              className="flex items-center justify-center gap-1.5 max-md:min-h-11 max-md:min-w-11 !bg-danger !text-white hover:brightness-110 transition-all duration-200"
             >
               <Trash2 size={16} />
               <span className="hidden sm:inline">Очистить корзину</span>

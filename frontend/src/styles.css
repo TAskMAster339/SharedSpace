@@ -191,13 +191,16 @@
     box-shadow: inset 0 0 0 2px var(--brand);
   }
 
-  [data-explorer-view='grid'][data-explorer-selected] .item-grid-preview,
-  [data-explorer-view='grid'][data-explorer-focused] .item-grid-preview {
-    outline: 2px solid var(--brand);
-    outline-offset: -2px;
+  @media (hover: hover) and (pointer: fine) {
+    [data-explorer-view='grid'][data-explorer-focused] .item-grid-preview {
+      outline: 2px solid var(--brand);
+      outline-offset: -2px;
+    }
   }
 
   [data-explorer-view='grid'][data-explorer-selected] .item-grid-preview {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
     background-color: color-mix(in srgb, var(--brand) 13%, var(--bg-tertiary));
   }
 

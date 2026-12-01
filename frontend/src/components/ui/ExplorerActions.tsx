@@ -4,6 +4,7 @@ import {
   Link2Off,
   ListChecks,
   Move,
+  MoreHorizontal,
   RotateCcw,
   Star,
   StarOff,
@@ -66,11 +67,11 @@ export function ExplorerActions({
     <>
       {total > 0 && (
         <div
+          data-explorer-toolbar
           className={cn(
-            'grid rounded-theme border p-1 md:p-2',
-            count > 0
-              ? 'sticky top-16 z-30 border-theme bg-theme-secondary shadow-theme-card'
-              : 'border-transparent md:border-theme md:bg-theme-secondary',
+            'grid',
+            count > 0 &&
+              'sticky top-[4.75rem] z-30 rounded-theme border border-theme bg-theme-secondary p-1 shadow-theme-card md:p-2',
           )}
         >
           <div
@@ -96,7 +97,7 @@ export function ExplorerActions({
             style={{ opacity: count > 0 ? 1 : 0, visibility: count > 0 ? 'visible' : 'hidden' }}
           >
             <span
-              className="mr-auto whitespace-nowrap px-1 text-sm tabular-nums text-theme-primary md:mr-0 md:px-2"
+              className="mr-auto whitespace-nowrap pl-3 pr-1 text-sm tabular-nums text-theme-primary md:mr-0 md:px-2"
               aria-live="polite"
             >
               Выбрано: {count}
@@ -149,7 +150,8 @@ export function ExplorerActions({
               <Button
                 variant="secondary"
                 size="sm"
-                className="min-h-11 px-2 md:hidden"
+                className="min-h-11 min-w-11 px-0 md:hidden"
+                aria-label="Действия с выделенным"
                 aria-haspopup="menu"
                 aria-expanded={!!mobileMenu}
                 disabled={busy}
@@ -158,7 +160,7 @@ export function ExplorerActions({
                   setMobileMenu({ x: rect.left, y: rect.bottom });
                 }}
               >
-                Действия
+                <MoreHorizontal size={20} className="mx-auto" aria-hidden="true" />
               </Button>
             )}
           </div>

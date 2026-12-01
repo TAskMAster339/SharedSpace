@@ -9,7 +9,7 @@ import { useAuthStore } from '../store/authStore';
 import { useDragDropStore } from '../store/dragDropStore';
 import { useFavorites } from '../hooks/useFavorites';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
-import { removeFavorite, getFavorites, FavoriteFile } from '../api/favorites';
+import { addFavorite, removeFavorite, getFavorites, FavoriteFile } from '../api/favorites';
 import { softDeleteFile, restoreFile, renameFile, getFileContentUrl } from '../api/files';
 import { ApiError } from '../api/client';
 import { ViewToggle, ViewMode } from '../components/ui/ViewToggle';
@@ -45,6 +45,7 @@ const FavoritesPage: React.FC = () => {
     })}`;
   };
   const accessToken = useAuthStore((state) => state.accessToken);
+  const userId = useAuthStore((state) => state.user?.id);
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const { toggleFavorite } = useFavorites();
   const { setOnUploadComplete } = useDragDropStore();
@@ -377,6 +378,21 @@ const FavoritesPage: React.FC = () => {
                 if (completed.length)
                   void useFavoritesStore.getState().loadFavorites(accessToken, true);
                 return completed;
+              },
+              undo: async (keys) => {
+                const auth = useAuthStore.getState();
+                if (!auth.accessToken || auth.user?.id !== userId) return [];
+                const token = auth.accessToken;
+                const restored = await runSelection(
+                  keys,
+                  (key) => key,
+                  (key) => addFavorite(token, key),
+                );
+                if (restored.length) {
+                  void useFavoritesStore.getState().loadFavorites(token, true);
+                  await loadFavorites();
+                }
+                return restored;
               },
             },
           ]}

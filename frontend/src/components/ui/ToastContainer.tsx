@@ -23,6 +23,7 @@ export const ToastContainer: React.FC = () => {
   const onRemove = useToastStore((state) => state.removeToast);
   const toastDesktopBottomPx = useToastStore((s) => s.toastDesktopBottomPx);
 
+  const toastMobileBottomPx = useToastStore((state) => state.toastMobileBottomPx);
   const uploadsMinimized = useUploadStore((s) => s.isMinimized);
   const bottomClass = uploadsMinimized
     ? 'md:bottom-[max(var(--toast-desktop-bottom),4.25rem)]'
@@ -74,9 +75,10 @@ export const ToastContainer: React.FC = () => {
         {...(supportsPopover ? { popover: 'manual' } : {})}
         role="region"
         aria-label="Уведомления"
-        className={`pointer-events-none fixed m-0 max-w-none top-20 md:top-auto right-20 md:right-4 left-4 md:left-auto lg:right-6 z-[60] flex-col gap-2 md:w-96 border-0 bg-transparent p-0 max-h-[min(50dvh,24rem)] overflow-y-auto ${bottomClass} ${shown ? 'flex' : 'hidden'}`}
+        className={`pointer-events-none fixed m-0 max-w-none top-auto bottom-[var(--toast-mobile-bottom)] right-4 left-4 md:left-auto lg:right-6 z-[60] flex-col gap-2 md:w-96 border-0 bg-transparent p-0 max-h-[min(50dvh,24rem)] overflow-y-auto ${bottomClass} ${shown ? 'flex' : 'hidden'}`}
         style={
           {
+            '--toast-mobile-bottom': `${toastMobileBottomPx + (uploadsMinimized ? 112 : 80)}px`,
             '--toast-desktop-bottom': `${toastDesktopBottomPx}px`,
           } as React.CSSProperties
         }
