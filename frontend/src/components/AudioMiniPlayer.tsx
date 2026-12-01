@@ -1,3 +1,4 @@
+import { TrackFavoriteButton } from './ui/TrackFavoriteButton';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
@@ -221,6 +222,7 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
           {formatPlaybackTime(seekPreview)}
         </span>
       )}
+      {track && !track.publicPath && !closing && <TrackFavoriteButton fileId={track.id} />}
       <StopButton
         disabled={closing}
         onStop={() => {
@@ -578,6 +580,7 @@ export function DesktopAudioMiniPlayer() {
             >
               {compact ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
             </button>
+            {!track.publicPath && <TrackFavoriteButton fileId={track.id} />}
             <StopButton />
           </div>
         </div>

@@ -12,6 +12,7 @@ import {
   toggleTrackRepeat,
   toggleTrackShuffle,
   useAudioPlayback,
+  watchTrackBuffering,
   seekTrack,
 } from './audioPlaybackStore';
 
@@ -110,4 +111,20 @@ test('prepares a single candidate after rapid shuffle and repeat changes', async
 
   expect(loadPublicPlaylist).toHaveBeenCalledTimes(1);
   expect(useAudioPlayback.getState().track?.id).toBe(second.id);
+});
+
+test('preparing the next track does not cancel recovery for a stalled source', async () => {
+  jest.useFakeTimers();
+  jest.spyOn(audio, 'paused', 'get').mockReturnValue(false);
+  const loadPublicPlaylist = jest.fn().mockResolvedValue([{ ...first, src: '/fresh.mp3' }]);
+  playTrack({ ...first, loadPublicPlaylist });
+  watchTrackBuffering();
+
+  prepareNextTrack();
+  jest.advanceTimersByTime(10_000);
+  window.dispatchEvent(new Event('online'));
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(loadPublicPlaylist).toHaveBeenCalledTimes(2);
 });

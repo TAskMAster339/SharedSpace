@@ -3,6 +3,7 @@ package sharelinks
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -361,6 +362,7 @@ func formatFileSizeForOG(size int64) string {
 
 func writeOGHTML(w http.ResponseWriter, title, description, image, url string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Add("Vary", "User-Agent")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	fmt.Fprintf(w, `<!doctype html>
 <html lang="ru">
@@ -381,7 +383,7 @@ func writeOGHTML(w http.ResponseWriter, title, description, image, url string) {
 </head>
 <body>
 </body>
-</html>`, title, title, description, image, url, title, description, image, url)
+</html>`, html.EscapeString(title), html.EscapeString(title), html.EscapeString(description), html.EscapeString(image), html.EscapeString(url), html.EscapeString(title), html.EscapeString(description), html.EscapeString(image), html.EscapeString(url))
 }
 
 // ServeOG returns an HTML page with OG meta tags for a shared file link.
@@ -408,7 +410,9 @@ func (h *Handler) ServeOG(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	ogImage := baseURL + "/prefab.png"
-	if strings.HasPrefix(resp.MimeType, "image/") && resp.URL != "" {
+	if resp.PreviewURL != "" {
+		ogImage = resp.PreviewURL
+	} else if strings.HasPrefix(resp.MimeType, "image/") && resp.URL != "" {
 		ogImage = resp.URL
 	}
 
@@ -447,7 +451,11 @@ func (h *Handler) ServeDirectoryOG(w http.ResponseWriter, r *http.Request) error
 	totalItems := len(resp.Subdirectories) + len(resp.Files)
 	description := fmt.Sprintf("Общая папка · %d элементов · Владелец: %s", totalItems, resp.OwnerUsername)
 
-	writeOGHTML(w, resp.Name, description, baseURL+"/prefab.png", shareURL)
+	ogImage := resp.CoverURL
+	if ogImage == "" {
+		ogImage = baseURL + "/prefab.png"
+	}
+	writeOGHTML(w, resp.Name, description, ogImage, shareURL)
 	return nil
 }
 

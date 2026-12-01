@@ -1430,9 +1430,10 @@ const DirectoryPage: React.FC = () => {
             )}
             {perms?.upload && (
               <button
-                onClick={() => setIsUploadModalOpen(true)}
+                type="button"
                 aria-label="Загрузить"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 max-md:min-h-11 max-md:min-w-11 bg-brand text-theme-on-brand rounded-theme hover:bg-brand-hover transition-colors text-sm font-medium"
+                onClick={() => setIsUploadModalOpen(true)}
+                className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 bg-brand text-theme-on-brand rounded-theme hover:bg-brand-hover transition-colors text-sm font-medium"
               >
                 <Upload size={16} />
                 <span className="hidden sm:inline">Загрузить</span>
@@ -1440,25 +1441,27 @@ const DirectoryPage: React.FC = () => {
             )}
             {perms?.create_folder && (
               <button
-                onClick={() => setIsCreateFolderModalOpen(true)}
+                type="button"
                 aria-label={createFolderLabel}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 max-md:min-h-11 max-md:min-w-11 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                onClick={() => setIsCreateFolderModalOpen(true)}
+                className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
               >
                 <FolderPlus size={16} />
                 <span className="hidden sm:inline">{createFolderLabel}</span>
               </button>
             )}
             {isAudioDirectory && perms?.upload && (
-              <Button
-                variant="secondary"
-                className="inline-flex items-center gap-2 border border-theme bg-theme-secondary max-md:min-h-11"
+              <button
+                type="button"
+                aria-label="Обложка"
+                className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 rounded-theme border border-theme bg-theme-secondary px-4 py-2 text-sm font-medium text-theme-secondary transition-colors hover:bg-theme-hover hover:text-theme-primary"
                 onClick={() =>
                   actualId && setCoverTarget({ id: actualId, url: directoryContents.cover_url })
                 }
               >
                 <Image size={16} aria-hidden="true" />
-                Обложка
-              </Button>
+                <span className="hidden sm:inline">Обложка</span>
+              </button>
             )}
             {!isPersonal && !directoryInfo?.is_music_root && (
               <button
@@ -1469,7 +1472,7 @@ const DirectoryPage: React.FC = () => {
                       : `/directories/${actualId}/settings`,
                   )
                 }
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 max-md:min-h-11 max-md:min-w-11 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
               >
                 <Settings size={16} />
                 <span className="hidden sm:inline">

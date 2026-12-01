@@ -1,3 +1,4 @@
+import { TrackFavoriteButton } from './TrackFavoriteButton';
 import React, { useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -131,8 +132,9 @@ export const FileItem: React.FC<FileItemProps> = ({
           <p className="text-xs text-theme-muted">{date}</p>
         </div>
       </div>
-      <div className="flex items-center gap-3 shrink-0 ml-3">
+      <div className="flex items-center gap-1 sm:gap-3 shrink-0 ml-2">
         <span className="text-xs text-theme-muted hidden sm:inline">{size}</span>
+        {type === 'audio' && onToggleFavorite && <TrackFavoriteButton fileId={id} />}
         <ItemActionsMenu
           documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
           properties={showProperties ? { kind: 'file', id } : undefined}
