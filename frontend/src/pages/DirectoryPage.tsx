@@ -1598,7 +1598,9 @@ const DirectoryPage: React.FC = () => {
                 isLoadingMore={isLoadingMoreDirs}
                 sentinelRef={dirsSentinelRef}
               >
-                {filteredSubdirectories.map((item) => renderFolder(item))}
+                {filteredSubdirectories.map((item) =>
+                  renderExplorerItem('directory', item.id, renderFolder(item), 'grid'),
+                )}
               </ItemGroup>
             )}
             {isPhotoDirectory && allFiles.length > 0 && (
@@ -1611,6 +1613,7 @@ const DirectoryPage: React.FC = () => {
                   }}
                   key={actualId}
                   photos={allFiles}
+                  renderTile={(id, tile) => renderExplorerItem('file', id, tile, 'grid')}
                   token={accessToken}
                   favorites={
                     new Set(formattedFiles.filter((file) => file.isFavorite).map((file) => file.id))

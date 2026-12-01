@@ -1,7 +1,9 @@
 /// <reference types="jest" />
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PhotoGallery } from './PhotoGallery';
+import { SelectableExplorer } from './SelectableExplorer';
+import { useToastStore } from '../../hooks/useToast';
 
 jest.mock('react-router-dom', () => ({ Link: 'a' }), { virtual: true });
 
@@ -91,4 +93,72 @@ test('uses the right-clicked tile for file actions', () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Скачать файл' }));
   expect(onDownload).toHaveBeenCalledWith('two');
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+function selectableGallery(
+  run: (keys: string[]) => Promise<string[] | void>,
+  undo?: (keys: string[]) => Promise<string[]>,
+) {
+  return render(
+    <SelectableExplorer
+      keys={photos.map(({ id }) => id)}
+      operations={[{ kind: 'download', label: 'Скачать', run, undo }]}
+    >
+      {(wrap) => <PhotoGallery photos={photos} renderTile={(id, tile) => wrap(id, 'grid', tile)} />}
+    </SelectableExplorer>,
+  );
+}
+
+test('opens a photo outside selection and keeps viewer shortcuts local', () => {
+  selectableGallery(jest.fn());
+  fireEvent.click(screen.getByRole('button', { name: 'one.png' }), { detail: 1 });
+  const viewer = screen.getByRole('dialog');
+  fireEvent.keyDown(viewer, { key: 'a', ctrlKey: true });
+  fireEvent.click(within(viewer).getByRole('button', { name: 'Закрыть' }));
+  expect(screen.queryByText('Выбрано: 3')).toBeNull();
+});
+
+test('selects a range, keeps failed photos selected and undoes successful changes', async () => {
+  useToastStore.setState({ toasts: [] });
+  const run = jest.fn().mockResolvedValue(['one', 'three']);
+  const undo = jest.fn().mockResolvedValue(['one', 'three']);
+  selectableGallery(run, undo);
+  fireEvent.click(screen.getByRole('button', { name: 'one.png' }), { detail: 1, ctrlKey: true });
+  fireEvent.click(screen.getByRole('button', { name: 'three.png' }), { detail: 1, shiftKey: true });
+  expect(screen.getByText('Выбрано: 3')).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'two.png' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Скачать' }));
+  expect(run).toHaveBeenCalledWith(['one', 'two', 'three']);
+  await screen.findByText('Выбрано: 1');
+  await act(async () => useToastStore.getState().toasts[0].onAction?.());
+  expect(undo).toHaveBeenCalledWith(['one', 'three']);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'two.png' }), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByText('Выбрано: 1')).toBeNull());
+  useToastStore.setState({ toasts: [] });
+});
+
+test('selects photos by touch after a long press', () => {
+  jest.useFakeTimers();
+  try {
+    selectableGallery(jest.fn());
+    const photo = (name: string) => screen.getByRole('button', { name });
+    const touch = (element: HTMLElement, type: string) => {
+      fireEvent(
+        element,
+        Object.assign(new MouseEvent(type, { bubbles: true }), { pointerType: 'touch' }),
+      );
+    };
+    touch(photo('one.png'), 'pointerdown');
+    act(() => jest.advanceTimersByTime(510));
+    touch(photo('one.png'), 'pointerup');
+    fireEvent.click(photo('one.png'), { detail: 1 });
+    touch(photo('two.png'), 'pointerdown');
+    touch(photo('two.png'), 'pointerup');
+    fireEvent.click(photo('two.png'), { detail: 1 });
+    expect(screen.getByText('Выбрано: 2')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });

@@ -272,11 +272,25 @@ export function ExplorerSurface({
         const link = itemLink(event.target);
         if (!link) return;
         if (event.detail === 0) {
-          if (disabled) event.preventDefault();
+          if (disabled) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
           return;
         }
         const playback = (event.target as HTMLElement).closest('[data-explorer-play]');
         if (playback && !disabled && !(touch && (held.current || hasSelection))) return;
+        if (
+          !disabled &&
+          !touch &&
+          !hasSelection &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.shiftKey &&
+          link.hasAttribute('data-explorer-open-on-click')
+        ) {
+          return;
+        }
         if (touch && !held.current && !hasSelection && !disabled) {
           if (!link.contains(event.target as Node)) link.click();
           return;
@@ -309,7 +323,7 @@ export function ExplorerSurface({
           event.nativeEvent.isComposing ||
           !event.currentTarget.contains(event.target as Node) ||
           (event.target as HTMLElement).closest(
-            'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]',
+            'input, textarea, select, [contenteditable], dialog, [role="dialog"], [role="menu"]',
           )
         ) {
           return;

@@ -356,41 +356,6 @@ const FavoritesPage: React.FC = () => {
           icon={<Star size={24} />}
           description="Здесь появятся файлы, отмеченные звёздочкой."
         />
-      ) : purpose === 'image' ? (
-        <>
-          <PhotoGallery
-            pagination={{ hasMore: hasMore, loading: isLoadingMore, load: loadMore }}
-            photos={files}
-            token={accessToken}
-            favorites={new Set(files.map((file) => file.id))}
-            onFavorite={handleToggleFavorite}
-            getActions={(photo, inViewer) => ({
-              properties: { kind: 'file', id: photo.id },
-              onDownload: () => void handleDownload(photo.id),
-              onConvert: () => handleConvert(photo.id),
-              onShare: () =>
-                setShareModalState({
-                  itemId: photo.id,
-                  itemName: photo.filename,
-                  fromViewer: inViewer,
-                }),
-              onRename: () => {
-                const file = files.find((entry) => entry.id === photo.id);
-                if (file)
-                  setRenameState({
-                    id: file.id,
-                    name: file.filename,
-                    extension: file.extension,
-                    fromViewer: inViewer,
-                    type: 'file',
-                  });
-              },
-              onDelete: () => void handleDeleteFile(photo.id),
-            })}
-          />
-          {hasMore && <div ref={sentinelRef} />}
-          {isLoadingMore && <p role="status">Загрузка фотографий…</p>}
-        </>
       ) : (
         <SelectableExplorer
           key={purpose}
@@ -448,101 +413,139 @@ const FavoritesPage: React.FC = () => {
             },
           ]}
         >
-          {(wrap) => (
-            <>
-              <div className="space-y-6">
-                <ItemGroup
-                  title={purpose === 'audio' ? 'Избранная музыка' : 'Файлы'}
-                  viewMode={purpose === 'audio' ? 'list' : viewMode}
-                  hasMore={hasMore}
-                  isLoadingMore={isLoadingMore}
-                  sentinelRef={sentinelRef}
-                >
-                  {files.map((file) =>
-                    wrap(
-                      file.id,
-                      purpose === 'audio' ? 'list' : viewMode,
-                      purpose !== 'audio' && viewMode === 'grid' ? (
-                        <FileGridItem
-                          showProperties
-                          key={file.id}
-                          id={file.id}
-                          name={file.filename}
-                          coverUrl={file.cover_url}
-                          size={formatFileSize(file.size)}
-                          type={resolveFileIconType(file.mime_type, file.extension)}
-                          to={trackPath(file)}
-                          isFavorite={true}
-                          hasShareLinks={itemsWithLinks.has(file.id)}
-                          onToggleFavorite={handleToggleFavorite}
-                          onRename={(id) => {
-                            const f = files.find((d) => d.id === id);
-                            if (f)
-                              setRenameState({
-                                id: f.id,
-                                name: f.filename,
-                                extension: f.extension,
-                                type: 'file',
-                              });
-                          }}
-                          onDelete={handleDeleteFile}
-                          onDownload={handleDownload}
-                          onConvert={handleConvert}
-                          onShare={(id) => {
-                            const f = files.find((d) => d.id === id);
-                            if (f) setShareModalState({ itemId: f.id, itemName: f.filename });
-                          }}
-                        />
-                      ) : (
-                        <FileItem
-                          showProperties
-                          key={file.id}
-                          id={file.id}
-                          name={file.filename}
-                          coverUrl={file.cover_url}
-                          date={formatDate(file.favorited_at)}
-                          size={formatFileSize(file.size)}
-                          type={resolveFileIconType(file.mime_type, file.extension)}
-                          to={trackPath(file)}
-                          onPlaybackToggle={
-                            purpose === 'audio' ? () => void startFavorite(file, true) : undefined
-                          }
-                          playbackSelected={
-                            playbackTrack?.id === file.id && !!playbackTrack.favoriteCursor
-                          }
-                          playing={
-                            playbackActive &&
-                            playbackTrack?.id === file.id &&
-                            !!playbackTrack.favoriteCursor
-                          }
-                          isFavorite={true}
-                          hasShareLinks={itemsWithLinks.has(file.id)}
-                          onToggleFavorite={handleToggleFavorite}
-                          onRename={(id) => {
-                            const f = files.find((d) => d.id === id);
-                            if (f)
-                              setRenameState({
-                                id: f.id,
-                                name: f.filename,
-                                extension: f.extension,
-                                type: 'file',
-                              });
-                          }}
-                          onDelete={handleDeleteFile}
-                          onDownload={handleDownload}
-                          onConvert={handleConvert}
-                          onShare={(id) => {
-                            const f = files.find((d) => d.id === id);
-                            if (f) setShareModalState({ itemId: f.id, itemName: f.filename });
-                          }}
-                        />
+          {(wrap) =>
+            purpose === 'image' ? (
+              <>
+                <PhotoGallery
+                  pagination={{ hasMore: hasMore, loading: isLoadingMore, load: loadMore }}
+                  photos={files}
+                  renderTile={(id, tile) => wrap(id, 'grid', tile)}
+                  token={accessToken}
+                  favorites={new Set(files.map((file) => file.id))}
+                  onFavorite={handleToggleFavorite}
+                  getActions={(photo, inViewer) => ({
+                    properties: { kind: 'file', id: photo.id },
+                    onDownload: () => void handleDownload(photo.id),
+                    onConvert: () => handleConvert(photo.id),
+                    onShare: () =>
+                      setShareModalState({
+                        itemId: photo.id,
+                        itemName: photo.filename,
+                        fromViewer: inViewer,
+                      }),
+                    onRename: () => {
+                      const file = files.find((entry) => entry.id === photo.id);
+                      if (file)
+                        setRenameState({
+                          id: file.id,
+                          name: file.filename,
+                          extension: file.extension,
+                          fromViewer: inViewer,
+                          type: 'file',
+                        });
+                    },
+                    onDelete: () => void handleDeleteFile(photo.id),
+                  })}
+                />
+                {hasMore && <div ref={sentinelRef} />}
+                {isLoadingMore && <p role="status">Загрузка фотографий…</p>}
+              </>
+            ) : (
+              <>
+                <div className="space-y-6">
+                  <ItemGroup
+                    title={purpose === 'audio' ? 'Избранная музыка' : 'Файлы'}
+                    viewMode={purpose === 'audio' ? 'list' : viewMode}
+                    hasMore={hasMore}
+                    isLoadingMore={isLoadingMore}
+                    sentinelRef={sentinelRef}
+                  >
+                    {files.map((file) =>
+                      wrap(
+                        file.id,
+                        purpose === 'audio' ? 'list' : viewMode,
+                        purpose !== 'audio' && viewMode === 'grid' ? (
+                          <FileGridItem
+                            showProperties
+                            key={file.id}
+                            id={file.id}
+                            name={file.filename}
+                            coverUrl={file.cover_url}
+                            size={formatFileSize(file.size)}
+                            type={resolveFileIconType(file.mime_type, file.extension)}
+                            to={trackPath(file)}
+                            isFavorite={true}
+                            hasShareLinks={itemsWithLinks.has(file.id)}
+                            onToggleFavorite={handleToggleFavorite}
+                            onRename={(id) => {
+                              const f = files.find((d) => d.id === id);
+                              if (f)
+                                setRenameState({
+                                  id: f.id,
+                                  name: f.filename,
+                                  extension: f.extension,
+                                  type: 'file',
+                                });
+                            }}
+                            onDelete={handleDeleteFile}
+                            onDownload={handleDownload}
+                            onConvert={handleConvert}
+                            onShare={(id) => {
+                              const f = files.find((d) => d.id === id);
+                              if (f) setShareModalState({ itemId: f.id, itemName: f.filename });
+                            }}
+                          />
+                        ) : (
+                          <FileItem
+                            showProperties
+                            key={file.id}
+                            id={file.id}
+                            name={file.filename}
+                            coverUrl={file.cover_url}
+                            date={formatDate(file.favorited_at)}
+                            size={formatFileSize(file.size)}
+                            type={resolveFileIconType(file.mime_type, file.extension)}
+                            to={trackPath(file)}
+                            onPlaybackToggle={
+                              purpose === 'audio' ? () => void startFavorite(file, true) : undefined
+                            }
+                            playbackSelected={
+                              playbackTrack?.id === file.id && !!playbackTrack.favoriteCursor
+                            }
+                            playing={
+                              playbackActive &&
+                              playbackTrack?.id === file.id &&
+                              !!playbackTrack.favoriteCursor
+                            }
+                            isFavorite={true}
+                            hasShareLinks={itemsWithLinks.has(file.id)}
+                            onToggleFavorite={handleToggleFavorite}
+                            onRename={(id) => {
+                              const f = files.find((d) => d.id === id);
+                              if (f)
+                                setRenameState({
+                                  id: f.id,
+                                  name: f.filename,
+                                  extension: f.extension,
+                                  type: 'file',
+                                });
+                            }}
+                            onDelete={handleDeleteFile}
+                            onDownload={handleDownload}
+                            onConvert={handleConvert}
+                            onShare={(id) => {
+                              const f = files.find((d) => d.id === id);
+                              if (f) setShareModalState({ itemId: f.id, itemName: f.filename });
+                            }}
+                          />
+                        ),
                       ),
-                    ),
-                  )}
-                </ItemGroup>
-              </div>
-            </>
-          )}
+                    )}
+                  </ItemGroup>
+                </div>
+              </>
+            )
+          }
         </SelectableExplorer>
       )}
 

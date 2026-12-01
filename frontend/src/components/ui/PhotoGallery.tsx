@@ -16,6 +16,7 @@ interface Photo {
 
 interface Props {
   photos: Photo[];
+  renderTile?: (id: string, tile: React.ReactElement) => React.ReactNode;
   token?: string | null;
   favorites?: ReadonlySet<string>;
   onFavorite?: (id: string) => void;
@@ -86,7 +87,9 @@ function PhotoTile({
     <button
       ref={tile}
       type="button"
-      className="photo-gallery__tile"
+      className="photo-gallery__tile item-grid-preview"
+      data-explorer-open
+      data-explorer-open-on-click
       onClick={onOpen}
       onContextMenu={onContextMenu}
       aria-label={photo.filename}
@@ -348,6 +351,7 @@ function PhotoViewer({
 
 export function PhotoGallery({
   photos,
+  renderTile,
   token,
   favorites,
   onFavorite,
@@ -416,31 +420,34 @@ export function PhotoGallery({
           </button>
         ))}
       </div>
-      <div className="photo-gallery" data-layout={layout}>
-        {photos.map((photo) => (
-          <PhotoTile
-            key={photo.id}
-            photo={photo}
-            token={token}
-            onContextMenu={(event) => {
-              if (!getActions) return;
-              event.preventDefault();
-              event.stopPropagation();
-              tileAnchor.current = event.currentTarget;
-              const bounds = event.currentTarget.getBoundingClientRect();
-              setTileMenu({
-                photo,
-                x: event.clientX || bounds.left,
-                y: event.clientY || bounds.bottom,
-              });
-            }}
-            onOpen={() => {
-              opener.current = document.activeElement as HTMLElement;
-              setTileMenu(undefined);
-              setSelected(photo.id);
-            }}
-          />
-        ))}
+      <div className="photo-gallery" data-layout={layout} data-explorer-background>
+        {photos.map((photo) => {
+          const tile = (
+            <PhotoTile
+              key={photo.id}
+              photo={photo}
+              token={token}
+              onContextMenu={(event) => {
+                if (!getActions) return;
+                event.preventDefault();
+                event.stopPropagation();
+                tileAnchor.current = event.currentTarget;
+                const bounds = event.currentTarget.getBoundingClientRect();
+                setTileMenu({
+                  photo,
+                  x: event.clientX || bounds.left,
+                  y: event.clientY || bounds.bottom,
+                });
+              }}
+              onOpen={() => {
+                opener.current = document.activeElement as HTMLElement;
+                setTileMenu(undefined);
+                setSelected(photo.id);
+              }}
+            />
+          );
+          return renderTile ? renderTile(photo.id, tile) : tile;
+        })}
       </div>
       {tileMenu && (
         <ItemActionsMenu

@@ -893,7 +893,7 @@ const SharedDirectoryPage: React.FC = () => {
         key={data.id}
         keys={[
           ...allSubdirs.map((item) => 'directory:' + item.id),
-          ...(data.purpose === 'image' ? [] : allFiles.map((item) => 'file:' + item.id)),
+          ...allFiles.map((item) => 'file:' + item.id),
         ]}
         operations={[{ kind: 'download', label: 'Скачать', run: downloadPublicSelection }]}
       >
@@ -1017,31 +1017,36 @@ const SharedDirectoryPage: React.FC = () => {
                 })}
               </ItemGroup>
             )}
+            {data.purpose === 'image' && allFiles.length > 0 && (
+              <>
+                <PhotoGallery
+                  pagination={{
+                    hasMore: hasMoreFiles,
+                    loading: isLoadingMoreFiles,
+                    load: loadMoreFiles,
+                  }}
+                  key={data.id}
+                  photos={allFiles}
+                  renderTile={(id, tile) => wrap('file:' + id, 'grid', tile)}
+                  getFilePath={(photo) =>
+                    `/share/dir/${token}?${new URLSearchParams({
+                      ...(pathParam ? { path: pathParam } : {}),
+                      file: photo.id,
+                    })}`
+                  }
+                  getActions={({ id, url, filename }) => ({
+                    onDownload: url ? () => void handleDownload(url, filename) : undefined,
+                    onShare: () => handleCopyLink(id, 'file'),
+                    shareLabel: 'Скопировать ссылку',
+                  })}
+                />
+                {hasMoreFiles && <div ref={filesSentinelRef} />}
+                {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
+              </>
+            )}
           </>
         )}
       </SelectableExplorer>
-      {data.purpose === 'image' && allFiles.length > 0 && (
-        <>
-          <PhotoGallery
-            pagination={{ hasMore: hasMoreFiles, loading: isLoadingMoreFiles, load: loadMoreFiles }}
-            key={data.id}
-            photos={allFiles}
-            getFilePath={(photo) =>
-              `/share/dir/${token}?${new URLSearchParams({
-                ...(pathParam ? { path: pathParam } : {}),
-                file: photo.id,
-              })}`
-            }
-            getActions={({ id, url, filename }) => ({
-              onDownload: url ? () => void handleDownload(url, filename) : undefined,
-              onShare: () => handleCopyLink(id, 'file'),
-              shareLabel: 'Скопировать ссылку',
-            })}
-          />
-          {hasMoreFiles && <div ref={filesSentinelRef} />}
-          {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
-        </>
-      )}
 
       <ContextMenu isOpen={!!contextMenuItem} onClose={closeContextMenu} position={contextMenuPos}>
         {contextMenuItem?.type === 'file' && (
