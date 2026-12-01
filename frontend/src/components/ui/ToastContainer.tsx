@@ -37,7 +37,7 @@ export const ToastContainer: React.FC = () => {
   const supportsPopover =
     typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const element = stack.current;
     if (!element || !supportsPopover) return;
     if (shown && !element.matches(':popover-open')) element.showPopover();
@@ -66,6 +66,60 @@ export const ToastContainer: React.FC = () => {
     };
   }, [shown]);
 
+  React.useLayoutEffect(() => {
+    const element = stack.current;
+    if (!element || !shown) return;
+    const mobile = window.matchMedia('(width < 768px)');
+    let frame = 0;
+    let observedToolbar: HTMLElement | null = null;
+    const sizeObserver =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule);
+
+    function schedule() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    }
+
+    function update() {
+      const toolbar = mobile.matches
+        ? document.querySelector<HTMLElement>('[data-explorer-toolbar-active]')
+        : null;
+      if (toolbar !== observedToolbar) {
+        if (observedToolbar) sizeObserver?.unobserve(observedToolbar);
+        if (toolbar) sizeObserver?.observe(toolbar);
+        observedToolbar = toolbar;
+      }
+
+      const gap = 8;
+      const top = Number.parseFloat(window.getComputedStyle(element!).top);
+      const bounds = toolbar?.getBoundingClientRect();
+      const overlaps =
+        bounds && bounds.bottom > top && bounds.top < top + element!.offsetHeight + gap;
+      const offset = overlaps ? Math.ceil(bounds.bottom + gap - top) : 0;
+      element!.style.setProperty('--toast-selection-offset', `${offset}px`);
+    }
+
+    update();
+    sizeObserver?.observe(element);
+    const toolbarObserver = new MutationObserver(schedule);
+    toolbarObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['data-explorer-toolbar-active'],
+      childList: true,
+      subtree: true,
+    });
+    window.addEventListener('scroll', schedule, true);
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      sizeObserver?.disconnect();
+      toolbarObserver.disconnect();
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      element.style.removeProperty('--toast-selection-offset');
+    };
+  }, [shown]);
+
   return (
     <>
       <div className="sr-only" role="status" aria-relevant="additions">
@@ -78,7 +132,7 @@ export const ToastContainer: React.FC = () => {
         {...(supportsPopover ? { popover: 'manual' } : {})}
         role="region"
         aria-label="Уведомления"
-        className={`pointer-events-none fixed inset-x-0 top-[calc(var(--app-header-height)+env(safe-area-inset-top)+0.5rem)] bottom-auto z-[60] m-0 max-h-[min(50dvh,24rem)] w-full max-w-none flex-col gap-2 overflow-y-auto border-0 bg-transparent p-0 md:bottom-4 md:left-auto md:right-4 md:top-auto md:w-96 ${shown ? 'flex' : 'hidden'}`}
+        className={`pointer-events-none fixed inset-x-0 top-[calc(var(--app-header-height)+env(safe-area-inset-top)+0.5rem)] bottom-auto z-[60] m-0 mt-[var(--toast-selection-offset,0px)] max-h-[min(50dvh,24rem)] w-full max-w-none flex-col gap-2 overflow-y-auto border-0 bg-transparent p-0 md:bottom-4 md:left-auto md:right-4 md:top-auto md:mt-0 md:w-96 ${shown ? 'flex' : 'hidden'}`}
       >
         {toasts.map((toast) => (
           <div className="pointer-events-auto shrink-0" key={toast.id}>

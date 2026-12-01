@@ -71,6 +71,7 @@ export function ExplorerActions({
       {total > 0 && (
         <div
           data-explorer-toolbar
+          data-explorer-toolbar-active={count > 0 || undefined}
           className={cn(
             'grid',
             count > 0 &&
