@@ -32,14 +32,13 @@ import { ExplorerActions, type MenuPoint } from '../components/ui/ExplorerAction
 import { ExplorerSelectionItem } from '../components/ui/ExplorerSelectionItem';
 import { ExplorerSurface } from '../components/ui/ExplorerSurface';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
-import { useExplorerDragScroll } from '../hooks/useExplorerDragScroll';
+import { useExplorerDrag } from '../hooks/useExplorerDrag';
 import { useExplorerSelection } from '../hooks/useExplorerSelection';
 import { downloadExplorerArchive, saveExplorerDownload } from '../utils/explorerArchive';
 import {
   collectExplorerBatch,
   describeExplorerBatch,
   explorerKey,
-  getExplorerDragGroup,
   runExplorerBatch,
   type ExplorerEntry,
 } from '../utils/explorerBatch';
@@ -95,7 +94,7 @@ interface BreadcrumbItem {
 }
 
 const DirectoryPage: React.FC = () => {
-  const startDragScroll = useExplorerDragScroll();
+  const { startDrag, preview: dragPreview } = useExplorerDrag();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -707,7 +706,10 @@ const DirectoryPage: React.FC = () => {
           if (moveItemType === 'directory') {
             await updateDirectory(accessToken, itemId, { parent_id: fromDirectoryId });
           } else {
-            await moveFile(accessToken, itemId, fromDirectoryId);
+            await moveFile(accessToken, itemId, fromDirectoryId, {
+              renameOnConflict: true,
+              filename: itemName,
+            });
           }
           if (actualId) await loadDirectory(actualId, true);
           showToast(`${itemLabel} «${itemName}» возвращён`, 'success');
@@ -778,13 +780,12 @@ const DirectoryPage: React.FC = () => {
   }, [id]);
 
   const closeBatchModal = useCallback(() => setBatchModal(undefined), []);
-  const canMoveSelected =
-    selectedItems.length > 0 &&
-    selectedItems.every((item) => {
-      if (item.kind === 'file') return !!perms?.delete;
-      const folder = filteredSubdirectories.find((candidate) => candidate.id === item.id);
-      return !!folder && !folder.is_music_root && (folder.permissions?.delete ?? !!perms?.delete);
-    });
+  function canMoveItem(item: ExplorerEntry) {
+    if (item.kind === 'file') return !!perms?.delete;
+    const folder = filteredSubdirectories.find((candidate) => candidate.id === item.id);
+    return !!folder && !folder.is_music_root && (folder.permissions?.delete ?? !!perms?.delete);
+  }
+  const canMoveSelected = selectedItems.length > 0 && selectedItems.every(canMoveItem);
   const canTrashSelected =
     canMoveSelected &&
     selectedItems.every(
@@ -798,12 +799,18 @@ const DirectoryPage: React.FC = () => {
       return folder?.permissions?.download ?? !!perms?.download;
     });
 
-  async function mutateSelected(action: 'move' | 'trash', destination?: string) {
+  async function mutateSelected(
+    action: 'move' | 'trash',
+    destination?: string,
+    entries = selectedItems,
+  ) {
     if (
       !accessToken ||
       !actualId ||
       batchBusy ||
-      (action === 'move' ? !canMoveSelected || !destination : !canTrashSelected)
+      (action === 'move'
+        ? !entries.length || !entries.every(canMoveItem) || !destination
+        : !canTrashSelected)
     ) {
       return;
     }
@@ -812,12 +819,12 @@ const DirectoryPage: React.FC = () => {
     try {
       const outcome = await runExplorerBatch(
         accessToken,
-        selectedItems,
+        entries,
         action === 'move' && destination ? { kind: 'move', destination } : { kind: 'trash' },
       );
       const { succeeded, errors } = outcome;
       if (succeeded.size && action === 'trash') void refreshUser();
-      const completed = selectedItems.filter((item) => succeeded.has(explorerKey(item)));
+      const completed = entries.filter((item) => succeeded.has(explorerKey(item)));
       let undoing = false;
       const undo = async () => {
         const auth = useAuthStore.getState();
@@ -826,7 +833,9 @@ const DirectoryPage: React.FC = () => {
         const reversed = await runExplorerBatch(
           auth.accessToken,
           completed,
-          action === 'move' ? { kind: 'move', destination: actualId } : { kind: 'restore' },
+          action === 'move'
+            ? { kind: 'move', destination: actualId, restoreNames: true }
+            : { kind: 'restore' },
         );
         if (action === 'trash' && reversed.succeeded.size) void refreshUser();
         if (activeScope.current === scope && reversed.succeeded.size) {
@@ -842,6 +851,7 @@ const DirectoryPage: React.FC = () => {
         errors.size ? 'error' : 'success',
         completed.length ? 'Отменить' : undefined,
         completed.length ? undo : undefined,
+        true,
       );
       if (activeScope.current !== scope) return;
       selection.setSelected(
@@ -858,132 +868,6 @@ const DirectoryPage: React.FC = () => {
         setBatchBusy(false);
         setBatchModal(undefined);
       }
-    }
-  }
-
-  function handleItemDragStart(
-    event: React.DragEvent,
-    kind: ExplorerEntry['kind'],
-    itemId: string,
-    name: string,
-  ) {
-    const type = kind === 'file' ? 'file' : 'dir';
-    event.dataTransfer.setData(`application/x-sharedspace-${type}-id`, itemId);
-    event.dataTransfer.setData(`application/x-sharedspace-${type}-name`, name);
-    event.dataTransfer.effectAllowed = 'move';
-    startDragScroll();
-
-    const group = getExplorerDragGroup({ kind, id: itemId }, selectedItems);
-    if (!group.length) return;
-
-    const preview = document.createElement('div');
-    preview.className =
-      'pointer-events-none fixed left-0 top-0 z-[100] w-48 rounded-theme border border-brand bg-theme-secondary p-2 text-sm text-theme-primary shadow-theme-dropdown';
-    const title = document.createElement('div');
-    title.className = 'mb-1 font-semibold text-brand';
-    title.textContent = `Выбрано: ${group.length}`;
-    preview.appendChild(title);
-    for (const item of group.slice(0, 3)) {
-      const row = document.createElement('div');
-      row.className = 'mt-1 truncate rounded-theme bg-theme-tertiary px-2 py-1';
-      row.textContent = `${item.kind === 'directory' ? '📁' : '📄'} ${item.name}`;
-      preview.appendChild(row);
-    }
-    if (group.length > 3) {
-      const remaining = document.createElement('div');
-      remaining.className = 'px-2 pt-1 text-xs text-theme-secondary';
-      remaining.textContent = `Ещё ${group.length - 3}`;
-      preview.appendChild(remaining);
-    }
-    document.body.appendChild(preview);
-    event.dataTransfer.setDragImage(preview, 12, 12);
-    requestAnimationFrame(() => preview.remove());
-  }
-
-  function handleFileDragStart(event: React.DragEvent, itemId: string, name: string) {
-    handleItemDragStart(event, 'file', itemId, name);
-  }
-
-  function handleDirectoryDragStart(event: React.DragEvent, itemId: string, name: string) {
-    handleItemDragStart(event, 'directory', itemId, name);
-  }
-
-  async function handleFolderDrop(e: React.DragEvent, folderId: string) {
-    const fileId = e.dataTransfer.getData('application/x-sharedspace-file-id');
-    const fileName = e.dataTransfer.getData('application/x-sharedspace-file-name');
-    const dirId = e.dataTransfer.getData('application/x-sharedspace-dir-id');
-    const dirName = e.dataTransfer.getData('application/x-sharedspace-dir-name');
-
-    if (batchBusy || batchModal || (!fileId && !dirId)) return;
-    const group = getExplorerDragGroup(
-      dirId ? { kind: 'directory', id: dirId } : { kind: 'file', id: fileId },
-      selectedItems,
-    );
-    if (group.length > 0) {
-      if (group.some((item) => item.kind === 'directory' && item.id === folderId)) {
-        showToast('Выберите папку вне выделения', 'error');
-      } else if (canMoveSelected) {
-        await mutateSelected('move', folderId);
-      } else {
-        showToast('Недостаточно прав для перемещения выделенных элементов', 'error');
-      }
-      return;
-    }
-
-    if (dirId) {
-      if (!accessToken || !actualId || dirId === folderId) return;
-      try {
-        await updateDirectory(accessToken, dirId, { parent_id: folderId });
-        await loadDirectory(actualId, true);
-        let undoing = false;
-        showToast(`Папка «${dirName}» перемещена`, 'move', 'Отменить', async () => {
-          if (undoing || isUndoingRef.current) return;
-          undoing = true;
-          isUndoingRef.current = true;
-          try {
-            await updateDirectory(accessToken, dirId, { parent_id: actualId });
-            await loadDirectory(actualId, true);
-            showToast(`Папка «${dirName}» возвращена`, 'success');
-          } catch (err) {
-            const message = err instanceof Error ? err.message : 'Не удалось отменить перемещение';
-            showToast(message, 'error');
-          } finally {
-            isUndoingRef.current = false;
-          }
-        });
-      } catch (err) {
-        console.error('Failed to move directory via drag & drop:', err);
-        const message = err instanceof Error ? err.message : 'Не удалось переместить папку';
-        showToast(message, 'error');
-      }
-      return;
-    }
-
-    if (!fileId || !accessToken || !actualId) return;
-
-    try {
-      await moveFile(accessToken, fileId, folderId);
-      await loadDirectory(actualId, true);
-      let undoing = false;
-      showToast(`Файл «${fileName}» перемещён`, 'move', 'Отменить', async () => {
-        if (undoing || isUndoingRef.current) return;
-        undoing = true;
-        isUndoingRef.current = true;
-        try {
-          await moveFile(accessToken, fileId, actualId);
-          await loadDirectory(actualId, true);
-          showToast(`Файл «${fileName}» возвращён`, 'success');
-        } catch (err) {
-          const message = err instanceof Error ? err.message : 'Не удалось отменить перемещение';
-          showToast(message, 'error');
-        } finally {
-          isUndoingRef.current = false;
-        }
-      });
-    } catch (err) {
-      console.error('Failed to move file via drag & drop:', err);
-      const message = err instanceof Error ? err.message : 'Не удалось переместить файл';
-      showToast(message, 'error');
     }
   }
 
@@ -1210,8 +1094,6 @@ const DirectoryPage: React.FC = () => {
                   });
               }
         }
-        onDrop={handleFolderDrop}
-        onDragStart={folder.is_music_root ? undefined : handleDirectoryDragStart}
       />
     ) : (
       <FolderItem
@@ -1263,8 +1145,6 @@ const DirectoryPage: React.FC = () => {
                   });
               }
         }
-        onDrop={handleFolderDrop}
-        onDragStart={folder.is_music_root ? undefined : handleDirectoryDragStart}
       />
     );
   const renderFile = (file: (typeof formattedFiles)[number]) =>
@@ -1308,7 +1188,6 @@ const DirectoryPage: React.FC = () => {
               itemType: 'file',
             });
         }}
-        onDragStart={handleFileDragStart}
       />
     ) : (
       <FileItem
@@ -1358,7 +1237,6 @@ const DirectoryPage: React.FC = () => {
               itemType: 'file',
             });
         }}
-        onDragStart={handleFileDragStart}
       />
     );
 
@@ -1376,6 +1254,20 @@ const DirectoryPage: React.FC = () => {
         selected={selection.selected.has(key)}
         focused={selection.focused === key}
         viewMode={mode}
+        dropId={kind === 'directory' ? itemId : undefined}
+        onPointerDown={(event) => {
+          if (batchBusy || batchModal) return;
+          const target = event.target as HTMLElement;
+          if (!target.closest('a, [data-explorer-open]') || target.closest('button')) return;
+          const item = explorerItems.find((candidate) => explorerKey(candidate) === key);
+          if (item && canMoveItem(item)) {
+            startDrag(
+              event,
+              [item],
+              (entries, destination) => void mutateSelected('move', destination, entries),
+            );
+          }
+        }}
       >
         {content}
       </ExplorerSelectionItem>
@@ -1424,12 +1316,23 @@ const DirectoryPage: React.FC = () => {
       outcome.errors.size ? 'error' : 'success',
       completed.length ? 'Отменить' : undefined,
       completed.length ? undo : undefined,
+      true,
     );
     if (activeScope.current === scope) setBatchBusy(false);
   }
 
   const explorerActions = (
     <ExplorerActions
+      onGroupDrag={
+        canMoveSelected
+          ? (event) =>
+              startDrag(
+                event,
+                selectedItems,
+                (entries, destination) => void mutateSelected('move', destination, entries),
+              )
+          : undefined
+      }
       count={selectedItems.length}
       total={explorerKeys.length}
       busy={batchBusy}
@@ -1590,6 +1493,18 @@ const DirectoryPage: React.FC = () => {
           </div>
         </div>
       </div>
+      {dragPreview && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed z-[55] max-w-48 truncate rounded-theme border border-theme bg-theme-secondary px-3 py-2 text-sm text-theme-primary shadow-theme-dropdown"
+          style={{
+            left: Math.min(dragPreview.x + 12, window.innerWidth - 200),
+            top: Math.max(0, dragPreview.y - 38),
+          }}
+        >
+          {dragPreview.label}
+        </div>
+      )}
       {!isEmpty && explorerActions}
       <div className="mt-3">
         {isEmpty ? (

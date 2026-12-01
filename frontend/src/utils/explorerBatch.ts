@@ -11,17 +11,10 @@ export type ExplorerEntry = {
 
 export const explorerKey = (item: ExplorerEntry) => item.kind + ':' + item.id;
 
-export function getExplorerDragGroup(
-  dragged: Pick<ExplorerEntry, 'kind' | 'id'>,
-  selected: ExplorerEntry[],
-) {
-  return selected.length > 1 &&
-    selected.some((item) => item.kind === dragged.kind && item.id === dragged.id)
-    ? selected
-    : [];
-}
-
-type BatchAction = { kind: 'move'; destination: string } | { kind: 'trash' } | { kind: 'restore' };
+type BatchAction =
+  | { kind: 'move'; destination: string; restoreNames?: boolean }
+  | { kind: 'trash' }
+  | { kind: 'restore' };
 
 export async function collectExplorerBatch(
   entries: ExplorerEntry[],
@@ -54,7 +47,10 @@ export function runExplorerBatch(token: string, entries: ExplorerEntry[], action
   return collectExplorerBatch(entries, (item) => {
     if (action.kind === 'move') {
       return item.kind === 'file'
-        ? moveFile(token, item.id, action.destination)
+        ? moveFile(token, item.id, action.destination, {
+            renameOnConflict: true,
+            filename: action.restoreNames ? item.name : undefined,
+          })
         : updateDirectory(token, item.id, { parent_id: action.destination });
     }
     if (action.kind === 'restore') {

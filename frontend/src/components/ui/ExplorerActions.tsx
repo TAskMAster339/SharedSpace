@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Download,
+  GripVertical,
   Link2Off,
   ListChecks,
   Move,
@@ -44,6 +45,7 @@ export function ExplorerActions({
   actions,
   menu,
   closeMenu,
+  onGroupDrag,
 }: {
   count: number;
   total: number;
@@ -53,6 +55,7 @@ export function ExplorerActions({
   actions: ExplorerAction[];
   menu?: MenuPoint;
   closeMenu: () => void;
+  onGroupDrag?: React.PointerEventHandler<HTMLButtonElement>;
 }) {
   const [mobileMenu, setMobileMenu] = useState<MenuPoint>();
   const position = menu ?? mobileMenu;
@@ -68,6 +71,7 @@ export function ExplorerActions({
       {total > 0 && (
         <div
           data-explorer-toolbar
+          data-explorer-toolbar-active={count > 0 || undefined}
           className={cn(
             'grid',
             count > 0 &&
@@ -96,6 +100,20 @@ export function ExplorerActions({
             className="col-start-1 row-start-1 flex items-center gap-1 transition-opacity md:flex-wrap duration-200 motion-reduce:transition-none"
             style={{ opacity: count > 0 ? 1 : 0, visibility: count > 0 ? 'visible' : 'hidden' }}
           >
+            {onGroupDrag && count > 1 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="hidden min-h-11 cursor-grab items-center active:cursor-grabbing md:inline-flex"
+                aria-label="Переместить выделенную группу"
+                title="Перетащить выделенную группу или открыть выбор папки"
+                disabled={busy}
+                onPointerDown={onGroupDrag}
+                onClick={actions.find((action) => action.kind === 'move')?.run}
+              >
+                <GripVertical size={18} aria-hidden="true" />
+              </Button>
+            )}
             <span
               className="mr-auto whitespace-nowrap pl-3 pr-1 text-sm tabular-nums text-theme-primary md:mr-0 md:px-2"
               aria-live="polite"
@@ -178,7 +196,7 @@ export function ExplorerActions({
               disabled={busy || action.disabled}
               className={cn(
                 'group flex w-full items-center gap-3 px-4 py-3.5 text-left text-base transition-colors hover:bg-theme-hover disabled:opacity-50 sm:px-3 sm:py-2 sm:text-sm',
-                action.danger ? 'text-danger' : 'text-theme-secondary',
+                'text-theme-secondary focus-visible:bg-theme-hover',
               )}
               onClick={() => {
                 dismiss();
@@ -188,7 +206,14 @@ export function ExplorerActions({
               <Icon
                 size={18}
                 aria-hidden="true"
-                className={action.danger ? '' : 'group-hover:text-brand'}
+                className={cn(
+                  'transition-colors',
+                  action.danger || action.kind === 'unlink'
+                    ? 'group-hover:text-red-500 group-focus-visible:text-red-500'
+                    : action.kind === 'favorite' || action.kind === 'unfavorite'
+                      ? 'group-hover:text-yellow-400 group-focus-visible:text-yellow-400'
+                      : 'group-hover:text-brand group-focus-visible:text-brand',
+                )}
               />
               {action.label}
             </button>

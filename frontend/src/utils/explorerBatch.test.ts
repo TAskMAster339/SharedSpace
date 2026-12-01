@@ -1,6 +1,6 @@
 import { restoreDirectory, softDeleteDirectory, updateDirectory } from '../api/directories';
 import { moveFile, restoreFile, softDeleteFile } from '../api/files';
-import { getExplorerDragGroup, runExplorerBatch, type ExplorerEntry } from './explorerBatch';
+import { runExplorerBatch, type ExplorerEntry } from './explorerBatch';
 
 jest.mock('../api/directories', () => ({
   restoreDirectory: jest.fn(),
@@ -26,8 +26,8 @@ test('moves files and folders to the same destination and continues past a confl
 
   expect(result.errors.get('Conflict')).toBe(1);
   expect(updateDirectory).toHaveBeenCalledWith('token', 'same-id', { parent_id: 'target' });
-  expect(moveFile).toHaveBeenCalledWith('token', 'same-id', 'target');
-  expect(moveFile).toHaveBeenCalledWith('token', 'last-file', 'target');
+  expect(moveFile).toHaveBeenCalledWith('token', 'same-id', 'target', { renameOnConflict: true });
+  expect(moveFile).toHaveBeenCalledWith('token', 'last-file', 'target', { renameOnConflict: true });
   expect([...result.succeeded]).toEqual(['file:same-id', 'file:last-file']);
 });
 
@@ -39,25 +39,6 @@ test('uses the trash endpoints and reports the entries that succeeded', async ()
   expect(softDeleteDirectory).toHaveBeenCalledWith('token', 'same-id');
   expect(softDeleteFile).toHaveBeenCalledWith('token', 'last-file');
   expect([...result.succeeded]).toEqual(['directory:same-id', 'file:last-file']);
-});
-
-test('dragging a selected file moves the whole selection to the drop target', async () => {
-  const group = getExplorerDragGroup({ kind: 'file', id: 'same-id' }, entries);
-  const result = await runExplorerBatch('token', group, {
-    kind: 'move',
-    destination: 'drop-target',
-  });
-
-  expect(updateDirectory).toHaveBeenCalledWith('token', 'same-id', { parent_id: 'drop-target' });
-  expect(moveFile).toHaveBeenCalledWith('token', 'same-id', 'drop-target');
-  expect(moveFile).toHaveBeenCalledWith('token', 'last-file', 'drop-target');
-  expect([...result.succeeded]).toEqual(['directory:same-id', 'file:same-id', 'file:last-file']);
-});
-
-test('dragging an unselected file does not move the selection', () => {
-  expect(getExplorerDragGroup({ kind: 'file', id: 'same-id' }, [entries[0], entries[2]])).toEqual(
-    [],
-  );
 });
 
 test('restores only the entries that made it to the trash', async () => {
@@ -73,4 +54,16 @@ test('restores only the entries that made it to the trash', async () => {
   expect(restoreFile).toHaveBeenCalledWith('token', 'last-file');
   expect(restoreFile).not.toHaveBeenCalledWith('token', 'same-id');
   expect(result.errors.size).toBe(0);
+});
+
+test('uses the original filename when reversing a move', async () => {
+  await runExplorerBatch('token', [entries[1]], {
+    kind: 'move',
+    destination: 'source',
+    restoreNames: true,
+  });
+  expect(moveFile).toHaveBeenCalledWith('token', 'same-id', 'source', {
+    renameOnConflict: true,
+    filename: 'File.txt',
+  });
 });

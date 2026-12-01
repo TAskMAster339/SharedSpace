@@ -2,6 +2,7 @@ import React from 'react';
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Toast } from './Toast';
+import { useToastStore } from '../../hooks/useToast';
 
 test('a queue notification stays visible until it is dismissed', () => {
   jest.useFakeTimers();
@@ -18,4 +19,22 @@ test('a queue notification stays visible until it is dismissed', () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('keeps the most recent batch action available after its notification expires', () => {
+  const store = useToastStore.getState();
+  const first = jest.fn();
+  const latest = jest.fn();
+  const firstId = store.showToast('Сначала', 'success', 'Отменить', first, true);
+  const latestId = store.showToast('Группа', 'success', 'Отменить', latest, true);
+  store.removeToast(firstId);
+  store.removeToast(latestId);
+
+  const retained = useToastStore.getState().lastUndo;
+  expect(retained?.id).toBe(latestId);
+  if (retained) store.runAction(retained);
+
+  expect(latest).toHaveBeenCalledTimes(1);
+  expect(first).not.toHaveBeenCalled();
+  expect(useToastStore.getState().lastUndo).toBeUndefined();
 });

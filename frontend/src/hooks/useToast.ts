@@ -3,11 +3,15 @@ import { ToastVariant, ToastItem } from '../components/ui/ToastContainer';
 
 interface ToastStore {
   toasts: ToastItem[];
+  lastUndo?: ToastItem;
+  runAction: (toast: ToastItem) => void;
+  dismissToast: (id: string) => void;
   showToast: (
     message: string,
     variant?: ToastVariant,
     actionLabel?: string,
     onAction?: () => void,
+    retainUndo?: boolean,
   ) => string;
   updateToast: (id: string, patch: Partial<Omit<ToastItem, 'id'>>) => void;
   removeToast: (id: string) => void;
@@ -19,12 +23,14 @@ interface ToastStore {
   setToastMobileBottomPx: (px: number) => void;
 }
 
-export const useToastStore = create<ToastStore>((set) => ({
+export const useToastStore = create<ToastStore>((set, get) => ({
   toasts: [],
-  showToast: (message, variant = 'success', actionLabel?, onAction?) => {
+  showToast: (message, variant = 'success', actionLabel?, onAction?, retainUndo?) => {
     const id = Date.now().toString() + Math.random().toString(36).slice(2);
+    const toast = { id, message, variant, actionLabel, onAction };
     set((state) => ({
-      toasts: [...state.toasts, { id, message, variant, actionLabel, onAction }],
+      toasts: [...state.toasts, toast],
+      lastUndo: retainUndo && onAction ? toast : state.lastUndo,
     }));
     return id;
   },
@@ -37,6 +43,14 @@ export const useToastStore = create<ToastStore>((set) => ({
     set((state) => ({
       toasts: state.toasts.filter((toast) => toast.id !== id),
     }));
+  },
+  dismissToast: (id) => {
+    get().removeToast(id);
+    if (get().lastUndo?.id === id) set({ lastUndo: undefined });
+  },
+  runAction: (toast) => {
+    get().dismissToast(toast.id);
+    toast.onAction?.();
   },
   toastDesktopBottomPx: 16,
   toastDesktopTopOffsetPx: 0,

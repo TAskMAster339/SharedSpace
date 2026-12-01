@@ -220,7 +220,7 @@ export const MoveFileModal: React.FC<MoveFileModalProps> = ({
       } else if (itemType === 'directory') {
         await updateDirectory(accessToken, fileId, { parent_id: selectedDirectoryId });
       } else {
-        await moveFile(accessToken, fileId, selectedDirectoryId);
+        await moveFile(accessToken, fileId, selectedDirectoryId, { renameOnConflict: true });
       }
       if (!batch) onMoveComplete?.(fileId, fileName, currentDirectoryId);
       onClose();

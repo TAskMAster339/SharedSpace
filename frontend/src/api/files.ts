@@ -304,25 +304,22 @@ export function renameFile(
   });
 }
 
-export const moveFile = async (
+export function moveFile(
   accessToken: string,
   fileId: string,
   parentId: string,
-): Promise<void> => {
-  const response = await fetch(`${API_BASE_URL}/files/${fileId}`, {
+  options?: { renameOnConflict: boolean; filename?: string },
+): Promise<void> {
+  return apiRequest<void>(`/files/${fileId}`, {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({ parent_id: parentId }),
+    token: accessToken,
+    body: JSON.stringify({
+      parent_id: parentId,
+      filename: options?.filename,
+      rename_on_conflict: options?.renameOnConflict,
+    }),
   });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || 'Не удалось переместить файл');
-  }
-};
+}
 
 export interface ConvertRequest {
   target_format: string;

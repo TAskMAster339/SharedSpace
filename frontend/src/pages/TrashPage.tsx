@@ -4,8 +4,12 @@ import { Trash2, Folder, RotateCcw, MoreVertical, List, LayoutGrid } from 'lucid
 import { useAuthStore } from '../store/authStore';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { getTrashList, clearAllTrash, TrashItem, TrashPaginationParams } from '../api/trash';
-import { restoreFile, permanentDeleteFile } from '../api/files';
-import { restoreDirectory, permanentDeleteDirectory } from '../api/directories';
+import { restoreFile, permanentDeleteFile, softDeleteFile } from '../api/files';
+import {
+  restoreDirectory,
+  permanentDeleteDirectory,
+  softDeleteDirectory,
+} from '../api/directories';
 import { ApiError } from '../api/client';
 import { FilePreview } from '../components/ui/FilePreview';
 import { resolveFileIconType } from '../utils/fileType';
@@ -27,6 +31,7 @@ const GAP = 4;
 
 const TrashPage: React.FC = () => {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const userId = useAuthStore((state) => state.user?.id);
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const [items, setItems] = useState<TrashItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -284,7 +289,11 @@ const TrashPage: React.FC = () => {
   );
 
   return (
-    <div className="flex flex-col flex-1 space-y-6" onContextMenu={handlePageContextMenu}>
+    <div
+      data-explorer-page
+      className="flex flex-col flex-1 space-y-6"
+      onContextMenu={handlePageContextMenu}
+    >
       <SEOHead title="Корзина" description="Удалённые файлы и папки." />
       <div className="flex items-start justify-between gap-4">
         <div>
@@ -327,6 +336,24 @@ const TrashPage: React.FC = () => {
               kind: 'restore',
               label: 'Восстановить',
               run: (keys) => changeSelectedTrash(keys, false),
+              undo: async (keys) => {
+                const auth = useAuthStore.getState();
+                if (!auth.accessToken || auth.user?.id !== userId) return [];
+                const token = auth.accessToken;
+                const reversed = await runSelection(
+                  items.filter((item) => keys.includes(trashKey(item))),
+                  trashKey,
+                  (item) =>
+                    item.type === 'directory'
+                      ? softDeleteDirectory(token, item.id)
+                      : softDeleteFile(token, item.id),
+                );
+                if (reversed.length) {
+                  await loadTrash({ files_limit: PAGE_LIMIT, dirs_limit: PAGE_LIMIT });
+                  void refreshUser();
+                }
+                return reversed;
+              },
             },
             {
               kind: 'trash',

@@ -99,7 +99,7 @@ export function ExplorerSurface({
   const touchTimer = useRef<number | undefined>(undefined);
   const touchClick = useRef(false);
   const held = useRef(false);
-  const start = useRef<Point | undefined>(undefined);
+  const surface = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);
   const [box, setBox] = useState<Box>();
 
@@ -110,8 +110,85 @@ export function ExplorerSurface({
 
   useEffect(() => () => window.clearTimeout(touchTimer.current), []);
 
+  const marquee = useRef({ onClear, onSelectBox, disabled });
+  marquee.current = { onClear, onSelectBox, disabled };
+
+  useEffect(() => {
+    const root = surface.current;
+    if (!root) return;
+    const workspace = root.closest<HTMLElement>('[data-explorer-workspace]') ?? root;
+    let origin: (Point & { pointerId: number }) | undefined;
+
+    function pointerDown(event: PointerEvent) {
+      if (event.pointerType !== 'mouse' || isTouchEvent(event)) return;
+      dragged.current = false;
+      if (
+        marquee.current.disabled ||
+        event.button !== 0 ||
+        !isBackground(workspace, event.target!)
+      ) {
+        return;
+      }
+      origin = { x: event.clientX, y: event.clientY + window.scrollY, pointerId: event.pointerId };
+      event.preventDefault();
+    }
+
+    function pointerMove(event: PointerEvent) {
+      if (!origin || origin.pointerId !== event.pointerId) return;
+      const y = origin.y - window.scrollY;
+      if (!dragged.current && Math.hypot(event.clientX - origin.x, event.clientY - y) < 5) {
+        return;
+      }
+      dragged.current = true;
+      const left = Math.min(origin.x, event.clientX);
+      const top = Math.min(y, event.clientY);
+      const width = Math.abs(origin.x - event.clientX);
+      const height = Math.abs(y - event.clientY);
+      setBox({ left, top, width, height });
+      const hits = Array.from(root!.querySelectorAll<HTMLElement>('[data-explorer-item]'))
+        .filter((item) => {
+          const rect = item.getBoundingClientRect();
+          return (
+            rect.left <= left + width &&
+            rect.right >= left &&
+            rect.top <= top + height &&
+            rect.bottom >= top
+          );
+        })
+        .map((item) => item.dataset.explorerItem!);
+      marquee.current.onSelectBox(hits);
+    }
+
+    function cancel() {
+      origin = undefined;
+      setBox(undefined);
+    }
+
+    function pointerUp(event: PointerEvent) {
+      if (!origin || origin.pointerId !== event.pointerId) return;
+      cancel();
+      if (!dragged.current) marquee.current.onClear();
+      root!.focus({ preventScroll: true });
+    }
+
+    workspace.addEventListener('pointerdown', pointerDown, true);
+    window.addEventListener('pointermove', pointerMove);
+    window.addEventListener('pointerup', pointerUp);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancel);
+    return () => {
+      workspace.removeEventListener('pointerdown', pointerDown, true);
+      window.removeEventListener('pointermove', pointerMove);
+      window.removeEventListener('pointerup', pointerUp);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
+    };
+  }, []);
+
   return (
     <div
+      ref={surface}
+      data-explorer-root
       className="relative flex flex-1 flex-col focus:outline-none [-webkit-touch-callout:none]"
       data-explorer-selecting={hasSelection || undefined}
       tabIndex={disabled ? undefined : -1}
@@ -129,16 +206,6 @@ export function ExplorerSurface({
         }
         if (disabled) return;
         const key = itemKey(event.target);
-        if (
-          event.pointerType === 'mouse' &&
-          !isTouchEvent(event.nativeEvent) &&
-          event.button === 0 &&
-          isBackground(event.currentTarget, event.target)
-        ) {
-          start.current = { x: event.clientX, y: event.clientY };
-          event.preventDefault();
-          event.currentTarget.setPointerCapture?.(event.pointerId);
-        }
         const menuTrigger = (event.target as HTMLElement).closest('[data-explorer-item-menu]');
         if (event.pointerType !== 'touch' || !key || (!itemLink(event.target) && !menuTrigger)) {
           return;
@@ -153,49 +220,9 @@ export function ExplorerSurface({
       onPointerMove={(event) => {
         const touch = touchStart.current;
         if (touch && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 8) stopHold();
-        const origin = start.current;
-        if (!origin) return;
-        if (
-          !dragged.current &&
-          Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < 5
-        ) {
-          return;
-        }
-        dragged.current = true;
-        const left = Math.min(origin.x, event.clientX);
-        const top = Math.min(origin.y, event.clientY);
-        const width = Math.abs(origin.x - event.clientX);
-        const height = Math.abs(origin.y - event.clientY);
-        setBox({ left, top, width, height });
-        const hits = Array.from(
-          event.currentTarget.querySelectorAll<HTMLElement>('[data-explorer-item]'),
-        )
-          .filter((item) => {
-            const rect = item.getBoundingClientRect();
-            return (
-              rect.left <= left + width &&
-              rect.right >= left &&
-              rect.top <= top + height &&
-              rect.bottom >= top
-            );
-          })
-          .map((item) => item.dataset.explorerItem!);
-        onSelectBox(hits);
       }}
-      onPointerUp={(event) => {
-        stopHold();
-        if (!start.current) return;
-        start.current = undefined;
-        setBox(undefined);
-        if (!dragged.current) onClear();
-        event.currentTarget.focus({ preventScroll: true });
-      }}
-      onPointerCancel={() => {
-        stopHold();
-        start.current = undefined;
-        dragged.current = false;
-        setBox(undefined);
-      }}
+      onPointerUp={stopHold}
+      onPointerCancel={stopHold}
       onContextMenuCapture={(event) => {
         if (!event.currentTarget.contains(event.target as Node)) return;
         const touch = isTouchEvent(event.nativeEvent) || touchClick.current;
@@ -324,20 +351,6 @@ export function ExplorerSurface({
         }
       }}
     >
-      {!disabled && (
-        <>
-          <div
-            aria-hidden
-            data-explorer-background
-            className="absolute inset-y-0 right-full w-screen"
-          />
-          <div
-            aria-hidden
-            data-explorer-background
-            className="absolute inset-y-0 left-full w-screen"
-          />
-        </>
-      )}
       {children}
       {box && (
         <div

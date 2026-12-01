@@ -9,6 +9,8 @@ interface ToastProps {
   variant?: ToastVariant;
   duration?: number;
   onClose: () => void;
+  onDismiss?: () => void;
+  persistent?: boolean;
   actionLabel?: string;
   onAction?: () => void;
 }
@@ -18,6 +20,8 @@ export const Toast: React.FC<ToastProps> = ({
   variant = 'success',
   duration = 5000,
   onClose,
+  onDismiss,
+  persistent: keepVisible,
   actionLabel,
   onAction,
 }) => {
@@ -26,7 +30,7 @@ export const Toast: React.FC<ToastProps> = ({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  const persistent = variant === 'pending';
+  const persistent = keepVisible || variant === 'pending';
 
   useEffect(() => {
     if (persistent || !isVisible) return;
@@ -127,7 +131,10 @@ export const Toast: React.FC<ToastProps> = ({
       <button
         type="button"
         aria-label="Закрыть уведомление"
-        onClick={() => setIsVisible(false)}
+        onClick={() => {
+          if (onDismiss) onDismiss();
+          else setIsVisible(false);
+        }}
         className={cn(
           'shrink-0 text-theme-muted hover:text-theme-primary transition-colors focus-visible:ring-2 focus-visible:ring-brand rounded-theme',
           persistent && 'grid min-h-11 min-w-11 place-items-center',

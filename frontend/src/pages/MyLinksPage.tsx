@@ -274,7 +274,11 @@ const MyLinksPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="flex flex-col flex-1 space-y-6" onContextMenu={handlePageContextMenu}>
+    <div
+      data-explorer-page
+      className="flex flex-col flex-1 space-y-6"
+      onContextMenu={handlePageContextMenu}
+    >
       <SEOHead
         title="Мои ссылки"
         description="Файлы и папки, на которые созданы публичные ссылки."
