@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"sharedspace/internal/access"
@@ -424,6 +425,10 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 
 	updated, err := s.repo.MoveFile(ctx, tx, fileID, targetParent, req.Filename)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23514" && pgErr.ConstraintName == "files_photo_content" {
+			return FileMetadataResponse{}, apperror.Validation("в папку «Картинки» можно перемещать только изображения JPEG, PNG, GIF и WebP")
+		}
 		return FileMetadataResponse{}, apperror.WrapInternal("перемещение файла", err)
 	}
 	if verifiedAudio.MIME != "" && updated.ObjectKey != file.ObjectKey {

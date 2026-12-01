@@ -76,7 +76,7 @@ curl -fsS -X POST "http://localhost:8080/api/v1/s/${SHARE_TOKEN}/preview-session
 
 При загрузке `POST /api/v1/files` сервер подбирает свободное имя в целевой папке. Например, при повторной загрузке `отчёт.pdf` ответ содержит `files[].filename: "отчёт (2).pdf"`.
 
-При переносе `PATCH /api/v1/files/{id}` передайте `rename_on_conflict: true`, чтобы сервер подобрал свободное имя. Ответ `200` содержит фактическое имя в `filename` и целевую папку в `directory_id`. Без параметра конфликт имени возвращает `409`.
+При переносе `PATCH /api/v1/files/{id}` передайте `rename_on_conflict: true`, чтобы сервер подобрал свободное имя. Ответ `200` содержит фактическое имя в `filename` и целевую папку в `directory_id`. Без параметра конфликт имени возвращает `409`. При переносе файла неподдерживаемого типа в папку «Картинки» API возвращает `400` с кодом `validation`. Такие папки принимают изображения JPEG, PNG, GIF и WebP.
 
 ```bash
 curl -fsS -X PATCH "http://localhost:8080/api/v1/files/${FILE_ID}" \

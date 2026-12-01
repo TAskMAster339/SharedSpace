@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +33,7 @@ type mockRepo struct {
 	fileErr    error
 	softErr    error
 	restoreErr error
+	moveErr    error
 	hardErr    error
 
 	conv        conversionRecord
@@ -203,7 +205,7 @@ func (m *mockRepo) SoftDeleteFile(_ context.Context, _ dbTX, _ string, _ time.Ti
 func (m *mockRepo) RestoreFile(_ context.Context, _ dbTX, _ string) error    { return m.restoreErr }
 func (m *mockRepo) HardDeleteFile(_ context.Context, _ dbTX, _ string) error { return m.hardErr }
 func (m *mockRepo) MoveFile(_ context.Context, _ dbTX, _, _ string, _ *string) (fileRecord, error) {
-	return fileRecord{}, nil
+	return fileRecord{}, m.moveErr
 }
 func (m *mockRepo) FindByFilenameAndDirectory(_ context.Context, _ dbTX, name, _ string, _ ...string) (fileRecord, error) {
 	if m.filenames[name] {
@@ -236,6 +238,25 @@ func newTestService(repo RepositoryInterface, storage StorageClient) *Service {
 		tmpStorage:    storage,
 		accessChecker: &mockAccessChecker{canFn: func(_ context.Context, _, _ string, _ access.Action) (bool, error) { return true, nil }},
 		shareLinkRepo: sharelinks.NewRepository(),
+	}
+}
+
+func TestServiceUpdateReportsPhotoFolderContentRestriction(t *testing.T) {
+	destination := "photos"
+	svc := newTestService(&mockRepo{
+		file: fileRecord{ID: "spreadsheet", DirectoryID: "source"},
+		dir:  directoryRecord{ID: destination, Purpose: "image"},
+		moveErr: fmt.Errorf("update: %w", &pgconn.PgError{
+			Code: "23514", ConstraintName: "files_photo_content",
+		}),
+	}, &mockStorage{})
+
+	_, err := svc.Update(context.Background(), "owner", "spreadsheet", UpdateFileRequest{
+		ParentID: &destination, RenameOnConflict: true,
+	})
+	apiErr, ok := apperror.From(err)
+	if !ok || apiErr.Status() != http.StatusBadRequest || !strings.Contains(apiErr.Error(), "JPEG, PNG, GIF и WebP") {
+		t.Fatalf("expected photo-folder validation error, got %v", err)
 	}
 }
 
