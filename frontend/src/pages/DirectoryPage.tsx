@@ -1,3 +1,8 @@
+import {
+  DirectorySortHeaders,
+  DirectorySortMenu,
+  DirectorySortState,
+} from '../components/ui/DirectorySort';
 import { PhotoGallery } from '../components/ui/PhotoGallery';
 import { addFavorite, removeFavorite } from '../api/favorites';
 import { useFavoritesStore } from '../store/favoritesStore';
@@ -88,6 +93,7 @@ import { useFavorites } from '../hooks/useFavorites';
 import { useToastStore } from '../hooks/useToast';
 import SEOHead from '../components/SEOHead';
 import { resolveFileIconType } from '../utils/fileType';
+import { cn } from '../utils/cn';
 
 interface BreadcrumbItem {
   id: string;
@@ -95,6 +101,8 @@ interface BreadcrumbItem {
   isRoot?: boolean;
   isShared?: boolean;
 }
+
+const DEFAULT_SORT: DirectorySortState = { field: null, order: 'asc' };
 
 const DirectoryPage: React.FC = () => {
   const { startDrag, preview: dragPreview } = useExplorerDrag();
@@ -104,7 +112,8 @@ const DirectoryPage: React.FC = () => {
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const refreshUser = useAuthStore((s) => s.refreshUser);
-  const { personalStorageId, currentSection, setCurrentSection } = useDirectoryStore();
+  const { personalStorageId, currentSection, setCurrentSection, directorySorts, setDirectorySort } =
+    useDirectoryStore();
   const { isShared: checkIsShared, isLoading: isLoadingShared } = useSharedDirectories();
   const { setTargetDirectoryId, setOnUploadComplete } = useDragDropStore();
 
@@ -114,6 +123,16 @@ const DirectoryPage: React.FC = () => {
   const [directoryInfo, setDirectoryInfo] = useState<Directory | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const sortDirectoryId = id === 'personal' ? personalStorageId : id;
+  const sort = (sortDirectoryId && directorySorts[sortDirectoryId]) || DEFAULT_SORT;
+  const sortParams = useMemo<DirectoryPaginationParams>(
+    () => (sort.field ? { sort_by: sort.field, order: sort.order } : {}),
+    [sort.field, sort.order],
+  );
+  const loadVersion = useRef(0);
+  const directoryRequest = useRef<AbortController | null>(null);
+  const moreRequests = useRef(new Set<AbortController>());
+  const [isSorting, setIsSorting] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     return (localStorage.getItem('directoryViewMode') as ViewMode) || 'grid';
   });
@@ -229,6 +248,14 @@ const DirectoryPage: React.FC = () => {
   const loadDirectory = useCallback(
     async (dirId: string, skipLoading = false) => {
       if (!accessToken || !dirId) return;
+      const version = ++loadVersion.current;
+      directoryRequest.current?.abort();
+      moreRequests.current.forEach((request) => request.abort());
+      moreRequests.current.clear();
+      const controller = new AbortController();
+      directoryRequest.current = controller;
+      setIsLoadingMoreDirs(false);
+      setIsLoadingMoreFiles(false);
 
       setTargetDirectoryId(dirId);
 
@@ -238,16 +265,19 @@ const DirectoryPage: React.FC = () => {
       setError(null);
 
       try {
+        const targetSort = directorySorts[dirId] || DEFAULT_SORT;
         const pagination: DirectoryPaginationParams = {
           files_limit: PAGE_LIMIT,
           dirs_limit: PAGE_LIMIT,
+          ...(targetSort.field ? { sort_by: targetSort.field, order: targetSort.order } : {}),
         };
 
         const [info, contents] = await Promise.all([
-          getDirectoryById(accessToken, dirId),
-          getDirectoryContents(accessToken, dirId, pagination),
+          getDirectoryById(accessToken, dirId, controller.signal),
+          getDirectoryContents(accessToken, dirId, pagination, controller.signal),
         ]);
 
+        if (version !== loadVersion.current) return;
         setDirectoryInfo(info);
         setDirectoryContents(contents);
         setAllSubdirectories(contents.subdirectories);
@@ -275,6 +305,7 @@ const DirectoryPage: React.FC = () => {
           console.debug('Breadcrumbs loading failed, continuing with page render');
         }
       } catch (err) {
+        if (version !== loadVersion.current || controller.signal.aborted) return;
         console.error('Failed to load directory:', err);
         const notFound = err instanceof ApiError && err.status === 404;
         if (notFound) {
@@ -283,13 +314,15 @@ const DirectoryPage: React.FC = () => {
           setError('Не удалось загрузить содержимое директории');
         }
       } finally {
-        if (!skipLoading) {
-          setIsLoading(false);
+        if (version === loadVersion.current) {
+          setIsSorting(false);
+          if (!skipLoading) setIsLoading(false);
         }
       }
     },
     [
       accessToken,
+      directorySorts,
       navigate,
       loadBreadcrumbs,
       setTargetDirectoryId,
@@ -298,6 +331,36 @@ const DirectoryPage: React.FC = () => {
       setCurrentSection,
     ],
   );
+
+  const sortKey = `${sort.field || 'default'}:${sort.order}`;
+  const previousSort = useRef(sortKey);
+  useEffect(() => {
+    // Route navigation loads the destination below; never re-sort the previous folder.
+    if (sortDirectoryId !== actualId) {
+      previousSort.current = sortKey;
+      return;
+    }
+    if (previousSort.current === sortKey) return;
+    previousSort.current = sortKey;
+    if (actualId) void loadDirectory(actualId, true);
+  }, [sortKey, sortDirectoryId, actualId, loadDirectory]);
+  useEffect(
+    () => () => {
+      directoryRequest.current?.abort();
+      moreRequests.current.forEach((request) => request.abort());
+    },
+    [],
+  );
+  const changeSort = (value: DirectorySortState) => {
+    if (!sortDirectoryId || (value.field === sort.field && value.order === sort.order)) return;
+    ++loadVersion.current;
+    setIsSorting(true);
+    setHasMoreDirs(false);
+    setHasMoreFiles(false);
+    setDirsCursor(undefined);
+    setFilesCursor(undefined);
+    setDirectorySort(sortDirectoryId, value);
+  };
 
   // --- Обработчик навигации по breadcrumbs ---
   // Просто переходим на URL — Effect 2 подхватит и загрузит директорию
@@ -446,7 +509,8 @@ const DirectoryPage: React.FC = () => {
       id: f.id,
       name: f.filename,
       coverUrl: f.cover_url,
-      date: formatDate(f.created_at),
+      date: formatDate(f.updated_at),
+      dates: { createdAt: f.created_at, updatedAt: f.updated_at },
       size: formatFileSize(f.size),
       type: resolveFileIconType(f.mime_type, f.extension),
       isFavorite: isFavorite(f.id),
@@ -630,40 +694,74 @@ const DirectoryPage: React.FC = () => {
   );
 
   const loadMoreDirs = useCallback(() => {
-    if (!accessToken || !actualId || !dirsCursor || isLoadingMoreDirs) return;
+    if (!accessToken || !actualId || !dirsCursor || isLoadingMoreDirs || isSorting) return;
+    const version = loadVersion.current;
+    const controller = new AbortController();
+    moreRequests.current.add(controller);
     setIsLoadingMoreDirs(true);
-    getDirectoryContents(accessToken, actualId, {
-      dirs_limit: PAGE_LIMIT,
-      dirs_cursor: dirsCursor,
-    })
+    getDirectoryContents(
+      accessToken,
+      actualId,
+      {
+        ...sortParams,
+        dirs_limit: PAGE_LIMIT,
+        dirs_cursor: dirsCursor,
+      },
+      controller.signal,
+    )
       .then((c) => {
-        setAllSubdirectories((p) => [...p, ...c.subdirectories]);
+        if (version !== loadVersion.current) return false;
+        setAllSubdirectories((p) => [
+          ...p,
+          ...c.subdirectories.filter((item) => !p.some((old) => old.id === item.id)),
+        ]);
         setDirsCursor(c.next_dirs_cursor);
         setHasMoreDirs(!!c.next_dirs_cursor);
       })
-      .catch((e) => console.error('loadMoreDirs', e))
-      .finally(() => setIsLoadingMoreDirs(false));
-  }, [accessToken, actualId, dirsCursor, isLoadingMoreDirs]);
+      .catch((e) => {
+        if (!controller.signal.aborted) console.error('loadMoreDirs', e);
+      })
+      .finally(() => {
+        moreRequests.current.delete(controller);
+        if (version === loadVersion.current) setIsLoadingMoreDirs(false);
+      });
+  }, [accessToken, actualId, dirsCursor, isLoadingMoreDirs, isSorting, sortParams]);
 
   const loadMoreFiles = useCallback(async () => {
-    if (!accessToken || !actualId || !filesCursor || isLoadingMoreFiles) return false;
+    if (!accessToken || !actualId || !filesCursor || isLoadingMoreFiles || isSorting) return false;
+    const version = loadVersion.current;
+    const controller = new AbortController();
+    moreRequests.current.add(controller);
     setIsLoadingMoreFiles(true);
-    return getDirectoryContents(accessToken, actualId, {
-      files_limit: PAGE_LIMIT,
-      files_cursor: filesCursor,
-    })
+    return getDirectoryContents(
+      accessToken,
+      actualId,
+      {
+        ...sortParams,
+        files_limit: PAGE_LIMIT,
+        files_cursor: filesCursor,
+      },
+      controller.signal,
+    )
       .then((c) => {
-        setAllFiles((p) => [...p, ...c.files]);
+        if (version !== loadVersion.current) return false;
+        setAllFiles((p) => [
+          ...p,
+          ...c.files.filter((item) => !p.some((old) => old.id === item.id)),
+        ]);
         setFilesCursor(c.next_files_cursor);
         setHasMoreFiles(!!c.next_files_cursor);
         return true;
       })
       .catch((e) => {
-        console.error('loadMoreFiles', e);
+        if (!controller.signal.aborted) console.error('loadMoreFiles', e);
         return false;
       })
-      .finally(() => setIsLoadingMoreFiles(false));
-  }, [accessToken, actualId, filesCursor, isLoadingMoreFiles]);
+      .finally(() => {
+        moreRequests.current.delete(controller);
+        if (version === loadVersion.current) setIsLoadingMoreFiles(false);
+      });
+  }, [accessToken, actualId, filesCursor, isLoadingMoreFiles, isSorting, sortParams]);
 
   const { sentinelRef: dirsSentinelRef } = useInfiniteScroll(
     loadMoreDirs,
@@ -1005,7 +1103,8 @@ const DirectoryPage: React.FC = () => {
     );
   }
 
-  const isEmpty = filteredSubdirectories.length === 0 && allFiles.length === 0;
+  const isEmpty =
+    filteredSubdirectories.length === 0 && allFiles.length === 0 && !hasMoreDirs && !hasMoreFiles;
   const isSharedRootDirectory = isDirectlyShared;
 
   const isPhotoDirectory = directoryInfo?.purpose === 'image';
@@ -1125,6 +1224,11 @@ const DirectoryPage: React.FC = () => {
       />
     ) : (
       <FolderItem
+        dates={
+          !isAudioDirectory && !isPhotoDirectory
+            ? { createdAt: folder.created_at, updatedAt: folder.updated_at }
+            : undefined
+        }
         showProperties
         key={folder.id}
         id={folder.id}
@@ -1225,6 +1329,7 @@ const DirectoryPage: React.FC = () => {
       />
     ) : (
       <FileItem
+        dates={!isAudioDirectory && !isPhotoDirectory ? file.dates : undefined}
         showProperties
         key={file.id}
         id={file.id}
@@ -1458,9 +1563,6 @@ const DirectoryPage: React.FC = () => {
             <div className="mt-2">{renderBreadcrumbs()}</div>
           </div>
           <div className="flex items-center gap-2 mt-1 flex-wrap justify-end md:justify-start md:shrink-0">
-            {!isAudioDirectory && !isPhotoDirectory && (
-              <ViewToggle viewMode={viewMode} onViewModeChange={handleViewModeChange} />
-            )}
             {perms?.upload && (
               <button
                 type="button"
@@ -1542,6 +1644,34 @@ const DirectoryPage: React.FC = () => {
                 <Play size={16} fill="currentColor" aria-hidden="true" />
                 Слушать
               </Button>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 truncate text-sm text-theme-secondary">
+            {isSorting ? (
+              <span role="status" className="inline-flex items-center gap-2">
+                <span
+                  className="size-3 rounded-theme border-2 border-theme border-t-brand motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+                Сортируем…
+              </span>
+            ) : (
+              <span>Содержимое папки</span>
+            )}
+          </div>
+          <div className="inline-flex shrink-0 items-center gap-1 rounded-theme border border-theme bg-theme-secondary p-1">
+            <DirectorySortMenu value={sort} onChange={changeSort} />
+            {!isAudioDirectory && !isPhotoDirectory && (
+              <>
+                <span aria-hidden="true" className="mx-1 h-5 border-l border-theme" />
+                <ViewToggle
+                  viewMode={viewMode}
+                  onViewModeChange={handleViewModeChange}
+                  className="border-0"
+                />
+              </>
             )}
           </div>
         </div>
@@ -1686,13 +1816,17 @@ const DirectoryPage: React.FC = () => {
         ) : (
           <div
             data-explorer-background
-            className="space-y-3 rounded-theme border border-theme bg-theme-secondary p-4 shadow-theme-card"
+            className={cn(
+              'rounded-theme border border-theme bg-theme-secondary shadow-theme-card',
+              viewMode === 'list' ? 'directory-list' : 'space-y-3 p-4',
+            )}
           >
+            {viewMode === 'list' && <DirectorySortHeaders value={sort} onChange={changeSort} />}
             <div
               className={
                 viewMode === 'grid'
                   ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
-                  : 'space-y-1'
+                  : 'directory-list-body'
               }
             >
               {filteredSubdirectories.map((item) =>

@@ -24,6 +24,8 @@ type ServiceInterface interface {
 }
 
 type RepositoryInterface interface {
+	FindSortedDirectories(context.Context, dbTX, string, ContentsPaginationParams) ([]directoryRecord, bool, string, error)
+	FindSortedFiles(context.Context, dbTX, string, ContentsPaginationParams) ([]fileRecord, bool, string, error)
 	FindByID(ctx context.Context, db dbTX, id string) (directoryRecord, error)
 	FindRootByOwner(ctx context.Context, db dbTX, ownerID string) (directoryRecord, error)
 	FindSubdirectories(ctx context.Context, db dbTX, parentID string) ([]directoryRecord, error)

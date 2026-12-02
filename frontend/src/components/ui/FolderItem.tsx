@@ -1,3 +1,4 @@
+import { directoryColumns, DirectoryRowMetadata, RowDates } from './DirectorySort';
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Folder, Images, ListMusic, AudioLines } from 'lucide-react';
@@ -12,6 +13,7 @@ interface FolderItemProps {
   sizeBytes?: number;
   to: string;
   className?: string;
+  dates?: RowDates;
   coverUrl?: string;
   isPlaylist?: boolean;
   isPhotoFolder?: boolean;
@@ -35,6 +37,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
   sizeBytes,
   to,
   className,
+  dates,
   coverUrl,
   isPlaylist = false,
   isPhotoFolder = false,
@@ -125,6 +128,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
       className={cn(
         'group flex items-center justify-between gap-3 p-3 rounded-theme transition-colors cursor-pointer',
         'bg-theme-tertiary hover:bg-theme-hover border border-theme',
+        dates && directoryColumns,
         isDragOver && '!border-brand !bg-brand/20 !shadow-lg !ring-2 !ring-brand/40',
         className,
       )}
@@ -147,7 +151,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
         </div>
         <div className="min-w-0">
           <p className="text-sm text-theme-primary font-medium truncate">{name}</p>
-          <p className="text-xs text-theme-muted">
+          <p className={cn('text-xs text-theme-muted', dates && 'directory-table-subtitle')}>
             {isMusicRoot
               ? 'Аудиопапка'
               : isPlaylist
@@ -158,9 +162,20 @@ export const FolderItem: React.FC<FolderItemProps> = ({
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-3 shrink-0">
+      {dates && (
+        <DirectoryRowMetadata
+          {...dates}
+          size={sizeBytes !== undefined ? formatFileSize(sizeBytes) : '—'}
+        />
+      )}
+      <div className={cn('flex items-center gap-3 shrink-0', dates && 'directory-table-actions')}>
         {sizeBytes !== undefined && (
-          <span className="text-xs text-theme-muted tabular-nums whitespace-nowrap">
+          <span
+            className={cn(
+              'text-xs text-theme-muted tabular-nums whitespace-nowrap',
+              dates && 'hidden',
+            )}
+          >
             {formatFileSize(sizeBytes)}
           </span>
         )}

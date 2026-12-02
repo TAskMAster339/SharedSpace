@@ -1,211 +1,234 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { UserPlus, Check } from 'lucide-react';
-import { useAuthStore } from '../store/authStore';
-import { searchUsers, SearchedUser } from '../api/users';
-import { getUserSharedDirectories, inviteToDirectory, InvitableDirectory } from '../api/sharing';
-import { ApiError } from '../api/client';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { File, Folder, User } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  parseSearch,
+  searchCategories,
+  searchWithType,
+  SearchItem,
+  SearchKind,
+} from '../api/search';
+import { useGlobalSearch } from '../hooks/useGlobalSearch';
+import { InviteUserModal, InvitableUser } from './InviteUserModal';
 import { SearchBar } from './ui/SearchBar';
-import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
-import { Avatar } from './ui/Avatar';
 import { cn } from '../utils/cn';
 
-const SEARCH_MIN_LENGTH = 2;
-const SEARCH_DEBOUNCE_MS = 300;
-
 export const UserSearch: React.FC<{ className?: string }> = ({ className }) => {
-  const accessToken = useAuthStore((state) => state.accessToken);
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<SearchedUser[]>([]);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
-
-  const [invitableUser, setInvitableUser] = useState<SearchedUser | null>(null);
-  const [directories, setDirectories] = useState<InvitableDirectory[]>([]);
-  const [isLoadingDirectories, setIsLoadingDirectories] = useState(false);
-  const [selectedDirectoryId, setSelectedDirectoryId] = useState('');
-  const [isInviting, setIsInviting] = useState(false);
-  const [inviteError, setInviteError] = useState('');
-  const [inviteSuccess, setInviteSuccess] = useState(false);
-
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [invite, setInvite] = useState<InvitableUser | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const listID = useId();
+  const { data, loading, error, ready, retry } = useGlobalSearch(open ? query : '', 5);
+  const parsed = parseSearch(query);
+  const entries = (['files', 'directories', 'users'] as SearchKind[]).flatMap((kind) =>
+    (data?.[kind].items || []).map((item) => ({ kind, item })),
+  );
   useEffect(() => {
-    if (!accessToken || searchQuery.trim().length < SEARCH_MIN_LENGTH) {
-      setSearchResults([]);
-      return;
-    }
-
-    const timeoutId = setTimeout(() => {
-      searchUsers(accessToken, searchQuery.trim())
-        .then((data) => setSearchResults(data.users))
-        .catch((err) => {
-          console.error('Ошибка поиска пользователей:', err);
-          setSearchResults([]);
-        });
-    }, SEARCH_DEBOUNCE_MS);
-
-    return () => clearTimeout(timeoutId);
-  }, [accessToken, searchQuery]);
-
+    setOpen(false);
+    setActive(-1);
+    if (location.pathname === '/search')
+      setQuery(new URLSearchParams(location.search).get('q') || '');
+  }, [location.pathname, location.search]);
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (!searchContainerRef.current?.contains(e.target as Node)) {
-        setIsSearchOpen(false);
+    const outside = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) {
+        setOpen(false);
+        setActive(-1);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('mousedown', outside);
+    return () => document.removeEventListener('mousedown', outside);
   }, []);
-
-  const openInviteModal = (user: SearchedUser) => {
-    setInvitableUser(user);
-    setSelectedDirectoryId('');
-    setInviteError('');
-    setInviteSuccess(false);
-
-    if (accessToken) {
-      setIsLoadingDirectories(true);
-      getUserSharedDirectories(accessToken, 3)
-        .then(setDirectories)
-        .catch(() => setDirectories([]))
-        .finally(() => setIsLoadingDirectories(false));
-    }
+  const showAll = () => {
+    setOpen(false);
+    setActive(-1);
+    navigate(`/search?${new URLSearchParams({ q: query })}`);
   };
-
-  const closeInviteModal = () => {
-    setInvitableUser(null);
+  const choose = (kind: SearchKind, item: SearchItem) => {
+    setOpen(false);
+    setActive(-1);
+    if (kind === 'users')
+      setInvite({
+        id: item.id,
+        username: item.username || item.name,
+        first_name: item.first_name,
+        second_name: item.second_name,
+      });
+    else navigate(`/${kind === 'files' ? 'files' : 'directories'}/${item.id}`);
   };
-
-  const handleInvite = async () => {
-    if (!accessToken || !invitableUser || !selectedDirectoryId) return;
-
-    setIsInviting(true);
-    setInviteError('');
-    try {
-      await inviteToDirectory(accessToken, selectedDirectoryId, invitableUser.username);
-      setInviteSuccess(true);
-    } catch (err) {
-      setInviteError(err instanceof ApiError ? err.message : 'Не удалось отправить приглашение.');
-    } finally {
-      setIsInviting(false);
-    }
-  };
-
   return (
     <>
-      <div ref={searchContainerRef} className={cn('relative', className)}>
+      <div
+        ref={ref}
+        className={cn('relative', className)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setOpen(false);
+            setActive(-1);
+          }
+        }}
+      >
         <SearchBar
-          placeholder="Поиск людей..."
-          value={searchQuery}
+          placeholder="Поиск файлов, папок и людей"
+          value={query}
           onChange={(value) => {
-            setSearchQuery(value);
-            setIsSearchOpen(true);
+            setQuery(value);
+            setOpen(true);
+            setActive(-1);
+          }}
+          inputProps={{
+            'aria-label': 'Поиск файлов, папок и людей',
+            role: 'combobox',
+            'aria-expanded': open,
+            'aria-controls': listID,
+            'aria-autocomplete': 'list',
+            'aria-activedescendant': active >= 0 ? `${listID}-${active}` : undefined,
+            maxLength: 520,
+            onFocus: () => setOpen(true),
+            onKeyDown: (event) => {
+              if (event.key === 'Escape') {
+                setOpen(false);
+                setActive(-1);
+              }
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                setOpen(true);
+                setActive((value) =>
+                  entries.length
+                    ? value < 0
+                      ? event.key === 'ArrowDown'
+                        ? 0
+                        : entries.length - 1
+                      : (value + (event.key === 'ArrowDown' ? 1 : entries.length - 1)) %
+                        entries.length
+                    : -1,
+                );
+              }
+              if (event.key === 'Enter' && ready) {
+                event.preventDefault();
+                if (active >= 0 && entries[active])
+                  choose(entries[active].kind, entries[active].item);
+                else showAll();
+              }
+            },
           }}
         />
-
-        {isSearchOpen && searchQuery.trim().length >= SEARCH_MIN_LENGTH && (
-          <div className="absolute left-0 right-0 top-12 bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme py-1 z-20 overflow-hidden max-h-80 overflow-y-auto">
-            {searchResults.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-theme-muted">Никого не нашли</p>
-            ) : (
-              searchResults.map((user) => (
-                <div
-                  key={user.id}
-                  className="flex items-center gap-3 px-4 py-2.5 hover:bg-theme-hover transition-colors"
+        {open && (
+          <div className="absolute left-0 right-0 top-full mt-2 bg-theme-secondary rounded-theme border border-theme shadow-theme-dropdown z-30 overflow-hidden">
+            <div className="flex flex-wrap gap-1 p-2 border-b border-theme">
+              {searchCategories.map((category) => (
+                <button
+                  key={category.type}
+                  type="button"
+                  aria-pressed={parsed.type === category.type}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setQuery(searchWithType(query, category.type));
+                    setActive(-1);
+                  }}
+                  className={cn(
+                    'px-2 py-1 text-xs rounded-theme',
+                    parsed.type === category.type
+                      ? 'bg-brand-light text-brand'
+                      : 'text-theme-secondary hover:bg-theme-hover',
+                  )}
                 >
-                  <Avatar username={user.username} className="w-8 h-8" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-theme-primary font-medium truncate">
-                      {user.first_name || user.second_name
-                        ? `${user.first_name ?? ''} ${user.second_name ?? ''}`.trim()
-                        : user.username}
-                    </p>
-                    <p className="text-xs text-theme-muted truncate">@{user.username}</p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="shrink-0 flex items-center gap-1.5"
-                    onClick={() => {
-                      setIsSearchOpen(false);
-                      openInviteModal(user);
-                    }}
-                  >
-                    <UserPlus size={14} /> Пригласить
+                  {category.label}
+                </button>
+              ))}
+            </div>
+            <div className="max-h-[50vh] overflow-y-auto">
+              {!ready ? (
+                <p className="p-3 text-xs text-theme-muted">
+                  Введите от 2 до 128 символов. Например: /f *.gif
+                </p>
+              ) : loading ? (
+                <p role="status" className="p-3 text-sm text-theme-muted">
+                  Ищем…
+                </p>
+              ) : error ? (
+                <div role="alert" className="p-3 text-sm text-theme-secondary">
+                  {error}
+                  <Button onClick={retry} variant="secondary" size="sm">
+                    Повторить
                   </Button>
                 </div>
-              ))
+              ) : (
+                <div id={listID} role="listbox" aria-label="Результаты поиска">
+                  {entries.length === 0 && (
+                    <p className="p-3 text-sm text-theme-muted">Ничего не найдено</p>
+                  )}
+                  {(['files', 'directories', 'users'] as SearchKind[]).map((kind) =>
+                    data?.[kind].items.length ? (
+                      <div
+                        key={kind}
+                        role="group"
+                        aria-label={searchCategories.find((c) => c.type === kind)?.label}
+                      >
+                        <p className="px-3 pt-2 text-xs font-medium text-theme-muted">
+                          {searchCategories.find((c) => c.type === kind)?.label}
+                        </p>
+                        {data[kind].items.map((item) => {
+                          const index = entries.findIndex(
+                            (entry) => entry.kind === kind && entry.item.id === item.id,
+                          );
+                          const Icon =
+                            kind === 'files' ? File : kind === 'directories' ? Folder : User;
+                          return (
+                            <button
+                              id={`${listID}-${index}`}
+                              role="option"
+                              aria-selected={active === index}
+                              key={item.id}
+                              type="button"
+                              onClick={() => choose(kind, item)}
+                              className={cn(
+                                'flex w-full items-center gap-2 px-3 py-2 text-left text-sm',
+                                active === index ? 'bg-theme-hover' : 'hover:bg-theme-hover',
+                              )}
+                            >
+                              <Icon size={17} className="text-brand shrink-0" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-theme-primary">
+                                  {kind === 'users'
+                                    ? [item.first_name, item.second_name]
+                                        .filter(Boolean)
+                                        .join(' ') || item.name
+                                    : item.name}
+                                </span>
+                                <span className="block truncate text-xs text-theme-muted">
+                                  {kind === 'users'
+                                    ? `@${item.username} · Пригласить`
+                                    : item.parent_name}
+                                </span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null,
+                  )}
+                </div>
+              )}
+            </div>
+            {ready && (
+              <button
+                type="button"
+                onClick={showAll}
+                className="w-full text-left px-3 py-2 text-sm text-brand hover:bg-theme-hover border-t border-theme"
+              >
+                Все результаты →
+              </button>
             )}
           </div>
         )}
       </div>
-
-      <Modal
-        isOpen={!!invitableUser}
-        onClose={closeInviteModal}
-        title={`Пригласить ${invitableUser?.username ?? ''}`}
-      >
-        {inviteSuccess ? (
-          <div className="text-center py-4">
-            <div className="w-12 h-12 rounded-theme bg-brand-light flex items-center justify-center text-brand mx-auto mb-3">
-              <Check size={24} />
-            </div>
-            <p className="text-sm text-theme-primary font-medium">Приглашение отправлено</p>
-            <Button variant="secondary" size="sm" className="mt-4" onClick={closeInviteModal}>
-              Закрыть
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <p className="text-sm text-theme-muted">Выберите общую директорию для приглашения:</p>
-
-            {isLoadingDirectories ? (
-              <p className="text-sm text-theme-muted text-center py-4">Загрузка...</p>
-            ) : directories.length === 0 ? (
-              <p className="text-sm text-theme-muted text-center py-4">
-                Нет директорий, в которые вы можете приглашать.
-              </p>
-            ) : (
-              <div className="space-y-2 max-h-60 overflow-y-auto">
-                {directories.map((dir) => {
-                  const isSelected = selectedDirectoryId === dir.id;
-                  return (
-                    <button
-                      key={dir.id}
-                      type="button"
-                      onClick={() => setSelectedDirectoryId(dir.id)}
-                      className={cn(
-                        'w-full flex items-center justify-between gap-2 text-left px-4 py-2.5 rounded-theme border-2 transition-colors text-sm',
-                        isSelected
-                          ? 'border-brand bg-brand text-theme-on-brand font-medium'
-                          : 'border-theme-hover bg-theme-tertiary text-theme-secondary hover:border-brand/50',
-                      )}
-                    >
-                      <span className="truncate">{dir.name}</span>
-                      {isSelected && <Check size={16} className="shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {inviteError && <p className="text-danger text-sm">{inviteError}</p>}
-
-            <div className="flex gap-3">
-              <Button variant="secondary" className="flex-1" onClick={closeInviteModal}>
-                Отмена
-              </Button>
-              <Button
-                className="flex-1"
-                disabled={!selectedDirectoryId || isInviting}
-                onClick={handleInvite}
-              >
-                {isInviting ? 'Отправка...' : 'Отправить приглашение'}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <InviteUserModal user={invite} onClose={() => setInvite(null)} />
     </>
   );
 };

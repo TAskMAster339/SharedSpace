@@ -2,6 +2,11 @@ import { create } from 'zustand';
 import { getRootDirectoryContents } from '../api/directories';
 
 export type DirectorySection = 'personal' | 'shared' | null;
+export type SortField = 'name' | 'updated_at' | 'created_at' | 'size';
+export interface DirectorySortState {
+  field: SortField | null;
+  order: 'asc' | 'desc';
+}
 
 interface DirectoryState {
   personalStorageId: string;
@@ -12,6 +17,8 @@ interface DirectoryState {
   // Определить это по URL нельзя (обе — /directories/<id>), поэтому значение
   // выставляет DirectoryPage, а боковое меню использует его для подсветки.
   currentSection: DirectorySection;
+  directorySorts: Record<string, DirectorySortState>;
+  setDirectorySort: (directoryId: string, value: DirectorySortState) => void;
   setCurrentSection: (section: DirectorySection) => void;
   fetchPersonalStorageId: (accessToken: string) => Promise<void>;
   reset: () => void; // Добавляем метод сброса
@@ -21,6 +28,9 @@ export const useDirectoryStore = create<DirectoryState>((set) => ({
   personalStorageId: 'personal',
   isLoading: true,
   currentSection: null,
+  directorySorts: {},
+  setDirectorySort: (directoryId, value) =>
+    set((state) => ({ directorySorts: { ...state.directorySorts, [directoryId]: value } })),
 
   setCurrentSection: (section) => set({ currentSection: section }),
 
@@ -53,6 +63,7 @@ export const useDirectoryStore = create<DirectoryState>((set) => ({
       musicDirectoryId: undefined,
       photoDirectoryId: undefined,
       isLoading: true,
+      directorySorts: {},
     });
     localStorage.removeItem('rootDirectoryId');
   },

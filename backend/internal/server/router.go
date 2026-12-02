@@ -14,6 +14,7 @@ import (
 	"sharedspace/internal/files"
 	"sharedspace/internal/middleware"
 	"sharedspace/internal/mylinks"
+	"sharedspace/internal/search"
 	"sharedspace/internal/sharelinks"
 	"sharedspace/internal/sharing"
 	"sharedspace/internal/swagger"
@@ -33,7 +34,7 @@ func healthHandler(w http.ResponseWriter, _ *http.Request) {
 // NewRouter wires every HTTP route. The rateLimiter applies to the public
 // auth endpoints that are vulnerable to abuse (forgot-password,
 // resend-verification). Pass nil to disable rate limiting.
-func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHandler *users.Handler, dirsHandler *dirs.Handler, filesHandler *files.Handler, sharingHandler *sharing.Handler, favoritesHandler *favorites.Handler, trashHandler *trash.Handler, shareLinksHandler *sharelinks.Handler, mylinksHandler *mylinks.Handler, documentHandler *files.DocumentHandler, adminHandler *admin.Handler) http.Handler {
+func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHandler *users.Handler, dirsHandler *dirs.Handler, filesHandler *files.Handler, sharingHandler *sharing.Handler, favoritesHandler *favorites.Handler, trashHandler *trash.Handler, shareLinksHandler *sharelinks.Handler, mylinksHandler *mylinks.Handler, documentHandler *files.DocumentHandler, adminHandler *admin.Handler, searchHandlers ...*search.Handler) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.Recover)
@@ -128,6 +129,9 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 			// and rejects non-activated users with 403 account_not_activated.
 			r.Group(func(r chi.Router) {
 				r.Use(middleware.RequireActivated)
+				if len(searchHandlers) > 0 && searchHandlers[0] != nil {
+					r.Get("/search", middleware.AppError(searchHandlers[0].Search))
+				}
 
 				if filesHandler != nil {
 					r.Route("/files", func(r chi.Router) {

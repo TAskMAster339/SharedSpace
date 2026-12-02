@@ -1,3 +1,4 @@
+import { directoryColumns, DirectoryRowMetadata, RowDates } from './DirectorySort';
 import { TrackFavoriteButton } from './TrackFavoriteButton';
 import React, { useState } from 'react';
 import { Pause, Play } from 'lucide-react';
@@ -17,6 +18,7 @@ interface FileItemProps {
   type: FileIconType | string;
   to: string;
   className?: string;
+  dates?: RowDates;
   coverUrl?: string;
   isFavorite?: boolean;
   hasShareLinks?: boolean;
@@ -44,6 +46,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   type,
   to,
   className,
+  dates,
   coverUrl,
   isFavorite = false,
   hasShareLinks = false,
@@ -98,6 +101,7 @@ export const FileItem: React.FC<FileItemProps> = ({
       className={cn(
         'file-item-link flex items-center justify-between p-3 rounded-theme transition-colors cursor-pointer',
         'bg-theme-tertiary hover:bg-theme-hover border border-theme',
+        dates && directoryColumns,
         className,
       )}
     >
@@ -129,11 +133,19 @@ export const FileItem: React.FC<FileItemProps> = ({
         </div>
         <div className="min-w-0">
           <p className="text-sm text-theme-primary font-medium truncate">{name}</p>
-          <p className="text-xs text-theme-muted">{date}</p>
+          <p className={cn('text-xs text-theme-muted', dates && 'directory-table-subtitle')}>
+            {date}
+          </p>
         </div>
       </div>
-      <div className="flex items-center gap-1 sm:gap-3 shrink-0 ml-2">
-        <span className="text-xs text-theme-muted hidden sm:inline">{size}</span>
+      {dates && <DirectoryRowMetadata {...dates} size={size} />}
+      <div
+        className={cn(
+          'flex items-center gap-1 sm:gap-3 shrink-0 ml-2',
+          dates && 'directory-table-actions',
+        )}
+      >
+        {!dates && <span className="text-xs text-theme-muted hidden sm:inline">{size}</span>}
         {type === 'audio' && onToggleFavorite && <TrackFavoriteButton fileId={id} />}
         <ItemActionsMenu
           documentId={showProperties && canEditOfficeFile(name) ? id : undefined}

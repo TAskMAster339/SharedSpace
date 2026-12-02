@@ -912,6 +912,18 @@ const docTemplate = `{
                         "description": "Dirs pagination cursor",
                         "name": "dirs_cursor",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "name, created_at, updated_at, size",
+                        "name": "sort_by",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc, desc",
+                        "name": "order",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1153,6 +1165,18 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Dirs pagination cursor",
                         "name": "dirs_cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "name, created_at, updated_at, size",
+                        "name": "sort_by",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc, desc",
+                        "name": "order",
                         "in": "query"
                     }
                 ],
@@ -3783,6 +3807,89 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/search": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "search"
+                ],
+                "summary": "Search files, directories and users",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Text or /f, /d, /u prefix; files/directories support * and ?",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "default": "all",
+                        "description": "all, files, directories, users",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Results per category (1–50)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Files cursor",
+                        "name": "files_cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Directories cursor",
+                        "name": "directories_cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Users cursor",
+                        "name": "users_cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_search.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/share-links/{id}": {
             "delete": {
                 "security": [
@@ -5973,6 +6080,81 @@ const docTemplate = `{
                 },
                 "next_cursor": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_search.Item": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "extension": {
+                    "type": "string"
+                },
+                "first_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "mime_type": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "parent_id": {
+                    "type": "string"
+                },
+                "parent_name": {
+                    "type": "string"
+                },
+                "second_name": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_search.Page": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_search.Item"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_search.Response": {
+            "type": "object",
+            "properties": {
+                "directories": {
+                    "$ref": "#/definitions/internal_search.Page"
+                },
+                "files": {
+                    "$ref": "#/definitions/internal_search.Page"
+                },
+                "query": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "users": {
+                    "$ref": "#/definitions/internal_search.Page"
                 }
             }
         },

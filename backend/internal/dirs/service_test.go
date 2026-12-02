@@ -1130,3 +1130,10 @@ func TestMusicRootRejectsChanges(t *testing.T) {
 		})
 	}
 }
+
+func (m *mockRepo) FindSortedDirectories(_ context.Context, _ dbTX, _ string, _ ContentsPaginationParams) ([]directoryRecord, bool, string, error) {
+	return nil, false, "", nil
+}
+func (m *mockRepo) FindSortedFiles(_ context.Context, _ dbTX, _ string, _ ContentsPaginationParams) ([]fileRecord, bool, string, error) {
+	return nil, false, "", nil
+}

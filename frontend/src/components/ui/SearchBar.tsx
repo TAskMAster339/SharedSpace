@@ -7,6 +7,7 @@ interface SearchBarProps {
   value?: string;
   onChange?: (value: string) => void;
   className?: string;
+  inputProps?: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>;
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
@@ -14,6 +15,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   value,
   onChange,
   className,
+  inputProps,
 }) => (
   <div className={cn('relative group', className)}>
     <Search
@@ -21,6 +23,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       size={16}
     />
     <input
+      {...inputProps}
       type="text"
       placeholder={placeholder}
       value={value}
