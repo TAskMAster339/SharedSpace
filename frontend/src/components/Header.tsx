@@ -72,7 +72,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
   useEffect(() => {
     if (!dropdownOpen && !mobileSearchOpen) return;
 
-    const handlePointerDown = (e: MouseEvent) => {
+    const handlePointerDown = (e: Event) => {
       const target = e.target as Node;
 
       if (dropdownOpen && !profileRef.current?.contains(target)) {
@@ -87,8 +87,12 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
       }
     };
 
-    document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('click', handlePointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('click', handlePointerDown, true);
+    };
   }, [dropdownOpen, mobileSearchOpen]);
 
   useEffect(() => {
@@ -103,6 +107,32 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
       });
     return () => controller.abort();
   }, [accessToken, dropdownOpen]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const shortcut = (event: KeyboardEvent) => {
+      if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f')
+        return;
+      if ((event.target as HTMLElement)?.closest?.('[role="dialog"], [contenteditable="true"]'))
+        return;
+      event.preventDefault();
+      if (window.innerWidth < 768) setMobileSearchOpen(true);
+      else window.dispatchEvent(new CustomEvent('sharedspace:focus-search', { detail: 'desktop' }));
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [isAuthenticated]);
+  useEffect(() => {
+    if (!mobileSearchOpen) return;
+    const frame = requestAnimationFrame(() =>
+      window.dispatchEvent(new CustomEvent('sharedspace:focus-search', { detail: 'mobile' })),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [mobileSearchOpen]);
+
+  useEffect(() => {
+    setMobileSearchOpen(false);
+  }, [location.pathname, location.search]);
 
   const toggleMobileSearch = () => {
     setMobileSearchOpen((open) => !open);
@@ -341,9 +371,23 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
             <div
               id={mobileSearchId}
               ref={mobileSearchRef}
+              onBlur={(event) => {
+                if (
+                  event.relatedTarget &&
+                  !event.currentTarget.contains(event.relatedTarget as Node)
+                )
+                  setMobileSearchOpen(false);
+              }}
               className="absolute left-0 right-0 top-20 mx-3 z-40 md:hidden"
             >
-              <UserSearch className="w-full ring-2 ring-brand/50 rounded-theme" />
+              <UserSearch
+                mode="mobile"
+                onDismiss={() => {
+                  setMobileSearchOpen(false);
+                  mobileSearchBtnRef.current?.focus();
+                }}
+                className="w-full ring-2 ring-brand/50 rounded-theme"
+              />
             </div>
           )}
         </>

@@ -175,7 +175,7 @@ func (r *Repository) GetDirectoryByID(ctx context.Context, db dbTX, dirID string
 
 func (r *Repository) GetDirectorySubdirs(ctx context.Context, db dbTX, dirID string) ([]dirSubdirRecord, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, name, size_bytes,
+		SELECT id, name, size_bytes, created_at, updated_at,
 		       COALESCE((SELECT preview_key FROM directory_covers WHERE directory_id = directories.id), '')
 		FROM directories WHERE parent_id = $1 AND deleted_at IS NULL AND type = 'regular' AND NOT is_music_root
 		ORDER BY name ASC
@@ -188,7 +188,7 @@ func (r *Repository) GetDirectorySubdirs(ctx context.Context, db dbTX, dirID str
 	var subdirs []dirSubdirRecord
 	for rows.Next() {
 		var sd dirSubdirRecord
-		if err := rows.Scan(&sd.ID, &sd.Name, &sd.SizeBytes, &sd.CoverKey); err != nil {
+		if err := rows.Scan(&sd.ID, &sd.Name, &sd.SizeBytes, &sd.CreatedAt, &sd.UpdatedAt, &sd.CoverKey); err != nil {
 			return nil, err
 		}
 		subdirs = append(subdirs, sd)
@@ -198,7 +198,7 @@ func (r *Repository) GetDirectorySubdirs(ctx context.Context, db dbTX, dirID str
 
 func (r *Repository) GetDirectorySubdirsAfterCursor(ctx context.Context, db dbTX, dirID string, cursorName string, cursorID string, limit int) ([]dirSubdirRecord, bool, string, error) {
 	query := `
-		SELECT id, name, size_bytes,
+		SELECT id, name, size_bytes, created_at, updated_at,
 		       COALESCE((SELECT preview_key FROM directory_covers WHERE directory_id = directories.id), '')
 		FROM directories
 		WHERE parent_id = $1 AND deleted_at IS NULL AND type = 'regular' AND NOT is_music_root`
@@ -223,7 +223,7 @@ func (r *Repository) GetDirectorySubdirsAfterCursor(ctx context.Context, db dbTX
 	var subdirs []dirSubdirRecord
 	for rows.Next() {
 		var sd dirSubdirRecord
-		if err := rows.Scan(&sd.ID, &sd.Name, &sd.SizeBytes, &sd.CoverKey); err != nil {
+		if err := rows.Scan(&sd.ID, &sd.Name, &sd.SizeBytes, &sd.CreatedAt, &sd.UpdatedAt, &sd.CoverKey); err != nil {
 			return nil, false, "", err
 		}
 		subdirs = append(subdirs, sd)
@@ -248,7 +248,7 @@ func (r *Repository) GetDirectorySubdirsAfterCursor(ctx context.Context, db dbTX
 
 func (r *Repository) GetDirectoryFiles(ctx context.Context, db dbTX, dirID string) ([]dirFileRecord, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, filename, extension, mime_type, size, object_key, created_at,
+		SELECT id, filename, extension, mime_type, size, object_key, created_at, updated_at,
 		       COALESCE((SELECT object_key FROM file_previews WHERE file_id = files.id AND source_object_key = files.object_key), '')
 		FROM files WHERE directory_id = $1 AND deleted_at IS NULL
 		ORDER BY filename ASC
@@ -261,7 +261,7 @@ func (r *Repository) GetDirectoryFiles(ctx context.Context, db dbTX, dirID strin
 	var files []dirFileRecord
 	for rows.Next() {
 		var f dirFileRecord
-		if err := rows.Scan(&f.ID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.ObjectKey, &f.CreatedAt, &f.CoverKey); err != nil {
+		if err := rows.Scan(&f.ID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.ObjectKey, &f.CreatedAt, &f.UpdatedAt, &f.CoverKey); err != nil {
 			return nil, err
 		}
 		files = append(files, f)
@@ -271,7 +271,7 @@ func (r *Repository) GetDirectoryFiles(ctx context.Context, db dbTX, dirID strin
 
 func (r *Repository) GetDirectoryFilesAfterCursor(ctx context.Context, db dbTX, dirID string, cursorFilename string, cursorID string, limit int) ([]dirFileRecord, bool, string, error) {
 	query := `
-		SELECT id, filename, extension, mime_type, size, object_key, created_at,
+		SELECT id, filename, extension, mime_type, size, object_key, created_at, updated_at,
 		       COALESCE((SELECT object_key FROM file_previews WHERE file_id = files.id AND source_object_key = files.object_key), '')
 		FROM files WHERE directory_id = $1 AND deleted_at IS NULL`
 	args := []any{dirID}
@@ -295,7 +295,7 @@ func (r *Repository) GetDirectoryFilesAfterCursor(ctx context.Context, db dbTX, 
 	var files []dirFileRecord
 	for rows.Next() {
 		var f dirFileRecord
-		if err := rows.Scan(&f.ID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.ObjectKey, &f.CreatedAt, &f.CoverKey); err != nil {
+		if err := rows.Scan(&f.ID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.ObjectKey, &f.CreatedAt, &f.UpdatedAt, &f.CoverKey); err != nil {
 			return nil, false, "", err
 		}
 		files = append(files, f)

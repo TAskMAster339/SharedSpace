@@ -1,6 +1,8 @@
 import React from 'react';
+import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, waitForElementToBeRemoved } from '@testing-library/react';
 import { useToastStore } from '../../hooks/useToast';
+import { ExplorerActions } from './ExplorerActions';
 import { SelectableExplorer } from './SelectableExplorer';
 
 jest.mock('./ContextMenu', () => ({ ContextMenu: () => null }));
@@ -20,6 +22,7 @@ test('выбрать всё и снять выделение остаются р
   fireEvent.click(screen.getByRole('button', { name: 'Выбрать всё' }));
 
   expect(screen.getByText('Выбрано: 2')).toBeTruthy();
+  expect(screen.getAllByRole('presentation', { hidden: true })).toHaveLength(2);
   expect(screen.queryByRole('button', { name: /^Выбор:/ })).toBeNull();
 
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Выбрать всё' }).disabled).toBe(
@@ -27,6 +30,7 @@ test('выбрать всё и снять выделение остаются р
   );
   fireEvent.click(screen.getByRole('button', { name: 'Снять выделение' }));
   expect(screen.queryByText('Выбрано: 2')).toBeNull();
+  expect(screen.queryAllByRole('presentation', { hidden: true })).toHaveLength(0);
   expect(screen.getByRole('button', { name: 'Выбрать всё' })).toBeTruthy();
 });
 
@@ -99,4 +103,51 @@ test.each([
   } finally {
     window.innerWidth = previous;
   }
+});
+
+test('compact directory actions reserve no toolbar before selection', () => {
+  const { rerender } = render(
+    <ExplorerActions
+      hideInactive
+      count={0}
+      total={4}
+      onSelectAll={jest.fn()}
+      onClear={jest.fn()}
+      actions={[]}
+      closeMenu={jest.fn()}
+    />,
+  );
+  expect(screen.queryByRole('group', { name: 'Действия с выделенным' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Выбрать всё' })).toBeNull();
+  rerender(
+    <ExplorerActions
+      hideInactive
+      count={2}
+      total={4}
+      onSelectAll={jest.fn()}
+      onClear={jest.fn()}
+      actions={[]}
+      closeMenu={jest.fn()}
+    />,
+  );
+  expect(screen.getByRole('group', { name: 'Действия с выделенным' })).toBeTruthy();
+});
+
+test.each(['escape', 'toggle'])('removing the selection with %s leaves no file frame', (method) => {
+  render(
+    <SelectableExplorer keys={['one', 'two']} operations={[]}>
+      {(wrap) => (
+        <>
+          {wrap('one', 'list', <a href="/one">Первый</a>)}
+          {wrap('two', 'list', <a href="/two">Второй</a>)}
+        </>
+      )}
+    </SelectableExplorer>,
+  );
+  const file = screen.getByRole('link', { name: 'Первый' });
+  fireEvent.click(file, { detail: 1, ctrlKey: true });
+  expect(screen.getAllByRole('presentation', { hidden: true })).toHaveLength(1);
+  if (method === 'escape') fireEvent.keyDown(file, { key: 'Escape' });
+  else fireEvent.click(file, { detail: 1, ctrlKey: true });
+  expect(screen.queryAllByRole('presentation', { hidden: true })).toHaveLength(0);
 });

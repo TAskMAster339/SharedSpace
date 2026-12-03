@@ -79,6 +79,11 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, migrationsDir string) erro
 			return fmt.Errorf("begin tx for %s: %w", file, err)
 		}
 
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(73421, 0)"); err != nil {
+			tx.Rollback(ctx)
+			return fmt.Errorf("lock migration %s: %w", file, err)
+		}
+
 		if _, err := tx.Exec(ctx, string(content)); err != nil {
 			tx.Rollback(ctx)
 			return fmt.Errorf("execute migration %s: %w", file, err)

@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect } from 'react';
+import SearchPage from './pages/SearchPage';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 import { startUploadManager, stopUploadManager } from './services/uploadManager';
@@ -178,6 +179,7 @@ const App: React.FC = () => {
           <Route path="/directories/:id/settings" element={<FolderSettingsPage />} />
           <Route path="/files/:id" element={<FileViewPage />} />
           <Route path="/shared/:id/settings" element={<SharedSettingsPage />} />
+          <Route path="/search" element={<SearchPage />} />
           <Route path="/links" element={<MyLinksPage />} />
           <Route path="/invitations" element={<InvitationsPage />} />
           <Route path="/trash" element={<TrashPage />} />

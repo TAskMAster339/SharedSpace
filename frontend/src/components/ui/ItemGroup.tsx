@@ -8,6 +8,7 @@ interface ItemGroupProps {
   hasMore?: boolean;
   isLoadingMore?: boolean;
   sentinelRef?: RefObject<HTMLDivElement | null>;
+  listHeader?: React.ReactNode;
 }
 
 export const ItemGroup: React.FC<ItemGroupProps> = ({
@@ -17,16 +18,32 @@ export const ItemGroup: React.FC<ItemGroupProps> = ({
   hasMore,
   isLoadingMore,
   sentinelRef,
+  listHeader,
 }) => {
   return (
-    <div className="bg-theme-secondary border border-theme rounded-theme p-4 shadow-theme-card">
-      <h2 className="text-sm font-medium text-theme-secondary mb-3">{title}</h2>
+    <div
+      className={
+        listHeader
+          ? 'directory-list bg-theme-secondary border border-theme rounded-theme shadow-theme-card'
+          : 'bg-theme-secondary border border-theme rounded-theme p-4 shadow-theme-card'
+      }
+    >
+      <h2
+        className={
+          listHeader
+            ? 'text-sm font-medium text-theme-secondary px-4 pt-4 pb-2'
+            : 'text-sm font-medium text-theme-secondary mb-3'
+        }
+      >
+        {title}
+      </h2>
+      {listHeader}
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
           {children}
         </div>
       ) : (
-        <div className="space-y-1">{children}</div>
+        <div className={listHeader ? 'directory-list-body' : 'space-y-1'}>{children}</div>
       )}
       {hasMore && (
         <div className="mt-3 flex items-center justify-center gap-3">

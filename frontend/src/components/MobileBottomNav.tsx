@@ -149,6 +149,7 @@ export const MobileBottomNav: React.FC = () => {
     <>
       <nav
         ref={navRef}
+        data-explorer-obstacle
         className="fixed bottom-4 left-4 right-4 z-40 bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme md:hidden"
       >
         <div className="relative flex items-center px-1 py-1">

@@ -1,3 +1,6 @@
+import { DirectoryContentsView } from '../components/ui/DirectoryContentsView';
+import { DirectorySortMenuItems } from '../components/ui/DirectorySort';
+import { useDirectoryStore } from '../store/directoryStore';
 import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { PhotoGallery } from '../components/ui/PhotoGallery';
 import { SelectableExplorer } from '../components/ui/SelectableExplorer';
@@ -13,6 +16,8 @@ import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
+  Grid3X3,
+  List,
   Folder,
   Download,
   KeyRound,
@@ -35,7 +40,8 @@ import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { AudioPreview } from '../components/ui/AudioPreview';
 import { FileIcon } from '../components/ui/FileIcon';
 import { EmptyState } from '../components/ui/EmptyState';
-import { ViewToggle, ViewMode } from '../components/ui/ViewToggle';
+import { DirectoryViewControls } from '../components/ui/DirectoryViewControls';
+import { ViewMode } from '../components/ui/ViewToggle';
 import { ItemGroup } from '../components/ui/ItemGroup';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -147,6 +153,27 @@ const SharedDirectoryPage: React.FC = () => {
   const pathParam = searchParams.get('path') || '';
   const pathIds = useMemo(() => parsePath(pathParam), [pathParam]);
   const subDirId = pathIds.length > 0 ? pathIds[pathIds.length - 1] : '';
+  const sortScope = `share:${token}:${subDirId || 'root'}`;
+  const sort = useDirectoryStore((state) => state.directorySorts[sortScope]);
+  const setDirectorySort = useDirectoryStore((state) => state.setDirectorySort);
+  const selectedSort = sort || { field: null, order: 'asc' as const };
+  const sortParams = useMemo(
+    () => (sort?.field ? { sortBy: sort.field, order: sort.order } : {}),
+    [sort?.field, sort?.order],
+  );
+  const requestVersion = useRef(0);
+  const loadScope = useRef('');
+  const hasData = useRef(false);
+  const refreshing = useRef(false);
+  const requests = useRef(new Set<AbortController>());
+  const [backgroundMenu, setBackgroundMenu] = useState(false);
+  useEffect(
+    () => () => {
+      requests.current.forEach((request) => request.abort());
+    },
+    [],
+  );
+
   const previewFileId = searchParams.get('file') || '';
 
   const [data, setData] = useState<DirectoryShareLinkResolveResult | null>(null);
@@ -206,15 +233,36 @@ const SharedDirectoryPage: React.FC = () => {
     async (pw?: string) => {
       if (!token) return;
       const activePassword = pw !== undefined ? pw : savedPassword;
-      setIsLoading(true);
+      const version = ++requestVersion.current;
+      requests.current.forEach((request) => request.abort());
+      requests.current.clear();
+      const controller = new AbortController();
+      requests.current.add(controller);
+      setIsLoadingMoreDirs(false);
+      setIsLoadingMoreFiles(false);
+      const scope = `${token}:${subDirId}`;
+      if (loadScope.current !== scope) {
+        loadScope.current = scope;
+        hasData.current = false;
+        setData(null);
+      }
+      if (!hasData.current) setIsLoading(true);
+      refreshing.current = true;
+      setDirsCursor(undefined);
+      setFilesCursor(undefined);
+      setHasMoreDirs(false);
+      setHasMoreFiles(false);
       setError(null);
       try {
         const result = await resolveDirectoryShareLink(
           token,
-          { subDirId: subDirId || undefined },
+          { subDirId: subDirId || undefined, ...sortParams },
           accessToken,
           activePassword,
+          controller.signal,
         );
+        if (version !== requestVersion.current || controller.signal.aborted) return;
+        hasData.current = true;
         setData(result);
         setAllSubdirs(result.subdirectories);
         setAllFiles(result.files);
@@ -247,6 +295,7 @@ const SharedDirectoryPage: React.FC = () => {
           return crumbs;
         });
       } catch (err: any) {
+        if (version !== requestVersion.current || controller.signal.aborted) return;
         if (err?.status === 404) {
           setError('Ссылка не найдена или истёк срок действия');
         } else if (err?.status === 401) {
@@ -261,42 +310,60 @@ const SharedDirectoryPage: React.FC = () => {
           setError(err?.message || 'Не удалось загрузить содержимое');
         }
       } finally {
-        setIsLoading(false);
-        setIsNavigating(false);
+        requests.current.delete(controller);
+        if (version === requestVersion.current && !controller.signal.aborted) {
+          refreshing.current = false;
+          setIsLoading(false);
+          setIsNavigating(false);
+        }
       }
     },
-    [token, subDirId, accessToken, savedPassword, pathIds, persistDirNames],
+    [token, subDirId, accessToken, savedPassword, pathIds, persistDirNames, sortParams],
   );
 
   const loadMoreDirs = useCallback(() => {
-    if (!token || !dirsCursor || isLoadingMoreDirs) return;
+    if (!token || !dirsCursor || isLoadingMoreDirs || refreshing.current) return;
+    const version = requestVersion.current;
+    const controller = new AbortController();
+    requests.current.add(controller);
     setIsLoadingMoreDirs(true);
     resolveDirectoryShareLink(
       token,
-      { subDirId: subDirId || undefined, dirsCursor, dirsLimit: 20 },
+      { subDirId: subDirId || undefined, dirsCursor, dirsLimit: 20, ...sortParams },
       accessToken,
       savedPassword,
+      controller.signal,
     )
       .then((result) => {
+        if (version !== requestVersion.current || controller.signal.aborted) return;
         setAllSubdirs((prev) => [...prev, ...result.subdirectories]);
         setDirsCursor(result.next_dirs_cursor);
         setHasMoreDirs(!!result.next_dirs_cursor);
       })
       .catch((err) => console.error('loadMoreDirs error', err))
-      .finally(() => setIsLoadingMoreDirs(false));
-  }, [token, subDirId, accessToken, savedPassword, dirsCursor, isLoadingMoreDirs]);
+      .finally(() => {
+        requests.current.delete(controller);
+        if (version === requestVersion.current && !controller.signal.aborted)
+          setIsLoadingMoreDirs(false);
+      });
+  }, [token, subDirId, accessToken, savedPassword, dirsCursor, isLoadingMoreDirs, sortParams]);
 
   const deepPreviewAttempt = useRef('');
   const loadMoreFiles = useCallback(async () => {
-    if (!token || !filesCursor || isLoadingMoreFiles) return false;
+    if (!token || !filesCursor || isLoadingMoreFiles || refreshing.current) return false;
+    const version = requestVersion.current;
+    const controller = new AbortController();
+    requests.current.add(controller);
     setIsLoadingMoreFiles(true);
     return resolveDirectoryShareLink(
       token,
-      { subDirId: subDirId || undefined, filesCursor, filesLimit: 20 },
+      { subDirId: subDirId || undefined, filesCursor, filesLimit: 20, ...sortParams },
       accessToken,
       savedPassword,
+      controller.signal,
     )
       .then((result) => {
+        if (version !== requestVersion.current || controller.signal.aborted) return false;
         setAllFiles((prev) => [...prev, ...result.files]);
         setFilesCursor(result.next_files_cursor);
         setHasMoreFiles(!!result.next_files_cursor);
@@ -306,23 +373,25 @@ const SharedDirectoryPage: React.FC = () => {
         console.error('loadMoreFiles error', err);
         return false;
       })
-      .finally(() => setIsLoadingMoreFiles(false));
-  }, [token, subDirId, accessToken, savedPassword, filesCursor, isLoadingMoreFiles]);
+      .finally(() => {
+        requests.current.delete(controller);
+        if (version === requestVersion.current && !controller.signal.aborted)
+          setIsLoadingMoreFiles(false);
+      });
+  }, [token, subDirId, accessToken, savedPassword, filesCursor, isLoadingMoreFiles, sortParams]);
 
   useEffect(() => {
     setNeedsPassword(false);
     setPassword('');
     setPasswordError(null);
     setIframeError(false);
-    if (!savedPassword) {
-      setData(null);
-    }
     fetchData();
   }, [fetchData, savedPassword]);
 
   const closeContextMenu = useCallback(() => {
     setContextMenuItem(null);
     setContextMenuPos(null);
+    setBackgroundMenu(false);
   }, []);
 
   const { sentinelRef: dirsSentinelRef } = useInfiniteScroll(
@@ -361,6 +430,7 @@ const SharedDirectoryPage: React.FC = () => {
   const handleContextMenu = useCallback((e: React.MouseEvent, id: string, type: 'file' | 'dir') => {
     e.preventDefault();
     e.stopPropagation();
+    setBackgroundMenu(false);
     setContextMenuItem({ id, type });
     setContextMenuPos({ x: e.clientX, y: e.clientY });
   }, []);
@@ -818,7 +888,16 @@ const SharedDirectoryPage: React.FC = () => {
   const fileCount = allFiles.length + allSubdirs.length;
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div
+      className="flex flex-1 flex-col gap-4"
+      onContextMenu={(event) => {
+        if ((event.target as HTMLElement).closest('[data-explorer-item], button, input, a')) return;
+        event.preventDefault();
+        setContextMenuItem(null);
+        setBackgroundMenu(true);
+        setContextMenuPos({ x: event.clientX, y: event.clientY });
+      }}
+    >
       <SEOHead
         title={data.name + ' — общая папка'}
         description={`Общая папка · ${fileCount} элементов · Владелец: ${data.owner_username}`}
@@ -869,33 +948,6 @@ const SharedDirectoryPage: React.FC = () => {
             );
           })}
         </div>
-        <div className="ml-auto flex items-center gap-2">
-          {token && (
-            <CopyToStorageButton
-              source={{ share_token: token, directory_id: subDirId || undefined }}
-              password={savedPassword}
-            />
-          )}
-          {data.purpose === 'audio' &&
-            allFiles.some((file) => file.mime_type.startsWith('audio/')) && (
-              <button
-                type="button"
-                className="rounded-theme bg-brand px-4 py-2 max-md:min-h-11 text-sm font-medium text-theme-on-brand hover:bg-brand-hover motion-safe:transition-transform motion-safe:active:scale-95"
-                onClick={() => {
-                  const first = allFiles.find((file) => file.mime_type.startsWith('audio/'));
-                  if (first) playTrack(publicTrack(first));
-                }}
-              >
-                Слушать
-              </button>
-            )}
-
-          {data.purpose !== 'image' &&
-            data.purpose !== 'audio' &&
-            (allSubdirs.length > 0 || allFiles.length > 0) && (
-              <ViewToggle viewMode={viewMode} onViewModeChange={handleViewModeChange} />
-            )}
-        </div>
       </nav>
 
       {allSubdirs.length === 0 && allFiles.length === 0 && (
@@ -909,64 +961,92 @@ const SharedDirectoryPage: React.FC = () => {
           ...allFiles.map((item) => 'file:' + item.id),
         ]}
         operations={[{ kind: 'download', label: 'Скачать', run: downloadPublicSelection }]}
-      >
-        {(wrap) => (
-          <>
-            {allSubdirs.length > 0 && (
-              <ItemGroup
-                title={data.purpose === 'audio' ? 'Плейлисты' : 'Папки'}
-                viewMode={data.purpose === 'audio' ? 'grid' : viewMode}
-                hasMore={hasMoreDirs}
-                isLoadingMore={isLoadingMoreDirs}
-                sentinelRef={dirsSentinelRef}
-              >
-                {allSubdirs.map((subdir) =>
-                  wrap(
-                    'directory:' + subdir.id,
-                    data.purpose === 'audio' ? 'grid' : viewMode,
-                    data.purpose === 'audio' || viewMode === 'grid' ? (
-                      <FolderGridItem
-                        key={subdir.id}
-                        id={subdir.id}
-                        sizeBytes={subdir.size_bytes}
-                        name={subdir.name}
-                        coverUrl={subdir.cover_url}
-                        isPlaylist={data.purpose === 'audio'}
-                        isPhotoFolder={data.purpose === 'image'}
-                        to="#"
-                        onClick={handleNavigate}
-                        onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
-                        onShare={(id) => handleCopyLink(id, 'dir')}
-                      />
-                    ) : (
-                      <FolderItem
-                        key={subdir.id}
-                        id={subdir.id}
-                        sizeBytes={subdir.size_bytes}
-                        name={subdir.name}
-                        coverUrl={subdir.cover_url}
-                        isPlaylist={data.purpose === 'audio'}
-                        isPhotoFolder={data.purpose === 'image'}
-                        to="#"
-                        onClick={handleNavigate}
-                        onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
-                        onShare={(id) => handleCopyLink(id, 'dir')}
-                      />
-                    ),
-                  ),
-                )}
-              </ItemGroup>
-            )}
+        toolbar={(selectAll) => (
+          <div
+            role="group"
+            aria-label="Управление содержимым папки"
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
+            {selectAll}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {token && (
+                <CopyToStorageButton
+                  source={{ share_token: token, directory_id: subDirId || undefined }}
+                  password={savedPassword}
+                />
+              )}
 
-            {data.purpose !== 'image' && allFiles.length > 0 && (
-              <ItemGroup
-                title={data.purpose === 'audio' ? 'Треки' : 'Файлы'}
-                viewMode={data.purpose === 'audio' ? 'list' : viewMode}
-                hasMore={hasMoreFiles}
-                isLoadingMore={isLoadingMoreFiles}
-                sentinelRef={filesSentinelRef}
-              >
-                {allFiles.map((file) => {
+              <DirectoryViewControls
+                sort={selectedSort}
+                onSortChange={(value) => setDirectorySort(sortScope, value)}
+                viewMode={viewMode}
+                onViewModeChange={handleViewModeChange}
+                showViewToggle={
+                  data.purpose !== 'image' && data.purpose !== 'audio' && fileCount > 0
+                }
+              />
+              {data.purpose === 'audio' &&
+                allFiles.some((file) => file.mime_type.startsWith('audio/')) && (
+                  <button
+                    type="button"
+                    className="rounded-theme bg-brand px-4 py-2 max-md:min-h-11 text-sm font-medium text-theme-on-brand hover:bg-brand-hover motion-safe:transition-transform motion-safe:active:scale-95"
+                    onClick={() => {
+                      const first = allFiles.find((file) => file.mime_type.startsWith('audio/'));
+                      if (first) playTrack(publicTrack(first));
+                    }}
+                  >
+                    Слушать
+                  </button>
+                )}
+            </div>
+          </div>
+        )}
+      >
+        {(wrap) => {
+          const folders = allSubdirs.map((subdir) =>
+            wrap(
+              'directory:' + subdir.id,
+              data.purpose === 'audio' ? 'grid' : viewMode,
+              data.purpose === 'audio' || viewMode === 'grid' ? (
+                <FolderGridItem
+                  key={subdir.id}
+                  id={subdir.id}
+                  sizeBytes={subdir.size_bytes}
+                  name={subdir.name}
+                  coverUrl={subdir.cover_url}
+                  isPlaylist={data.purpose === 'audio'}
+                  isPhotoFolder={data.purpose === 'image'}
+                  to="#"
+                  onClick={handleNavigate}
+                  onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
+                  onShare={(id) => handleCopyLink(id, 'dir')}
+                />
+              ) : (
+                <FolderItem
+                  dates={
+                    subdir.created_at && subdir.updated_at
+                      ? { createdAt: subdir.created_at, updatedAt: subdir.updated_at }
+                      : undefined
+                  }
+                  key={subdir.id}
+                  id={subdir.id}
+                  sizeBytes={subdir.size_bytes}
+                  name={subdir.name}
+                  coverUrl={subdir.cover_url}
+                  isPlaylist={data.purpose === 'audio'}
+                  isPhotoFolder={data.purpose === 'image'}
+                  to="#"
+                  onClick={handleNavigate}
+                  onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
+                  onShare={(id) => handleCopyLink(id, 'dir')}
+                />
+              ),
+            ),
+          );
+          const files =
+            data.purpose === 'image'
+              ? []
+              : allFiles.map((file) => {
                   const iconType = resolveFileIconType(file.mime_type, file.extension);
                   return wrap(
                     'file:' + file.id,
@@ -993,6 +1073,11 @@ const SharedDirectoryPage: React.FC = () => {
                       />
                     ) : (
                       <FileItem
+                        dates={
+                          data.purpose !== 'audio' && file.updated_at
+                            ? { createdAt: file.created_at, updatedAt: file.updated_at }
+                            : undefined
+                        }
                         key={file.id}
                         id={file.id}
                         name={file.filename}
@@ -1027,41 +1112,129 @@ const SharedDirectoryPage: React.FC = () => {
                       />
                     ),
                   );
-                })}
-              </ItemGroup>
-            )}
-            {data.purpose === 'image' && allFiles.length > 0 && (
-              <>
-                <PhotoGallery
-                  pagination={{
+                });
+          return (
+            <>
+              {viewMode === 'list' &&
+              data.purpose !== 'audio' &&
+              data.purpose !== 'image' &&
+              fileCount > 0 ? (
+                <DirectoryContentsView
+                  viewMode="list"
+                  sort={selectedSort}
+                  onSortChange={(value) => setDirectorySort(sortScope, value)}
+                  directories={{
+                    hasMore: hasMoreDirs,
+                    loading: isLoadingMoreDirs,
+                    sentinelRef: dirsSentinelRef,
+                  }}
+                  files={{
                     hasMore: hasMoreFiles,
                     loading: isLoadingMoreFiles,
-                    load: loadMoreFiles,
+                    sentinelRef: filesSentinelRef,
                   }}
-                  key={data.id}
-                  photos={allFiles}
-                  renderTile={(id, tile) => wrap('file:' + id, 'grid', tile)}
-                  getFilePath={(photo) =>
-                    `/share/dir/${token}?${new URLSearchParams({
-                      ...(pathParam ? { path: pathParam } : {}),
-                      file: photo.id,
-                    })}`
-                  }
-                  getActions={({ id, url, filename }) => ({
-                    onDownload: url ? () => void handleDownload(url, filename) : undefined,
-                    onShare: () => handleCopyLink(id, 'file'),
-                    shareLabel: 'Скопировать ссылку',
-                  })}
-                />
-                {hasMoreFiles && <div ref={filesSentinelRef} />}
-                {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
+                >
+                  {folders}
+                  {files}
+                </DirectoryContentsView>
+              ) : (
+                <>
+                  {allSubdirs.length > 0 && (
+                    <ItemGroup
+                      title={data.purpose === 'audio' ? 'Плейлисты' : 'Папки'}
+                      viewMode={data.purpose === 'audio' ? 'grid' : viewMode}
+                      hasMore={hasMoreDirs}
+                      isLoadingMore={isLoadingMoreDirs}
+                      sentinelRef={dirsSentinelRef}
+                    >
+                      {folders}
+                    </ItemGroup>
+                  )}
+                  {data.purpose !== 'image' && allFiles.length > 0 && (
+                    <ItemGroup
+                      title={data.purpose === 'audio' ? 'Треки' : 'Файлы'}
+                      viewMode={data.purpose === 'audio' ? 'list' : viewMode}
+                      hasMore={hasMoreFiles}
+                      isLoadingMore={isLoadingMoreFiles}
+                      sentinelRef={filesSentinelRef}
+                    >
+                      {files}
+                    </ItemGroup>
+                  )}
+                </>
+              )}
+              {data.purpose === 'image' && allFiles.length > 0 && (
+                <>
+                  <PhotoGallery
+                    pagination={{
+                      hasMore: hasMoreFiles,
+                      loading: isLoadingMoreFiles,
+                      load: loadMoreFiles,
+                    }}
+                    key={data.id}
+                    photos={allFiles}
+                    renderTile={(id, tile) => wrap('file:' + id, 'grid', tile)}
+                    getFilePath={(photo) =>
+                      `/share/dir/${token}?${new URLSearchParams({
+                        ...(pathParam ? { path: pathParam } : {}),
+                        file: photo.id,
+                      })}`
+                    }
+                    getActions={({ id, url, filename }) => ({
+                      onDownload: url ? () => void handleDownload(url, filename) : undefined,
+                      onShare: () => handleCopyLink(id, 'file'),
+                      shareLabel: 'Скопировать ссылку',
+                    })}
+                  />
+                  {hasMoreFiles && <div ref={filesSentinelRef} />}
+                  {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
+                </>
+              )}
+            </>
+          );
+        }}
+      </SelectableExplorer>
+
+      <ContextMenu
+        isOpen={!!contextMenuItem || backgroundMenu}
+        onClose={closeContextMenu}
+        position={contextMenuPos}
+      >
+        {backgroundMenu && (
+          <>
+            <DirectorySortMenuItems
+              value={selectedSort}
+              onChange={(value) => {
+                setDirectorySort(sortScope, value);
+                closeContextMenu();
+              }}
+            />
+            {data.purpose !== 'image' && data.purpose !== 'audio' && (
+              <>
+                <div role="separator" className="my-1 border-t border-theme" />
+                {(['grid', 'list'] as const).map((mode) => {
+                  const Icon = mode === 'grid' ? Grid3X3 : List;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={viewMode === mode}
+                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-theme-secondary hover:bg-theme-hover focus-visible:bg-theme-hover max-sm:min-h-11"
+                      onClick={() => {
+                        handleViewModeChange(mode);
+                        closeContextMenu();
+                      }}
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                      {mode === 'grid' ? 'Сетка' : 'Список'}
+                    </button>
+                  );
+                })}
               </>
             )}
           </>
         )}
-      </SelectableExplorer>
-
-      <ContextMenu isOpen={!!contextMenuItem} onClose={closeContextMenu} position={contextMenuPos}>
         {contextMenuItem?.type === 'file' && (
           <>
             <button
@@ -1079,16 +1252,21 @@ const SharedDirectoryPage: React.FC = () => {
             <div className="border-t border-theme my-1" />
           </>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            if (contextMenuItem) handleCopyLink(contextMenuItem.id, contextMenuItem.type);
-          }}
-          className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
-        >
-          <LinkIcon size={18} className="group-hover:text-green-500 transition-colors sm:size-4" />
-          Копировать ссылку
-        </button>
+        {!backgroundMenu && (
+          <button
+            type="button"
+            onClick={() => {
+              if (contextMenuItem) handleCopyLink(contextMenuItem.id, contextMenuItem.type);
+            }}
+            className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
+          >
+            <LinkIcon
+              size={18}
+              className="group-hover:text-green-500 transition-colors sm:size-4"
+            />
+            Копировать ссылку
+          </button>
+        )}
       </ContextMenu>
     </div>
   );

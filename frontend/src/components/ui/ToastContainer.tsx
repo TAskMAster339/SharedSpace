@@ -138,6 +138,7 @@ export const ToastContainer: React.FC = () => {
         {...(supportsPopover ? { popover: 'manual' } : {})}
         role="region"
         aria-label="Уведомления"
+        data-explorer-obstacle
         className={`pointer-events-none fixed left-[var(--toast-left,1rem)] right-[var(--toast-right,1rem)] top-[calc(var(--app-header-height)+env(safe-area-inset-top)+0.5rem)] bottom-auto z-[60] m-0 mt-[var(--toast-selection-offset,0px)] max-h-[min(50dvh,24rem)] w-auto max-w-none flex-col gap-2 overflow-y-auto border-0 bg-transparent p-0 sm:left-[var(--toast-left,1.5rem)] sm:right-[var(--toast-right,1.5rem)] md:bottom-4 md:left-auto md:right-4 md:top-auto md:mt-0 md:w-96 ${shown ? 'flex' : 'hidden'}`}
       >
         {toasts.map((toast) => (

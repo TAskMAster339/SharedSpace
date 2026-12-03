@@ -42,6 +42,7 @@ type FileContentResponse struct {
 }
 
 type DirectoryFileItem struct {
+	UpdatedAt time.Time `json:"updated_at"`
 	CoverURL  string    `json:"cover_url,omitempty"`
 	ID        string    `json:"id"`
 	Filename  string    `json:"filename"`
@@ -66,6 +67,8 @@ type DirectoryContentResponse struct {
 }
 
 type ResolveDirectoryParams struct {
+	SortBy      string
+	Order       string
 	SubDirID    string
 	DirsLimit   int
 	DirsCursor  string
@@ -74,10 +77,12 @@ type ResolveDirectoryParams struct {
 }
 
 type DirectorySubdir struct {
-	CoverURL  string `json:"cover_url,omitempty"`
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	SizeBytes int64  `json:"size_bytes"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	CoverURL  string    `json:"cover_url,omitempty"`
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	SizeBytes int64     `json:"size_bytes"`
 }
 
 type shareLinkRecord struct {
@@ -117,6 +122,8 @@ type directoryRecord struct {
 }
 
 type dirFileRecord struct {
+	UpdatedAt time.Time
+	SortKey   string
 	CoverKey  string
 	ID        string
 	Filename  string
@@ -128,6 +135,9 @@ type dirFileRecord struct {
 }
 
 type dirSubdirRecord struct {
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	SortKey   string
 	CoverKey  string
 	ID        string
 	Name      string

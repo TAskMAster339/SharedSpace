@@ -73,6 +73,8 @@ export interface CreateDirectoryRequest {
 }
 
 export interface DirectoryPaginationParams {
+  sort_by?: 'name' | 'created_at' | 'updated_at' | 'size';
+  order?: 'asc' | 'desc';
   files_limit?: number;
   files_cursor?: string;
   dirs_limit?: number;
@@ -82,6 +84,8 @@ export interface DirectoryPaginationParams {
 function buildPaginationQuery(params?: DirectoryPaginationParams): string {
   if (!params) return '';
   const parts: string[] = [];
+  if (params.sort_by) parts.push(`sort_by=${params.sort_by}`);
+  if (params.order) parts.push(`order=${params.order}`);
   if (params.files_limit !== undefined) parts.push(`files_limit=${params.files_limit}`);
   if (params.files_cursor) parts.push(`files_cursor=${encodeURIComponent(params.files_cursor)}`);
   if (params.dirs_limit !== undefined) parts.push(`dirs_limit=${params.dirs_limit}`);

@@ -306,6 +306,8 @@ func (h *Handler) Resolve(w http.ResponseWriter, r *http.Request) error {
 // @Param dir query string false "Subdirectory ID to navigate into"
 // @Param dirs_limit query int false "Limit for subdirectories"
 // @Param dirs_cursor query string false "Cursor for subdirectories pagination"
+// @Param sort_by query string false "name, created_at, updated_at, size"
+// @Param order query string false "asc, desc"
 // @Param files_limit query int false "Limit for files"
 // @Param files_cursor query string false "Cursor for files pagination"
 // @Param X-SharedLink-Password header string false "Password for protected links"
@@ -324,6 +326,7 @@ func (h *Handler) ResolveDirectory(w http.ResponseWriter, r *http.Request) error
 	q := r.URL.Query()
 
 	params := ResolveDirectoryParams{
+		SortBy: q.Get("sort_by"), Order: q.Get("order"),
 		SubDirID:    q.Get("dir"),
 		DirsLimit:   parseIntParam(q.Get("dirs_limit"), 20),
 		DirsCursor:  q.Get("dirs_cursor"),

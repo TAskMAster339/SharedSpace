@@ -76,6 +76,9 @@ func (s *Service) GetContents(ctx context.Context, userID, dirID string, params 
 }
 
 func (s *Service) loadContentsPaginated(ctx context.Context, userID string, dir directoryRecord, params ContentsPaginationParams) (*DirectoryContentsResponse, error) {
+	if params.SortBy != "" {
+		return s.loadSortedContents(ctx, userID, dir, params)
+	}
 	dirsLimit := params.DirsLimit
 	filesLimit := params.FilesLimit
 
@@ -129,6 +132,10 @@ func (s *Service) loadContentsPaginated(ctx context.Context, userID string, dir 
 		return nil, apperror.WrapInternal("ошибка поиска файлов", err)
 	}
 
+	return s.composeContents(ctx, userID, dir, subdirs, files, dirsHasMore, nextDirsCursor, filesHasMore, nextFilesCursor), nil
+}
+
+func (s *Service) composeContents(ctx context.Context, userID string, dir directoryRecord, subdirs []directoryRecord, files []fileRecord, dirsHasMore bool, nextDirsCursor string, filesHasMore bool, nextFilesCursor string) *DirectoryContentsResponse {
 	subdirResponses := make([]DirectoryResponse, 0, len(subdirs))
 	for _, sd := range subdirs {
 		subdirResponses = append(subdirResponses, s.toDirectoryResponse(ctx, userID, sd))
@@ -182,7 +189,7 @@ func (s *Service) loadContentsPaginated(ctx context.Context, userID string, dir 
 		resp.NextFilesCursor = &nextFilesCursor
 	}
 
-	return resp, nil
+	return resp
 }
 
 func (s *Service) GetByID(ctx context.Context, userID, dirID string) (DirectoryResponse, error) {

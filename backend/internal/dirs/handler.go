@@ -32,6 +32,8 @@ func NewHandler(service ServiceInterface) *Handler {
 // @Param dirs_cursor query string false "Dirs pagination cursor"
 // @Success 200 {object} DirectoryContentsResponse
 // @Failure 401 {object} apperror.Response
+// @Param sort_by query string false "name, created_at, updated_at, size"
+// @Param order query string false "asc, desc"
 // @Router /api/v1/directories/root/contents [get]
 func (h *Handler) GetRootContents(w http.ResponseWriter, r *http.Request) error {
 	claims, ok := auth.ClaimsFromCtx(r.Context())
@@ -67,6 +69,8 @@ func (h *Handler) GetRootContents(w http.ResponseWriter, r *http.Request) error 
 // @Failure 401 {object} apperror.Response
 // @Failure 403 {object} apperror.Response
 // @Failure 404 {object} apperror.Response
+// @Param sort_by query string false "name, created_at, updated_at, size"
+// @Param order query string false "asc, desc"
 // @Router /api/v1/directories/{id}/contents [get]
 func (h *Handler) GetContents(w http.ResponseWriter, r *http.Request) error {
 	claims, ok := auth.ClaimsFromCtx(r.Context())
@@ -349,6 +353,8 @@ func (h *Handler) GetPath(w http.ResponseWriter, r *http.Request) error {
 }
 
 type ContentsPaginationParams struct {
+	SortBy      string
+	Order       string
 	FilesLimit  int
 	FilesCursor string
 	DirsLimit   int
@@ -372,6 +378,15 @@ func parsePaginationParams(r *http.Request) (ContentsPaginationParams, error) {
 			return p, apperror.Validation("некорректный dirs_limit")
 		}
 		p.DirsLimit = n
+	}
+	p.SortBy = q.Get("sort_by")
+	p.Order = q.Get("order")
+	if p.SortBy != "" {
+		if err := validateSort(p); err != nil {
+			return p, err
+		}
+	} else if p.Order != "" {
+		return p, apperror.Validation("укажите поле сортировки")
 	}
 	p.FilesCursor = q.Get("files_cursor")
 	p.DirsCursor = q.Get("dirs_cursor")

@@ -517,6 +517,10 @@ func (s *Service) ResolveDirectory(ctx context.Context, token, password string, 
 		filesLimit = 100
 	}
 
+	if params.SortBy != "" || params.Order != "" {
+		return s.resolveSortedDirectory(ctx, link, dir, username, params)
+	}
+
 	var subdirItems []DirectorySubdir
 	var nextDirsCursor string
 
@@ -534,7 +538,7 @@ func (s *Service) ResolveDirectory(ctx context.Context, token, password string, 
 		_ = dirsHasMore
 		subdirItems = make([]DirectorySubdir, 0, len(subdirs))
 		for _, sd := range subdirs {
-			subdirItems = append(subdirItems, DirectorySubdir{ID: sd.ID, Name: sd.Name, SizeBytes: sd.SizeBytes, CoverURL: s.coverURL(ctx, sd.CoverKey)})
+			subdirItems = append(subdirItems, DirectorySubdir{ID: sd.ID, Name: sd.Name, SizeBytes: sd.SizeBytes, CreatedAt: sd.CreatedAt, UpdatedAt: sd.UpdatedAt, CoverURL: s.coverURL(ctx, sd.CoverKey)})
 		}
 	} else {
 		var subdirs []dirSubdirRecord
@@ -546,7 +550,7 @@ func (s *Service) ResolveDirectory(ctx context.Context, token, password string, 
 		}
 		subdirItems = make([]DirectorySubdir, 0, len(subdirs))
 		for _, sd := range subdirs {
-			subdirItems = append(subdirItems, DirectorySubdir{ID: sd.ID, Name: sd.Name, SizeBytes: sd.SizeBytes, CoverURL: s.coverURL(ctx, sd.CoverKey)})
+			subdirItems = append(subdirItems, DirectorySubdir{ID: sd.ID, Name: sd.Name, SizeBytes: sd.SizeBytes, CreatedAt: sd.CreatedAt, UpdatedAt: sd.UpdatedAt, CoverURL: s.coverURL(ctx, sd.CoverKey)})
 		}
 		if dirsHasMore {
 			nextDirsCursor = dirsNextCursor
@@ -581,7 +585,7 @@ func (s *Service) ResolveDirectory(ctx context.Context, token, password string, 
 			fileItems = append(fileItems, DirectoryFileItem{
 				CoverURL: coverURL,
 				ID:       f.ID, Filename: f.Filename, Extension: f.Extension,
-				MimeType: f.MimeType, Size: f.Size, URL: url, CreatedAt: f.CreatedAt,
+				MimeType: f.MimeType, Size: f.Size, URL: url, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt,
 			})
 		}
 	} else {
@@ -605,7 +609,7 @@ func (s *Service) ResolveDirectory(ctx context.Context, token, password string, 
 			fileItems = append(fileItems, DirectoryFileItem{
 				CoverURL: coverURL,
 				ID:       f.ID, Filename: f.Filename, Extension: f.Extension,
-				MimeType: f.MimeType, Size: f.Size, URL: url, CreatedAt: f.CreatedAt,
+				MimeType: f.MimeType, Size: f.Size, URL: url, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt,
 			})
 		}
 		if filesHasMore {

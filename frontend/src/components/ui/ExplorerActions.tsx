@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Download,
   GripVertical,
@@ -15,6 +15,7 @@ import { Button } from './Button';
 import { ContextMenu } from './ContextMenu';
 import { FavoriteActionIcon } from './FavoriteActionIcon';
 import { cn } from '../../utils/cn';
+import { useExplorerToolbarPosition } from '../../hooks/useExplorerToolbarPosition';
 import { useExplorerDesktop } from '../../hooks/useExplorerDesktop';
 
 export const explorerActionIcons = {
@@ -47,6 +48,7 @@ export function ExplorerActions({
   menu,
   closeMenu,
   onGroupDrag,
+  hideInactive = false,
 }: {
   count: number;
   total: number;
@@ -57,6 +59,7 @@ export function ExplorerActions({
   menu?: MenuPoint;
   closeMenu: () => void;
   onGroupDrag?: React.PointerEventHandler<HTMLButtonElement>;
+  hideInactive?: boolean;
 }) {
   const [mobileMenu, setMobileMenu] = useState<MenuPoint>();
   const position = menu ?? mobileMenu;
@@ -66,120 +69,67 @@ export function ExplorerActions({
   const desktop = useExplorerDesktop();
   const active = count >= (desktop ? 2 : 1) && total > 0;
   const toolbar = useRef<HTMLDivElement>(null);
-  const slot = useRef<HTMLDivElement>(null);
-  const [pinned, setPinned] = useState<{ left: number; width: number; height: number }>();
-
-  useLayoutEffect(() => {
-    const bar = toolbar.current;
-    const placeholder = slot.current;
-    if (!desktop || !active || !bar || !placeholder) {
-      setPinned(undefined);
-      return;
-    }
-
-    let frame = 0;
-    function update() {
-      const bounds = placeholder!.getBoundingClientRect();
-      const top = Number.parseFloat(window.getComputedStyle(bar!).top);
-      if (!(bounds.top <= top)) {
-        setPinned(undefined);
-        return;
-      }
-
-      const height = bar!.offsetHeight;
-      setPinned((previous) =>
-        previous?.left === bounds.left &&
-        previous.width === bounds.width &&
-        previous.height === height
-          ? previous
-          : { left: bounds.left, width: bounds.width, height },
-      );
-    }
-    function schedule() {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(update);
-    }
-
-    update();
-    const observer =
-      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule);
-    observer?.observe(placeholder);
-    observer?.observe(bar);
-    window.addEventListener('scroll', schedule, true);
-    window.addEventListener('resize', schedule);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-      window.removeEventListener('scroll', schedule, true);
-      window.removeEventListener('resize', schedule);
-    };
-  }, [active, desktop]);
+  const moreTrigger = useRef<HTMLButtonElement>(null);
+  const positionOnScreen = useExplorerToolbarPosition(toolbar, active);
 
   function dismiss() {
     setMobileMenu(undefined);
     closeMenu();
   }
 
+  if (hideInactive && !active) return null;
+
   return (
     <>
-      {total > 0 && (
-        <div
-          ref={slot}
-          className="contents md:block md:min-h-[var(--explorer-toolbar-height,0px)]"
-          style={
-            pinned
-              ? ({
-                  '--explorer-toolbar-height': `${pinned.height}px`,
-                  '--explorer-toolbar-left': `${pinned.left}px`,
-                  '--explorer-toolbar-width': `${pinned.width}px`,
-                } as React.CSSProperties)
-              : undefined
-          }
-        >
+      {!hideInactive && total > 0 && (
+        <div className="min-h-11">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="min-h-11 border border-theme bg-theme-secondary hover:border-brand"
+            style={{ visibility: active ? 'hidden' : 'visible' }}
+            disabled={busy || allSelected || active}
+            onClick={onSelectAll}
+          >
+            Выбрать всё
+          </Button>
+        </div>
+      )}
+      {active && (
+        <div className="contents">
           <div
             ref={toolbar}
+            role={active ? 'toolbar' : undefined}
+            aria-label={active ? 'Выделенные элементы' : undefined}
             data-explorer-toolbar
             data-explorer-toolbar-active={active || undefined}
             className={cn(
-              'grid rounded-theme border p-1 md:p-2',
               active
-                ? 'sticky top-[calc(var(--app-header-height)+0.75rem)] z-30 border-theme bg-theme-secondary shadow-theme-card'
-                : 'border-transparent',
-              active &&
-                pinned &&
-                'md:fixed md:left-[var(--explorer-toolbar-left)] md:w-[var(--explorer-toolbar-width)]',
+                ? 'fixed z-40 grid rounded-theme border-2 border-brand bg-theme-secondary p-1 shadow-theme-dropdown md:p-2'
+                : 'grid',
             )}
+            style={
+              active
+                ? {
+                    left: positionOnScreen?.left ?? 16,
+                    width: positionOnScreen?.width ?? 'calc(100% - 32px)',
+                    bottom: `calc(${positionOnScreen?.bottom ?? 16}px + env(safe-area-inset-bottom))`,
+                  }
+                : undefined
+            }
           >
-            <div
-              className="col-start-1 row-start-1 flex items-center"
-              aria-hidden={active}
-              style={{ visibility: active ? 'hidden' : 'visible' }}
-            >
-              <Button
-                variant="secondary"
-                size="sm"
-                className="min-h-11 self-stretch"
-                disabled={busy || allSelected || active}
-                onClick={onSelectAll}
-              >
-                Выбрать всё
-              </Button>
-            </div>
             <div
               role="group"
               aria-label="Действия с выделенным"
               aria-hidden={!active}
-              className="col-start-1 row-start-1 flex items-center gap-1 transition-opacity md:flex-wrap duration-200 motion-reduce:transition-none"
+              className="col-start-1 row-start-1 flex min-w-0 items-center gap-1"
               style={{ opacity: active ? 1 : 0, visibility: active ? 'visible' : 'hidden' }}
             >
-              {(onGroupDrag || moveAction) && (
+              {showDrag && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={cn(
-                    'hidden min-h-11 cursor-grab items-center active:cursor-grabbing md:inline-flex',
-                    !showDrag && 'invisible',
-                  )}
+                  className="hidden min-h-11 shrink-0 cursor-grab items-center active:cursor-grabbing md:inline-flex"
                   aria-hidden={!showDrag || !active}
                   aria-label="Переместить выделенную группу"
                   title="Перетащить выделенную группу или открыть выбор папки"
@@ -191,7 +141,7 @@ export function ExplorerActions({
                 </Button>
               )}
               <span
-                className="mr-auto grid whitespace-nowrap pl-3 pr-1 text-sm tabular-nums text-theme-primary md:mr-0 md:px-2"
+                className="mr-auto grid whitespace-nowrap px-2 text-sm tabular-nums text-theme-primary"
                 aria-live="polite"
               >
                 <span aria-hidden="true" className="invisible col-start-1 row-start-1">
@@ -202,19 +152,19 @@ export function ExplorerActions({
               <Button
                 variant="secondary"
                 size="sm"
-                className="min-h-11 max-md:min-w-11 max-md:px-0"
+                className="min-h-11 min-w-11 shrink-0 px-0"
                 aria-label="Выбрать всё"
                 title="Выбрать всё"
                 disabled={busy || allSelected}
                 onClick={onSelectAll}
               >
-                <ListChecks size={20} className="mx-auto md:hidden" aria-hidden="true" />
-                <span className="hidden md:inline">Выбрать всё</span>
+                <ListChecks size={20} className="mx-auto" aria-hidden="true" />
+                <span className="sr-only">Выбрать всё</span>
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
-                className="min-h-11 max-md:min-w-11 max-md:px-0"
+                className="min-h-11 min-w-11 shrink-0 px-0"
                 aria-label="Снять выделение"
                 title="Снять выделение"
                 disabled={busy}
@@ -223,50 +173,47 @@ export function ExplorerActions({
                   onClear();
                 }}
               >
-                <X size={20} className="mx-auto md:hidden" aria-hidden="true" />
-                <span className="hidden md:inline">Снять выделение</span>
+                <X size={20} className="mx-auto" aria-hidden="true" />
+                <span className="sr-only">Снять выделение</span>
               </Button>
-              {actions.map((action) => {
-                const Icon = explorerActionIcons[action.kind];
-                const favorite = action.kind === 'favorite' || action.kind === 'unfavorite';
-                return (
-                  <Button
-                    key={action.kind}
-                    className="hidden min-h-10 items-center gap-2 md:inline-flex"
-                    size="sm"
-                    variant={action.danger ? 'danger' : 'secondary'}
-                    title={action.label}
-                    disabled={busy || action.disabled}
-                    onClick={action.run}
-                  >
-                    {favorite ? (
-                      <FavoriteActionIcon isFavorite={action.kind === 'unfavorite'} size={16} />
-                    ) : (
-                      <Icon aria-hidden="true" size={16} />
-                    )}
-                    {favorite ? (
-                      <span className="grid">
-                        <span aria-hidden="true" className="invisible col-start-1 row-start-1">
-                          Убрать из избранного
-                        </span>
-                        <span className="col-start-1 row-start-1">{action.label}</span>
-                      </span>
-                    ) : (
-                      action.label
-                    )}
-                  </Button>
-                );
-              })}
+              {actions
+                .filter((action) =>
+                  ['download', 'favorite', 'unfavorite', 'restore'].includes(action.kind),
+                )
+                .map((action) => {
+                  const Icon = explorerActionIcons[action.kind];
+                  const favorite = action.kind === 'favorite' || action.kind === 'unfavorite';
+                  return (
+                    <Button
+                      key={action.kind}
+                      className="hidden min-h-11 min-w-11 shrink-0 items-center justify-center px-0 md:inline-flex"
+                      size="sm"
+                      variant={action.danger ? 'danger' : 'secondary'}
+                      title={action.label}
+                      aria-label={action.label}
+                      disabled={busy || action.disabled}
+                      onClick={action.run}
+                    >
+                      {favorite ? (
+                        <FavoriteActionIcon isFavorite={action.kind === 'unfavorite'} size={18} />
+                      ) : (
+                        <Icon aria-hidden="true" size={18} />
+                      )}
+                    </Button>
+                  );
+                })}
               {actions.length > 0 && (
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="min-h-11 min-w-11 px-0 md:hidden"
+                  className="min-h-11 min-w-11 shrink-0 px-0"
+                  title="Ещё действия"
                   aria-label="Действия с выделенным"
                   aria-haspopup="menu"
                   aria-expanded={!!mobileMenu}
                   disabled={busy}
                   onClick={(event) => {
+                    moreTrigger.current = event.currentTarget;
                     const rect = event.currentTarget.getBoundingClientRect();
                     setMobileMenu({ x: rect.left, y: rect.bottom });
                   }}
@@ -278,7 +225,12 @@ export function ExplorerActions({
           </div>
         </div>
       )}
-      <ContextMenu isOpen={active && !!position} position={position ?? null} onClose={dismiss}>
+      <ContextMenu
+        isOpen={active && !!position}
+        position={position ?? null}
+        onClose={dismiss}
+        trigger={mobileMenu ? moreTrigger.current : null}
+      >
         {actions.map((action) => {
           const Icon = explorerActionIcons[action.kind];
           const favorite = action.kind === 'favorite' || action.kind === 'unfavorite';
