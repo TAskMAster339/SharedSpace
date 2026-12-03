@@ -902,3 +902,20 @@
     display: none;
   }
 }
+
+@keyframes search-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .search-panel,
+  .search-results {
+    animation: search-reveal 160ms ease-out;
+  }
+}

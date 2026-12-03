@@ -115,6 +115,7 @@ export function startSharedOfficePreview(
 // ---- Directory share links ----
 
 export interface DirectoryShareLinkFile {
+  updated_at?: string;
   cover_url?: string;
   id: string;
   filename: string;
@@ -126,6 +127,8 @@ export interface DirectoryShareLinkFile {
 }
 
 export interface DirectoryShareLinkSubdir {
+  created_at?: string;
+  updated_at?: string;
   cover_url?: string;
   id: string;
   name: string;
@@ -146,6 +149,8 @@ export interface DirectoryShareLinkResolveResult {
 }
 
 export interface ResolveDirectoryShareLinkParams {
+  sortBy?: 'name' | 'created_at' | 'updated_at' | 'size';
+  order?: 'asc' | 'desc';
   subDirId?: string;
   dirsLimit?: number;
   dirsCursor?: string;
@@ -177,8 +182,11 @@ export function resolveDirectoryShareLink(
   params?: ResolveDirectoryShareLinkParams,
   accessToken?: string | null,
   password?: string,
+  signal?: AbortSignal,
 ): Promise<DirectoryShareLinkResolveResult> {
   const search = new URLSearchParams();
+  if (params?.sortBy) search.set('sort_by', params.sortBy);
+  if (params?.order) search.set('order', params.order);
   if (params?.subDirId) search.set('dir', params.subDirId);
   if (params?.dirsLimit) search.set('dirs_limit', String(params.dirsLimit));
   if (params?.dirsCursor) search.set('dirs_cursor', params.dirsCursor);
@@ -191,5 +199,6 @@ export function resolveDirectoryShareLink(
     method: 'GET',
     ...(accessToken ? { token: accessToken } : {}),
     ...(password ? { headers: { 'X-SharedLink-Password': encodeURIComponent(password) } } : {}),
+    signal,
   });
 }

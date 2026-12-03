@@ -140,7 +140,7 @@ func main() {
 	documentHandler := files.NewDocumentHandler(documentService, authService)
 
 	adminHandler := admin.NewHandler(admin.NewService(pool, filesService))
-	router := server.NewRouter(authHandler, authService, usersHandler, dirsHandler, filesHandler, sharingHandler, favoritesHandler, trashHandler, shareLinksHandler, mylinksHandler, documentHandler, adminHandler, search.NewHandler(search.NewService(search.NewRepository(pool))))
+	router := server.NewRouter(authHandler, authService, usersHandler, dirsHandler, filesHandler, sharingHandler, favoritesHandler, trashHandler, shareLinksHandler, mylinksHandler, documentHandler, adminHandler, search.NewHandler(search.NewService(search.NewRepository(pool), accessChecker)))
 
 	if err := server.New(cfg.Port, router).Run(); err != nil {
 		log.Fatalf("server: %v", err)

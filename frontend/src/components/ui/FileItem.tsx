@@ -146,7 +146,9 @@ export const FileItem: React.FC<FileItemProps> = ({
         )}
       >
         {!dates && <span className="text-xs text-theme-muted hidden sm:inline">{size}</span>}
-        {type === 'audio' && onToggleFavorite && <TrackFavoriteButton fileId={id} />}
+        {type === 'audio' && onPlaybackToggle && onToggleFavorite && (
+          <TrackFavoriteButton fileId={id} />
+        )}
         <ItemActionsMenu
           documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
           properties={showProperties ? { kind: 'file', id } : undefined}

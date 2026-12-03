@@ -2,6 +2,7 @@ package search
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"sharedspace/internal/access"
 	"sharedspace/internal/auth"
 	"sharedspace/internal/listquery"
 	"sharedspace/internal/middleware"
@@ -114,5 +116,40 @@ func TestSearchPropagatesCancellation(t *testing.T) {
 	_, err := NewService(contextFinder{t}).Search(ctx, "user", Params{Query: "**"})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("request cancellation lost: %v", err)
+	}
+}
+
+func TestPrefixSeparators(t *testing.T) {
+	for _, separator := range []string{" ", "\t", "\u00a0"} {
+		for prefix, kind := range map[string]string{"/f": "files", "/d": "directories", "/u": "users"} {
+			text, got, err := ParseQuery(prefix+separator+"report", "")
+			if err != nil || text != "report" || got != kind {
+				t.Fatalf("%q: %q %q %v", separator, text, got, err)
+			}
+		}
+	}
+}
+
+type permissionsFake struct{ calls int }
+
+func (f *permissionsFake) GetPermissions(context.Context, string, string) (*access.Permissions, error) {
+	f.calls++
+	return &access.Permissions{View: true, Download: true}, nil
+}
+func TestSearchPermissionMetadataIsCachedByFolder(t *testing.T) {
+	finder := &fakeFinder{items: []Item{{ID: uuid.NewString(), ParentID: "parent"}, {ID: uuid.NewString(), ParentID: "parent"}}}
+	resolver := &permissionsFake{}
+	result, err := NewService(finder, resolver).Search(context.Background(), "user", Params{Query: "/f report"})
+	if err != nil || resolver.calls != 1 || result.Files.Items[0].Permissions == nil || result.Files.Items[0].Permissions.Rename {
+		t.Fatal(result, err, resolver.calls)
+	}
+}
+
+func TestPeopleRejectPreviousAlphabeticalCursor(t *testing.T) {
+	finder := &fakeFinder{}
+	oldScope := fmt.Sprintf("search:%x", sha256.Sum256([]byte("user|va|users")))
+	_, err := NewService(finder).Search(context.Background(), "user", Params{Query: "/u va", UsersCursor: listquery.Encode(oldScope, "rrinna", uuid.NewString())})
+	if err == nil || len(finder.calls) != 0 {
+		t.Fatal("previous ordering cursor was silently reused")
 	}
 }

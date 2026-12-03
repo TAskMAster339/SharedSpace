@@ -1,6 +1,7 @@
 import {
   DirectorySortHeaders,
   DirectorySortMenu,
+  DirectorySortMenuItems,
   DirectorySortState,
 } from '../components/ui/DirectorySort';
 import { PhotoGallery } from '../components/ui/PhotoGallery';
@@ -125,6 +126,15 @@ const DirectoryPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const sortDirectoryId = id === 'personal' ? personalStorageId : id;
   const sort = (sortDirectoryId && directorySorts[sortDirectoryId]) || DEFAULT_SORT;
+  const currentDirectory = useRef(sortDirectoryId);
+  currentDirectory.current = sortDirectoryId;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const sortParams = useMemo<DirectoryPaginationParams>(
     () => (sort.field ? { sort_by: sort.field, order: sort.order } : {}),
     [sort.field, sort.order],
@@ -247,7 +257,7 @@ const DirectoryPage: React.FC = () => {
   // --- Функция загрузки содержимого ---
   const loadDirectory = useCallback(
     async (dirId: string, skipLoading = false) => {
-      if (!accessToken || !dirId) return;
+      if (!accessToken || !dirId || !mounted.current || currentDirectory.current !== dirId) return;
       const version = ++loadVersion.current;
       directoryRequest.current?.abort();
       moreRequests.current.forEach((request) => request.abort());
@@ -261,11 +271,13 @@ const DirectoryPage: React.FC = () => {
 
       if (!skipLoading) {
         setIsLoading(true);
+      } else {
+        setIsSorting(true);
       }
       setError(null);
 
       try {
-        const targetSort = directorySorts[dirId] || DEFAULT_SORT;
+        const targetSort = useDirectoryStore.getState().directorySorts[dirId] || DEFAULT_SORT;
         const pagination: DirectoryPaginationParams = {
           files_limit: PAGE_LIMIT,
           dirs_limit: PAGE_LIMIT,
@@ -277,7 +289,12 @@ const DirectoryPage: React.FC = () => {
           getDirectoryContents(accessToken, dirId, pagination, controller.signal),
         ]);
 
-        if (version !== loadVersion.current) return;
+        if (
+          version !== loadVersion.current ||
+          !mounted.current ||
+          currentDirectory.current !== dirId
+        )
+          return;
         setDirectoryInfo(info);
         setDirectoryContents(contents);
         setAllSubdirectories(contents.subdirectories);
@@ -293,6 +310,12 @@ const DirectoryPage: React.FC = () => {
 
         try {
           await loadBreadcrumbs(dirId);
+          if (
+            version !== loadVersion.current ||
+            !mounted.current ||
+            currentDirectory.current !== dirId
+          )
+            return;
           setIsShared(shared);
           if (!isLoadingShared) {
             setCurrentSection(shared ? 'shared' : 'personal');
@@ -322,7 +345,6 @@ const DirectoryPage: React.FC = () => {
     },
     [
       accessToken,
-      directorySorts,
       navigate,
       loadBreadcrumbs,
       setTargetDirectoryId,
@@ -685,11 +707,11 @@ const DirectoryPage: React.FC = () => {
         void getFileMetadata(accessToken, result.result_file_id, signal)
           .then((file) => {
             if (signal.aborted || file.directory_id !== actualId) return;
-            setAllFiles((files) => [file, ...files.filter((item) => item.id !== file.id)]);
+            void loadDirectory(actualId, true);
           })
           .catch(() => {});
       },
-      [accessToken, actualId],
+      [accessToken, actualId, loadDirectory],
     ),
   );
 
@@ -1461,6 +1483,7 @@ const DirectoryPage: React.FC = () => {
 
   const explorerActions = (
     <ExplorerActions
+      hideInactive
       onGroupDrag={
         canMoveSelected
           ? (event) =>
@@ -1658,7 +1681,17 @@ const DirectoryPage: React.FC = () => {
                 Сортируем…
               </span>
             ) : (
-              <span>Содержимое папки</span>
+              selectedItems.length === 0 && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-10 max-sm:px-2"
+                  onClick={() => selection.replace(explorerKeys)}
+                  disabled={!explorerKeys.length || batchBusy}
+                >
+                  Выбрать всё
+                </Button>
+              )
             )}
           </div>
           <div className="inline-flex shrink-0 items-center gap-1 rounded-theme border border-theme bg-theme-secondary p-1">
@@ -1881,7 +1914,14 @@ const DirectoryPage: React.FC = () => {
       )}
 
       <ContextMenu isOpen={!!contextMenuPos} onClose={closeContextMenu} position={contextMenuPos}>
-        <div>
+        <DirectorySortMenuItems
+          value={sort}
+          onChange={(value) => {
+            changeSort(value);
+            closeContextMenu();
+          }}
+        />
+        <div className="border-t border-theme">
           <button
             type="button"
             role="menuitem"

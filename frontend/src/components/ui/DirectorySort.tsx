@@ -86,8 +86,6 @@ export const DirectorySortMenu: React.FC<{
     const rect = trigger.current?.getBoundingClientRect();
     if (rect) setPosition({ x: rect.right - 240, y: rect.bottom + 8 });
   };
-  const optionClass =
-    'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-theme-secondary hover:bg-theme-hover hover:text-theme-primary focus-visible:bg-theme-hover focus-visible:outline-none max-sm:min-h-11';
   return (
     <div className={cn('inline-flex min-w-0', className)}>
       <button
@@ -124,55 +122,65 @@ export const DirectorySortMenu: React.FC<{
         width={240}
         trigger={trigger.current}
       >
-        <div className="py-1.5">
-          <p className="px-4 pb-1 pt-2 text-xs font-medium text-theme-muted">Сортировать по</p>
-          {fields.map(({ field, label: fieldLabel }) => (
-            <button
-              key={field}
-              type="button"
-              role="menuitemradio"
-              aria-checked={value.field === field}
-              className={cn(optionClass, value.field === field && 'text-brand')}
-              onClick={() => choose({ field, order: value.field === field ? value.order : 'asc' })}
-            >
-              <span className="flex-1">{fieldLabel}</span>
-              {value.field === field && <Check size={16} aria-hidden="true" />}
-            </button>
-          ))}
-          <div role="separator" className="my-1.5 border-t border-theme" />
-          {(['asc', 'desc'] as const).map((order) => {
-            const Direction = order === 'asc' ? ArrowUp : ArrowDown;
-            return (
-              <button
-                key={order}
-                type="button"
-                role="menuitemradio"
-                aria-checked={!!value.field && value.order === order}
-                className={optionClass}
-                onClick={() => choose({ field: value.field || 'name', order })}
-              >
-                <Direction size={16} aria-hidden="true" />
-                <span className="flex-1">{order === 'asc' ? 'По возрастанию' : 'По убыванию'}</span>
-                {value.field && value.order === order && (
-                  <Check size={16} aria-hidden="true" className="text-brand" />
-                )}
-              </button>
-            );
-          })}
-          <div role="separator" className="my-1.5 border-t border-theme" />
+        <DirectorySortMenuItems value={value} onChange={choose} />
+      </ContextMenu>
+    </div>
+  );
+};
+export const DirectorySortMenuItems: React.FC<{
+  value: DirectorySortState;
+  onChange: (value: DirectorySortState) => void;
+}> = ({ value, onChange }) => {
+  const optionClass =
+    'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-theme-secondary hover:bg-theme-hover hover:text-theme-primary focus-visible:bg-theme-hover focus-visible:outline-none max-sm:min-h-11';
+  return (
+    <div className="py-1.5">
+      <p className="px-4 pb-1 pt-2 text-xs font-medium text-theme-muted">Сортировать по</p>
+      {fields.map(({ field, label: fieldLabel }) => (
+        <button
+          key={field}
+          type="button"
+          role="menuitemradio"
+          aria-checked={value.field === field}
+          className={cn(optionClass, value.field === field && 'text-brand')}
+          onClick={() => onChange({ field, order: value.field === field ? value.order : 'asc' })}
+        >
+          <span className="flex-1">{fieldLabel}</span>
+          {value.field === field && <Check size={16} aria-hidden="true" />}
+        </button>
+      ))}
+      <div role="separator" className="my-1.5 border-t border-theme" />
+      {(['asc', 'desc'] as const).map((order) => {
+        const Direction = order === 'asc' ? ArrowUp : ArrowDown;
+        return (
           <button
+            key={order}
             type="button"
             role="menuitemradio"
-            aria-checked={!value.field}
+            aria-checked={!!value.field && value.order === order}
             className={optionClass}
-            onClick={() => choose({ field: null, order: 'asc' })}
+            onClick={() => onChange({ field: value.field || 'name', order })}
           >
-            <RotateCcw size={15} aria-hidden="true" />
-            <span className="flex-1">По умолчанию</span>
-            {!value.field && <Check size={16} aria-hidden="true" className="text-brand" />}
+            <Direction size={16} aria-hidden="true" />
+            <span className="flex-1">{order === 'asc' ? 'По возрастанию' : 'По убыванию'}</span>
+            {value.field && value.order === order && (
+              <Check size={16} aria-hidden="true" className="text-brand" />
+            )}
           </button>
-        </div>
-      </ContextMenu>
+        );
+      })}
+      <div role="separator" className="my-1.5 border-t border-theme" />
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked={!value.field}
+        className={optionClass}
+        onClick={() => onChange({ field: null, order: 'asc' })}
+      >
+        <RotateCcw size={15} aria-hidden="true" />
+        <span className="flex-1">По умолчанию</span>
+        {!value.field && <Check size={16} aria-hidden="true" className="text-brand" />}
+      </button>
     </div>
   );
 };

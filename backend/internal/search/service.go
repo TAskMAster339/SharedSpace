@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"sharedspace/internal/access"
 	"sharedspace/internal/apperror"
 	"sharedspace/internal/listquery"
 )
@@ -13,9 +14,21 @@ import (
 type Finder interface {
 	Find(context.Context, string, string, string, *listquery.Cursor, int) ([]Item, error)
 }
-type Service struct{ repo Finder }
+type PermissionResolver interface {
+	GetPermissions(context.Context, string, string) (*access.Permissions, error)
+}
+type Service struct {
+	repo        Finder
+	permissions PermissionResolver
+}
 
-func NewService(repo Finder) *Service { return &Service{repo: repo} }
+func NewService(repo Finder, permissions ...PermissionResolver) *Service {
+	s := &Service{repo: repo}
+	if len(permissions) > 0 {
+		s.permissions = permissions[0]
+	}
+	return s
+}
 func (s *Service) Search(ctx context.Context, userID string, p Params) (Response, error) {
 	q, kind, err := ParseQuery(p.Query, p.Type)
 	if err != nil {
@@ -30,6 +43,7 @@ func (s *Service) Search(ctx context.Context, userID string, p Params) (Response
 	result := Response{Query: q, Type: kind, Files: Page{Items: []Item{}}, Directories: Page{Items: []Item{}}, Users: Page{Items: []Item{}}}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	cache := map[string]*access.Permissions{}
 	for _, entry := range []struct {
 		kind, raw string
 		page      *Page
@@ -37,7 +51,11 @@ func (s *Service) Search(ctx context.Context, userID string, p Params) (Response
 		if kind != "all" && kind != entry.kind {
 			continue
 		}
-		scope := fmt.Sprintf("search:%x", sha256.Sum256([]byte(userID+"|"+q+"|"+entry.kind)))
+		cursorKind := entry.kind
+		if cursorKind == "users" {
+			cursorKind += "|relevance-v1"
+		}
+		scope := fmt.Sprintf("search:%x", sha256.Sum256([]byte(userID+"|"+q+"|"+cursorKind)))
 		var cursor *listquery.Cursor
 		if entry.raw != "" {
 			c, e := listquery.Decode(entry.raw, scope)
@@ -54,6 +72,20 @@ func (s *Service) Search(ctx context.Context, userID string, p Params) (Response
 			items = items[:p.Limit]
 			last := items[len(items)-1]
 			entry.page.NextCursor = listquery.Encode(scope, last.Key, last.ID)
+		}
+		if s.permissions != nil && entry.kind != "users" {
+			for i := range items {
+				dirID := items[i].ParentID
+				if entry.kind == "directories" {
+					dirID = items[i].ID
+				}
+				permissions, ok := cache[dirID]
+				if !ok {
+					permissions, _ = s.permissions.GetPermissions(ctx, userID, dirID)
+					cache[dirID] = permissions
+				}
+				items[i].Permissions = permissions
+			}
 		}
 		if items != nil {
 			entry.page.Items = items

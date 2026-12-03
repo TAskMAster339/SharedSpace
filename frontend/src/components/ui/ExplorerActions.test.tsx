@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitForElementToBeRemoved } from '@testing-library/react';
 import { useToastStore } from '../../hooks/useToast';
+import { ExplorerActions } from './ExplorerActions';
 import { SelectableExplorer } from './SelectableExplorer';
 
 jest.mock('./ContextMenu', () => ({ ContextMenu: () => null }));
@@ -99,4 +100,32 @@ test.each([
   } finally {
     window.innerWidth = previous;
   }
+});
+
+test('compact directory actions reserve no toolbar before selection', () => {
+  const { rerender } = render(
+    <ExplorerActions
+      hideInactive
+      count={0}
+      total={4}
+      onSelectAll={jest.fn()}
+      onClear={jest.fn()}
+      actions={[]}
+      closeMenu={jest.fn()}
+    />,
+  );
+  expect(screen.queryByRole('group', { name: 'Действия с выделенным' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Выбрать всё' })).toBeNull();
+  rerender(
+    <ExplorerActions
+      hideInactive
+      count={2}
+      total={4}
+      onSelectAll={jest.fn()}
+      onClear={jest.fn()}
+      actions={[]}
+      closeMenu={jest.fn()}
+    />,
+  );
+  expect(screen.getByRole('group', { name: 'Действия с выделенным' })).toBeTruthy();
 });

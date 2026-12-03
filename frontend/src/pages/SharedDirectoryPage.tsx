@@ -1,3 +1,9 @@
+import {
+  DirectorySortHeaders,
+  DirectorySortMenu,
+  DirectorySortMenuItems,
+} from '../components/ui/DirectorySort';
+import { useDirectoryStore } from '../store/directoryStore';
 import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { PhotoGallery } from '../components/ui/PhotoGallery';
 import { SelectableExplorer } from '../components/ui/SelectableExplorer';
@@ -147,6 +153,27 @@ const SharedDirectoryPage: React.FC = () => {
   const pathParam = searchParams.get('path') || '';
   const pathIds = useMemo(() => parsePath(pathParam), [pathParam]);
   const subDirId = pathIds.length > 0 ? pathIds[pathIds.length - 1] : '';
+  const sortScope = `share:${token}:${subDirId || 'root'}`;
+  const sort = useDirectoryStore((state) => state.directorySorts[sortScope]);
+  const setDirectorySort = useDirectoryStore((state) => state.setDirectorySort);
+  const selectedSort = sort || { field: null, order: 'asc' as const };
+  const sortParams = useMemo(
+    () => (sort?.field ? { sortBy: sort.field, order: sort.order } : {}),
+    [sort?.field, sort?.order],
+  );
+  const requestVersion = useRef(0);
+  const loadScope = useRef('');
+  const hasData = useRef(false);
+  const refreshing = useRef(false);
+  const requests = useRef(new Set<AbortController>());
+  const [backgroundMenu, setBackgroundMenu] = useState(false);
+  useEffect(
+    () => () => {
+      requests.current.forEach((request) => request.abort());
+    },
+    [],
+  );
+
   const previewFileId = searchParams.get('file') || '';
 
   const [data, setData] = useState<DirectoryShareLinkResolveResult | null>(null);
@@ -206,15 +233,36 @@ const SharedDirectoryPage: React.FC = () => {
     async (pw?: string) => {
       if (!token) return;
       const activePassword = pw !== undefined ? pw : savedPassword;
-      setIsLoading(true);
+      const version = ++requestVersion.current;
+      requests.current.forEach((request) => request.abort());
+      requests.current.clear();
+      const controller = new AbortController();
+      requests.current.add(controller);
+      setIsLoadingMoreDirs(false);
+      setIsLoadingMoreFiles(false);
+      const scope = `${token}:${subDirId}`;
+      if (loadScope.current !== scope) {
+        loadScope.current = scope;
+        hasData.current = false;
+        setData(null);
+      }
+      if (!hasData.current) setIsLoading(true);
+      refreshing.current = true;
+      setDirsCursor(undefined);
+      setFilesCursor(undefined);
+      setHasMoreDirs(false);
+      setHasMoreFiles(false);
       setError(null);
       try {
         const result = await resolveDirectoryShareLink(
           token,
-          { subDirId: subDirId || undefined },
+          { subDirId: subDirId || undefined, ...sortParams },
           accessToken,
           activePassword,
+          controller.signal,
         );
+        if (version !== requestVersion.current || controller.signal.aborted) return;
+        hasData.current = true;
         setData(result);
         setAllSubdirs(result.subdirectories);
         setAllFiles(result.files);
@@ -247,6 +295,7 @@ const SharedDirectoryPage: React.FC = () => {
           return crumbs;
         });
       } catch (err: any) {
+        if (version !== requestVersion.current || controller.signal.aborted) return;
         if (err?.status === 404) {
           setError('Ссылка не найдена или истёк срок действия');
         } else if (err?.status === 401) {
@@ -261,42 +310,60 @@ const SharedDirectoryPage: React.FC = () => {
           setError(err?.message || 'Не удалось загрузить содержимое');
         }
       } finally {
-        setIsLoading(false);
-        setIsNavigating(false);
+        requests.current.delete(controller);
+        if (version === requestVersion.current && !controller.signal.aborted) {
+          refreshing.current = false;
+          setIsLoading(false);
+          setIsNavigating(false);
+        }
       }
     },
-    [token, subDirId, accessToken, savedPassword, pathIds, persistDirNames],
+    [token, subDirId, accessToken, savedPassword, pathIds, persistDirNames, sortParams],
   );
 
   const loadMoreDirs = useCallback(() => {
-    if (!token || !dirsCursor || isLoadingMoreDirs) return;
+    if (!token || !dirsCursor || isLoadingMoreDirs || refreshing.current) return;
+    const version = requestVersion.current;
+    const controller = new AbortController();
+    requests.current.add(controller);
     setIsLoadingMoreDirs(true);
     resolveDirectoryShareLink(
       token,
-      { subDirId: subDirId || undefined, dirsCursor, dirsLimit: 20 },
+      { subDirId: subDirId || undefined, dirsCursor, dirsLimit: 20, ...sortParams },
       accessToken,
       savedPassword,
+      controller.signal,
     )
       .then((result) => {
+        if (version !== requestVersion.current || controller.signal.aborted) return;
         setAllSubdirs((prev) => [...prev, ...result.subdirectories]);
         setDirsCursor(result.next_dirs_cursor);
         setHasMoreDirs(!!result.next_dirs_cursor);
       })
       .catch((err) => console.error('loadMoreDirs error', err))
-      .finally(() => setIsLoadingMoreDirs(false));
-  }, [token, subDirId, accessToken, savedPassword, dirsCursor, isLoadingMoreDirs]);
+      .finally(() => {
+        requests.current.delete(controller);
+        if (version === requestVersion.current && !controller.signal.aborted)
+          setIsLoadingMoreDirs(false);
+      });
+  }, [token, subDirId, accessToken, savedPassword, dirsCursor, isLoadingMoreDirs, sortParams]);
 
   const deepPreviewAttempt = useRef('');
   const loadMoreFiles = useCallback(async () => {
-    if (!token || !filesCursor || isLoadingMoreFiles) return false;
+    if (!token || !filesCursor || isLoadingMoreFiles || refreshing.current) return false;
+    const version = requestVersion.current;
+    const controller = new AbortController();
+    requests.current.add(controller);
     setIsLoadingMoreFiles(true);
     return resolveDirectoryShareLink(
       token,
-      { subDirId: subDirId || undefined, filesCursor, filesLimit: 20 },
+      { subDirId: subDirId || undefined, filesCursor, filesLimit: 20, ...sortParams },
       accessToken,
       savedPassword,
+      controller.signal,
     )
       .then((result) => {
+        if (version !== requestVersion.current || controller.signal.aborted) return false;
         setAllFiles((prev) => [...prev, ...result.files]);
         setFilesCursor(result.next_files_cursor);
         setHasMoreFiles(!!result.next_files_cursor);
@@ -306,23 +373,25 @@ const SharedDirectoryPage: React.FC = () => {
         console.error('loadMoreFiles error', err);
         return false;
       })
-      .finally(() => setIsLoadingMoreFiles(false));
-  }, [token, subDirId, accessToken, savedPassword, filesCursor, isLoadingMoreFiles]);
+      .finally(() => {
+        requests.current.delete(controller);
+        if (version === requestVersion.current && !controller.signal.aborted)
+          setIsLoadingMoreFiles(false);
+      });
+  }, [token, subDirId, accessToken, savedPassword, filesCursor, isLoadingMoreFiles, sortParams]);
 
   useEffect(() => {
     setNeedsPassword(false);
     setPassword('');
     setPasswordError(null);
     setIframeError(false);
-    if (!savedPassword) {
-      setData(null);
-    }
     fetchData();
   }, [fetchData, savedPassword]);
 
   const closeContextMenu = useCallback(() => {
     setContextMenuItem(null);
     setContextMenuPos(null);
+    setBackgroundMenu(false);
   }, []);
 
   const { sentinelRef: dirsSentinelRef } = useInfiniteScroll(
@@ -361,6 +430,7 @@ const SharedDirectoryPage: React.FC = () => {
   const handleContextMenu = useCallback((e: React.MouseEvent, id: string, type: 'file' | 'dir') => {
     e.preventDefault();
     e.stopPropagation();
+    setBackgroundMenu(false);
     setContextMenuItem({ id, type });
     setContextMenuPos({ x: e.clientX, y: e.clientY });
   }, []);
@@ -818,7 +888,16 @@ const SharedDirectoryPage: React.FC = () => {
   const fileCount = allFiles.length + allSubdirs.length;
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div
+      className="flex flex-1 flex-col gap-4"
+      onContextMenu={(event) => {
+        if ((event.target as HTMLElement).closest('[data-explorer-item], button, input, a')) return;
+        event.preventDefault();
+        setContextMenuItem(null);
+        setBackgroundMenu(true);
+        setContextMenuPos({ x: event.clientX, y: event.clientY });
+      }}
+    >
       <SEOHead
         title={data.name + ' — общая папка'}
         description={`Общая папка · ${fileCount} элементов · Владелец: ${data.owner_username}`}
@@ -870,6 +949,10 @@ const SharedDirectoryPage: React.FC = () => {
           })}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <DirectorySortMenu
+            value={selectedSort}
+            onChange={(value) => setDirectorySort(sortScope, value)}
+          />
           {token && (
             <CopyToStorageButton
               source={{ share_token: token, directory_id: subDirId || undefined }}
@@ -914,6 +997,14 @@ const SharedDirectoryPage: React.FC = () => {
           <>
             {allSubdirs.length > 0 && (
               <ItemGroup
+                listHeader={
+                  viewMode === 'list' && data.purpose !== 'audio' && data.purpose !== 'image' ? (
+                    <DirectorySortHeaders
+                      value={selectedSort}
+                      onChange={(value) => setDirectorySort(sortScope, value)}
+                    />
+                  ) : undefined
+                }
                 title={data.purpose === 'audio' ? 'Плейлисты' : 'Папки'}
                 viewMode={data.purpose === 'audio' ? 'grid' : viewMode}
                 hasMore={hasMoreDirs}
@@ -940,6 +1031,11 @@ const SharedDirectoryPage: React.FC = () => {
                       />
                     ) : (
                       <FolderItem
+                        dates={
+                          subdir.created_at && subdir.updated_at
+                            ? { createdAt: subdir.created_at, updatedAt: subdir.updated_at }
+                            : undefined
+                        }
                         key={subdir.id}
                         id={subdir.id}
                         sizeBytes={subdir.size_bytes}
@@ -960,6 +1056,14 @@ const SharedDirectoryPage: React.FC = () => {
 
             {data.purpose !== 'image' && allFiles.length > 0 && (
               <ItemGroup
+                listHeader={
+                  viewMode === 'list' && data.purpose !== 'audio' && data.purpose !== 'image' ? (
+                    <DirectorySortHeaders
+                      value={selectedSort}
+                      onChange={(value) => setDirectorySort(sortScope, value)}
+                    />
+                  ) : undefined
+                }
                 title={data.purpose === 'audio' ? 'Треки' : 'Файлы'}
                 viewMode={data.purpose === 'audio' ? 'list' : viewMode}
                 hasMore={hasMoreFiles}
@@ -993,6 +1097,11 @@ const SharedDirectoryPage: React.FC = () => {
                       />
                     ) : (
                       <FileItem
+                        dates={
+                          data.purpose !== 'audio' && file.updated_at
+                            ? { createdAt: file.created_at, updatedAt: file.updated_at }
+                            : undefined
+                        }
                         key={file.id}
                         id={file.id}
                         name={file.filename}
@@ -1061,7 +1170,20 @@ const SharedDirectoryPage: React.FC = () => {
         )}
       </SelectableExplorer>
 
-      <ContextMenu isOpen={!!contextMenuItem} onClose={closeContextMenu} position={contextMenuPos}>
+      <ContextMenu
+        isOpen={!!contextMenuItem || backgroundMenu}
+        onClose={closeContextMenu}
+        position={contextMenuPos}
+      >
+        {backgroundMenu && (
+          <DirectorySortMenuItems
+            value={selectedSort}
+            onChange={(value) => {
+              setDirectorySort(sortScope, value);
+              closeContextMenu();
+            }}
+          />
+        )}
         {contextMenuItem?.type === 'file' && (
           <>
             <button
@@ -1079,16 +1201,21 @@ const SharedDirectoryPage: React.FC = () => {
             <div className="border-t border-theme my-1" />
           </>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            if (contextMenuItem) handleCopyLink(contextMenuItem.id, contextMenuItem.type);
-          }}
-          className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
-        >
-          <LinkIcon size={18} className="group-hover:text-green-500 transition-colors sm:size-4" />
-          Копировать ссылку
-        </button>
+        {!backgroundMenu && (
+          <button
+            type="button"
+            onClick={() => {
+              if (contextMenuItem) handleCopyLink(contextMenuItem.id, contextMenuItem.type);
+            }}
+            className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
+          >
+            <LinkIcon
+              size={18}
+              className="group-hover:text-green-500 transition-colors sm:size-4"
+            />
+            Копировать ссылку
+          </button>
+        )}
       </ContextMenu>
     </div>
   );

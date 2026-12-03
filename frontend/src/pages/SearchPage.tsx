@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { File, Folder, UserPlus } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { UserPlus } from 'lucide-react';
 import { parseSearch, searchCategories, searchWithType, SearchKind } from '../api/search';
 import { useGlobalSearch } from '../hooks/useGlobalSearch';
 import { InviteUserModal, InvitableUser } from '../components/InviteUserModal';
 import { Button } from '../components/ui/Button';
-import { formatFileSize } from '../utils/format';
+import { SearchExplorer, SearchObject } from '../components/SearchExplorer';
 import { cn } from '../utils/cn';
 import SEOHead from '../components/SEOHead';
 
@@ -22,6 +22,10 @@ const SearchPage: React.FC = () => {
   const kinds = (['files', 'directories', 'users'] as SearchKind[]).filter(
     (kind) => parsed.type === 'all' || parsed.type === kind,
   );
+  const visibleKinds =
+    parsed.type === 'all'
+      ? kinds.filter((kind) => !!data?.[kind].items.length || !!data?.[kind].next_cursor)
+      : kinds;
   return (
     <div className="space-y-5">
       <SEOHead
@@ -66,96 +70,99 @@ const SearchPage: React.FC = () => {
           <Button onClick={retry}>Повторить</Button>
         </div>
       ) : (
-        kinds.map((kind) => {
-          const page = data?.[kind];
-          return (
-            <section
-              key={kind}
-              aria-label={searchCategories.find((c) => c.type === kind)?.label}
-              className="p-4 rounded-theme border border-theme bg-theme-secondary space-y-3"
-            >
-              <h2 className="text-base font-medium text-theme-primary">
-                {searchCategories.find((c) => c.type === kind)?.label}
-              </h2>
-              {!page?.items.length ? (
-                <p className="text-sm text-theme-muted">Ничего не найдено</p>
-              ) : (
-                <ul className="space-y-1">
-                  {page.items.map((item) => (
-                    <li key={item.id}>
-                      {kind === 'users' ? (
-                        <div className="flex items-center gap-3 p-3 rounded-theme bg-theme-tertiary">
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-theme-primary text-sm">
-                              {[item.first_name, item.second_name].filter(Boolean).join(' ') ||
-                                item.name}
-                            </p>
-                            <p className="text-xs text-theme-muted truncate">@{item.username}</p>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() =>
-                              setInvite({
-                                id: item.id,
-                                username: item.username || item.name,
-                                first_name: item.first_name,
-                                second_name: item.second_name,
-                              })
-                            }
-                          >
-                            <span className="inline-flex items-center gap-1">
-                              <UserPlus size={16} />
-                              Пригласить
-                            </span>
-                          </Button>
-                        </div>
-                      ) : (
-                        <Link
-                          to={`/${kind === 'files' ? 'files' : 'directories'}/${item.id}`}
-                          className="flex items-center gap-3 p-3 rounded-theme bg-theme-tertiary hover:bg-theme-hover"
-                        >
-                          <span className="text-brand">
-                            {kind === 'files' ? <File size={22} /> : <Folder size={22} />}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm text-theme-primary">
-                              {item.name}
-                            </span>
-                            <span className="block truncate text-xs text-theme-muted">
-                              {item.parent_name || 'Общая папка'}
-                            </span>
-                          </span>
-                          <span className="text-xs text-theme-muted whitespace-nowrap">
-                            {formatFileSize(item.size)}
-                          </span>
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {moreErrors[kind] && (
-                <p role="alert" className="text-sm text-danger">
-                  {moreErrors[kind]}
-                </p>
-              )}
-              {page?.next_cursor && (
-                <Button
-                  variant="secondary"
-                  disabled={loadingMore[kind]}
-                  onClick={() => void loadMore(kind)}
-                >
-                  {loadingMore[kind]
-                    ? 'Загрузка…'
-                    : moreErrors[kind]
-                      ? 'Повторить загрузку'
-                      : 'Показать ещё'}
-                </Button>
-              )}
-            </section>
-          );
-        })
+        <SearchExplorer
+          key={query}
+          items={kinds
+            .filter((kind) => kind !== 'users')
+            .flatMap((kind) =>
+              (data?.[kind].items || []).map((item) => ({ kind, item }) as SearchObject),
+            )}
+          onRefresh={retry}
+        >
+          {(renderObject) =>
+            visibleKinds.length ? (
+              visibleKinds.map((kind) => {
+                const page = data?.[kind];
+                return (
+                  <section
+                    key={kind}
+                    aria-label={searchCategories.find((c) => c.type === kind)?.label}
+                    className="p-4 rounded-theme border border-theme bg-theme-secondary space-y-3"
+                  >
+                    <h2 className="text-base font-medium text-theme-primary">
+                      {searchCategories.find((c) => c.type === kind)?.label}
+                    </h2>
+                    {!page?.items.length ? (
+                      <p className="text-sm text-theme-muted">Ничего не найдено</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {page.items.map((item) => (
+                          <li key={item.id}>
+                            {kind === 'users' ? (
+                              <div className="flex items-center gap-3 p-3 rounded-theme bg-theme-tertiary">
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-theme-primary text-sm">
+                                    {[item.first_name, item.second_name]
+                                      .filter(Boolean)
+                                      .join(' ') || item.name}
+                                  </p>
+                                  <p className="text-xs text-theme-muted truncate">
+                                    @{item.username}
+                                  </p>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() =>
+                                    setInvite({
+                                      id: item.id,
+                                      username: item.username || item.name,
+                                      first_name: item.first_name,
+                                      second_name: item.second_name,
+                                    })
+                                  }
+                                >
+                                  <span className="inline-flex items-center gap-1">
+                                    <UserPlus size={16} />
+                                    Пригласить
+                                  </span>
+                                </Button>
+                              </div>
+                            ) : (
+                              renderObject(item, kind)
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {moreErrors[kind] && (
+                      <p role="alert" className="text-sm text-danger">
+                        {moreErrors[kind]}
+                      </p>
+                    )}
+                    {page?.next_cursor && (
+                      <Button
+                        variant="secondary"
+                        disabled={loadingMore[kind]}
+                        onClick={() => void loadMore(kind)}
+                      >
+                        {loadingMore[kind]
+                          ? 'Загрузка…'
+                          : moreErrors[kind]
+                            ? 'Повторить загрузку'
+                            : 'Показать ещё'}
+                      </Button>
+                    )}
+                  </section>
+                );
+              })
+            ) : (
+              <p role="status" className="py-8 text-center text-theme-muted">
+                Ничего не найдено
+              </p>
+            )
+          }
+        </SearchExplorer>
       )}
       <InviteUserModal user={invite} onClose={() => setInvite(null)} />
     </div>

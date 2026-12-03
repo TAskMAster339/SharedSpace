@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"sharedspace/internal/access"
 	"sharedspace/internal/database"
 	"sharedspace/internal/dirs"
 )
@@ -134,13 +135,19 @@ func TestSearchIntegration(t *testing.T) {
 	if err := database.Migrate(ctx, pool, "../database/migrations"); err != nil {
 		t.Fatal(err)
 	}
-	svc := NewService(NewRepository(pool))
+	svc := NewService(NewRepository(pool), access.NewChecker(pool, access.NewRepository()))
 	r, err := svc.Search(ctx, fid(1), Params{Query: "report"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	names := map[string]bool{}
 	for _, f := range r.Files.Items {
+		if f.Permissions == nil || !f.Permissions.View {
+			t.Fatalf("missing view permission: %+v", f)
+		}
+		if f.Name == "report-shared.gif" && f.Permissions.Delete {
+			t.Fatal("viewer received mutation permissions")
+		}
 		names[f.Name] = true
 	}
 	if len(names) != 3 || !names["report.gif"] || !names["report-shared.gif"] || !names["report-nested.gif"] {
@@ -358,5 +365,104 @@ func TestSearchIndexesSupportSubstring(t *testing.T) {
 		if !strings.Contains(plan.String(), tc.index) {
 			t.Fatalf("substring predicate cannot use %s: %s", tc.index, plan.String())
 		}
+	}
+}
+
+type planDB struct {
+	pool *pgxpool.Pool
+	sql  string
+	args []any
+}
+
+func (d *planDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	d.sql, d.args = sql, args
+	return d.pool.Query(ctx, sql, args...)
+}
+func TestSearchSelectiveQueryPlan(t *testing.T) {
+	pool := searchTestDB(t, false)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	for _, sql := range []string{
+		`INSERT INTO users(id,username,email,password_hash,storage_quota,storage_used) VALUES ('` + fid(1) + `','owner','owner@example.test','test',1000000,0)`,
+		`INSERT INTO directories(id,name,owner_id,type) VALUES ('` + fid(10) + `','root','` + fid(1) + `','root')`,
+		`INSERT INTO directories(id,name,owner_id,parent_id,type) SELECT md5('dir-'||n::text)::uuid,CASE WHEN n%1000=0 THEN 'needle-'||n ELSE md5(n::text) END,'` + fid(1) + `','` + fid(10) + `','regular' FROM generate_series(1,3000) n`,
+		`INSERT INTO files(filename,extension,mime_type,size,object_key,directory_id,owner_id) SELECT CASE WHEN n%20000=0 THEN 'needle-'||n||'.txt' ELSE md5(n::text)||'.txt' END,'txt','text/plain',0,n::text,md5('dir-'||(1+n%3000)::text)::uuid,'` + fid(1) + `' FROM generate_series(1,60000) n`,
+		`SELECT gin_clean_pending_list('idx_files_search_name'::regclass)`,
+		`SELECT gin_clean_pending_list('idx_directories_search_name'::regclass)`,
+		`ANALYZE files`, `ANALYZE directories`, `ANALYZE shared_directories`, `ANALYZE shared_directory_members`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db := &planDB{pool: pool}
+	for _, kind := range []string{"files", "directories"} {
+		items, err := NewRepository(db).Find(ctx, fid(1), kind, "%needle%", nil, 20)
+		if err != nil || len(items) != 3 {
+			t.Fatalf("%s items %d: %v", kind, len(items), err)
+		}
+		var plan string
+		if err := pool.QueryRow(ctx, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "+db.sql, db.args...).Scan(&plan); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s actual plan: %s", kind, plan)
+		index := "idx_files_search_name"
+		if kind == "directories" {
+			index = "idx_directories_search_name"
+		}
+		if !strings.Contains(plan, index) {
+			t.Errorf("selective %s search did not use %s", kind, index)
+		}
+	}
+}
+
+func TestPeopleRelevanceAndPagination(t *testing.T) {
+	pool := searchTestDB(t, false)
+	ctx := context.Background()
+	for n, person := range []struct{ username, first, last, email string }{
+		{"reviewer", "Review", "User", "reviewer@example.test"},
+		{"rrinna", "Меркулова", "Меркулова", "va@example.test"},
+		{"Vaweaf", "Someone", "User", "person2@example.test"},
+		{"Vafeaw", "Vafeaw", "", "person3@example.test"},
+		{"va", "Exact", "User", "person4@example.test"},
+		{"alex", "Valeria", "Smith", "person5@example.test"},
+		{"bob", "Alice", "Vance", "person6@example.test"},
+		{"xxva", "Other", "User", "person7@example.test"},
+		{"charlie", "Alva", "Smith", "person8@example.test"},
+		{"aaron", "Other", "User", "moreva@example.test"},
+		{"100%_literal", "Literal", "User", "literal@example.test"},
+		{"100XX_literal", "Other", "User", "other@example.test"},
+	} {
+		if _, err := pool.Exec(ctx, `INSERT INTO users(id,username,first_name,second_name,email,password_hash,storage_quota,storage_used) VALUES($1,$2,$3,$4,$5,'test',1000000,0)`, fid(700+n), person.username, person.first, person.last, person.email); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := NewService(NewRepository(pool))
+	p := Params{Query: "/u va", Limit: 2}
+	var names []string
+	for page := 0; page < 10; page++ {
+		response, err := service.Search(ctx, fid(700), p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, person := range response.Users.Items {
+			names = append(names, person.Username)
+		}
+		if response.Users.NextCursor == "" {
+			break
+		}
+		p.UsersCursor = response.Users.NextCursor
+	}
+	want := []string{"va", "Vafeaw", "Vaweaf", "alex", "bob", "xxva", "charlie", "aaron", "rrinna"}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Fatalf("ranking/pagination: %v want %v", names, want)
+	}
+	response, err := service.Search(ctx, fid(700), Params{Query: "/u vaf", Limit: 1})
+	if err != nil || len(response.Users.Items) != 1 || response.Users.Items[0].Username != "Vafeaw" {
+		t.Fatal(response, err)
+	}
+	response, err = service.Search(ctx, fid(700), Params{Query: "/u 100%_"})
+	if err != nil || len(response.Users.Items) != 1 || response.Users.Items[0].Username != "100%_literal" {
+		t.Fatal(response, err)
 	}
 }

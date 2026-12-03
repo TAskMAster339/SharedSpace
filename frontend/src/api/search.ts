@@ -1,8 +1,12 @@
 import { apiRequest } from './client';
+import type { Permissions } from './directories';
 
 export type SearchKind = 'files' | 'directories' | 'users';
 export type SearchType = SearchKind | 'all';
 export interface SearchItem {
+  permissions?: Permissions;
+  is_system?: boolean;
+  is_shared?: boolean;
   id: string;
   name: string;
   parent_id?: string;

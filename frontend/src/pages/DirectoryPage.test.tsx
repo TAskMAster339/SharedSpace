@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import React from 'react';
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   getDirectoryById,
   getDirectoryContents,
@@ -11,6 +11,9 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { useDirectoryStore } from '../store/directoryStore';
 import DirectoryPage from './DirectoryPage';
+import { useOnFileConverted } from '../hooks/useFileConversion';
+import { getFileMetadata, softDeleteFile, restoreFile } from '../api/files';
+import { useToastStore } from '../hooks/useToast';
 
 const mockNavigate = jest.fn();
 let mockDirectoryId = 'root-id';
@@ -36,6 +39,17 @@ jest.mock(
   { virtual: true },
 );
 jest.mock('../api/directories');
+jest.mock('../hooks/useFileConversion', () => ({
+  ...jest.requireActual('../hooks/useFileConversion'),
+  useOnFileConverted: jest.fn(),
+}));
+jest.mock('../api/files', () => ({
+  ...jest.requireActual('../api/files'),
+  getFileMetadata: jest.fn(),
+  softDeleteFile: jest.fn(),
+  restoreFile: jest.fn(),
+  getFilePreviewUrl: jest.fn().mockResolvedValue(null),
+}));
 jest.mock('../hooks/useSharedDirectories', () => ({ useSharedDirectories: () => mockShared }));
 jest.mock('../hooks/useFavorites', () => ({ useFavorites: () => mockFavorites }));
 jest.mock('../components/SEOHead', () => () => null);
@@ -59,6 +73,8 @@ const child: Directory = {
 };
 beforeEach(() => {
   jest.clearAllMocks();
+  root.permissions = undefined;
+  useToastStore.setState({ toasts: [] });
   mockDirectoryId = root.id;
   mockLocation.pathname = '/directories/' + root.id;
   localStorage.clear();
@@ -220,4 +236,107 @@ test('account reset clears remembered folder sorting', async () => {
   await screen.findByRole('heading', { name: 'Личное хранилище' });
   expect(screen.getByRole('button', { name: 'Сортировка: по умолчанию' })).toBeVisible();
   expect((getDirectoryContents as jest.Mock).mock.calls[0][2]).not.toHaveProperty('sort_by');
+});
+
+test('conversion reloads sorted contents instead of inserting the result first', async () => {
+  localStorage.setItem('directoryViewMode', 'list');
+  const created = {
+    id: 'z-file',
+    filename: 'z.pdf',
+    extension: 'pdf',
+    mime_type: 'application/pdf',
+    size: 3,
+    created_at: root.created_at,
+    updated_at: root.updated_at,
+    directory_id: root.id,
+  };
+  (getFileMetadata as jest.Mock).mockResolvedValue(created);
+  render(<DirectoryPage />);
+  await screen.findByRole('heading', { name: 'Личное хранилище' });
+  fireEvent.click(screen.getByRole('button', { name: 'Имя: по умолчанию' }));
+  await waitFor(() => expect(screen.queryByText('Сортируем…')).not.toBeInTheDocument());
+  (getDirectoryContents as jest.Mock).mockClear();
+  (getDirectoryContents as jest.Mock).mockResolvedValue({
+    id: root.id,
+    name: root.name,
+    subdirectories: [],
+    files: [{ ...created, id: 'a-file', filename: 'a.pdf' }, created],
+  });
+  const callback = (useOnFileConverted as jest.Mock).mock.calls.slice(-1)[0][0];
+  await act(async () => callback({ result_file_id: created.id }, new AbortController().signal));
+  await screen.findByText('z.pdf');
+  expect(getDirectoryContents).toHaveBeenLastCalledWith(
+    'test-token',
+    root.id,
+    expect.objectContaining({ sort_by: 'name', order: 'asc' }),
+    expect.any(AbortSignal),
+  );
+  expect(
+    screen
+      .getAllByRole('link')
+      .filter((link) => link.textContent?.includes('.pdf'))
+      .map((link) => link.textContent?.slice(0, 5)),
+  ).toEqual(['a.pdf', 'z.pdf']);
+});
+test('undo uses the latest folder sorting and resets pagination', async () => {
+  localStorage.setItem('directoryViewMode', 'list');
+  root.permissions = {
+    view: true,
+    download: true,
+    upload: true,
+    create_folder: true,
+    delete: true,
+    rename: true,
+    invite: true,
+    change_role: true,
+    remove_member: true,
+    delete_directory: true,
+    create_link: true,
+  };
+  const file = {
+    id: 'delete-id',
+    filename: 'report.pdf',
+    extension: 'pdf',
+    mime_type: 'application/pdf',
+    size: 3,
+    created_at: root.created_at,
+    updated_at: root.updated_at,
+  };
+  (getDirectoryContents as jest.Mock).mockResolvedValue({
+    id: root.id,
+    name: root.name,
+    subdirectories: [child],
+    files: [file],
+  });
+  (softDeleteFile as jest.Mock).mockResolvedValue(undefined);
+  (restoreFile as jest.Mock).mockResolvedValue(undefined);
+  const refresh = jest.fn().mockResolvedValue(undefined);
+  useAuthStore.setState({ refreshUser: refresh });
+  render(<DirectoryPage />);
+  await screen.findByText('report.pdf');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Открыть меню действий' })[1]);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+  await waitFor(() =>
+    expect(useToastStore.getState().toasts.some((toast) => toast.actionLabel === 'Отменить')).toBe(
+      true,
+    ),
+  );
+  const undo = useToastStore
+    .getState()
+    .toasts.find((toast) => toast.actionLabel === 'Отменить')?.onAction;
+  fireEvent.click(screen.getByRole('button', { name: 'Объём: по умолчанию' }));
+  await waitFor(() => expect(screen.queryByText('Сортируем…')).not.toBeInTheDocument());
+  (getDirectoryContents as jest.Mock).mockClear();
+  await act(async () => {
+    await undo?.();
+  });
+  expect(restoreFile).toHaveBeenCalledWith('test-token', file.id);
+  expect(getDirectoryContents).toHaveBeenCalledWith(
+    'test-token',
+    root.id,
+    expect.objectContaining({ sort_by: 'size', order: 'asc' }),
+    expect.any(AbortSignal),
+  );
+  expect((getDirectoryContents as jest.Mock).mock.calls[0][2]).not.toHaveProperty('files_cursor');
+  root.permissions = undefined;
 });

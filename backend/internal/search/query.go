@@ -2,20 +2,21 @@ package search
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"sharedspace/internal/apperror"
 )
 
 func ParseQuery(raw, kind string) (string, string, error) {
-	q := strings.TrimSpace(raw)
+	q := strings.TrimFunc(raw, querySpace)
 	for prefix, target := range map[string]string{"/f": "files", "/d": "directories", "/u": "users"} {
-		if strings.EqualFold(q, prefix) || (len(q) > len(prefix) && strings.EqualFold(q[:len(prefix)], prefix) && (q[len(prefix)] == ' ' || q[len(prefix)] == '\t')) {
+		if strings.EqualFold(q, prefix) || (len(q) > len(prefix) && strings.EqualFold(q[:len(prefix)], prefix) && prefixSpace(q[len(prefix):])) {
 			if kind != "" && kind != "all" && kind != target {
 				return "", "", apperror.Validation("префикс не соответствует категории")
 			}
 			kind = target
-			q = strings.TrimSpace(q[len(prefix):])
+			q = strings.TrimFunc(q[len(prefix):], querySpace)
 			break
 		}
 	}
@@ -60,4 +61,13 @@ func Pattern(q string, wildcards bool) string {
 		return b.String()
 	}
 	return "%" + b.String() + "%"
+}
+
+func prefixSpace(value string) bool {
+	r, _ := utf8.DecodeRuneInString(value)
+	return querySpace(r)
+}
+
+func querySpace(r rune) bool {
+	return (unicode.IsSpace(r) && r != '\u0085') || r == '\uFEFF'
 }

@@ -40,17 +40,16 @@ test('category buttons insert prefixes without losing the name', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Все', exact: true }));
   expect(input).toHaveValue('report');
 });
-test('keyboard selects a result and Enter without selection opens the results page', async () => {
+test('Enter opens the first result and modified Enter opens all results', async () => {
   render(<UserSearch />);
   const input = screen.getByRole('combobox');
   fireEvent.change(input, { target: { value: 'report' } });
   await screen.findByRole('option');
-  fireEvent.keyDown(input, { key: 'ArrowDown' });
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(mockNavigate).toHaveBeenCalledWith('/files/file-id');
   fireEvent.focus(input);
   fireEvent.change(input, { target: { value: '*.gif' } });
-  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
   expect(mockNavigate).toHaveBeenLastCalledWith('/search?q=*.gif');
 });
 test('a found user can still be invited to a shared directory', async () => {
@@ -62,8 +61,97 @@ test('a found user can still be invited to a shared directory', async () => {
   render(<UserSearch />);
   fireEvent.change(screen.getByRole('combobox'), { target: { value: '/u alex' } });
   fireEvent.click(await screen.findByRole('option'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Команда' }));
+  const directory = await screen.findByRole('button', { name: 'Команда' });
+  fireEvent.pointerDown(directory, { pointerType: 'touch' });
+  fireEvent.click(directory);
   fireEvent.click(screen.getByRole('button', { name: 'Отправить приглашение' }));
   await waitFor(() => expect(inviteToDirectory).toHaveBeenCalledWith('token', 'share-id', 'alex'));
   expect(await screen.findByText('Приглашение отправлено')).toBeVisible();
+});
+
+test('magnifier focuses search, clear removes the query, and focus request opens it', () => {
+  render(<UserSearch />);
+  const input = screen.getByRole('combobox');
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть поиск' }));
+  expect(input).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Папки', exact: true })).toBeVisible();
+  fireEvent.change(input, { target: { value: 'report' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Очистить поиск' }));
+  expect(input).toHaveValue('');
+  fireEvent.keyDown(input, { key: 'Escape' });
+  fireEvent(window, new CustomEvent('sharedspace:focus-search', { detail: 'desktop' }));
+  expect(input).toHaveFocus();
+  expect(input).toHaveAttribute('aria-expanded', 'true');
+});
+test.each([' ', '\t', '\u00a0'])('category parsing agrees for separator %p', (separator) => {
+  render(<UserSearch />);
+  const input = screen.getByRole('combobox');
+  fireEvent.change(input, { target: { value: '/f' + separator + 'report' } });
+  expect(screen.getByRole('button', { name: 'Файлы', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Папки', exact: true }));
+  expect(input).toHaveValue('/d report');
+});
+
+test('people keep server relevance order and show the invite action at the right of each row', async () => {
+  request.mockResolvedValue(
+    searchResponse({
+      users: {
+        items: [
+          { ...searchItem('best', 'Vafeaw'), username: 'Vafeaw' },
+          { ...searchItem('email-match', 'Меркулова'), username: 'rrinna' },
+        ],
+      },
+    }),
+  );
+  render(<UserSearch />);
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: '/u va' } });
+  const options = await screen.findAllByRole('option');
+  expect(options[0]).toHaveTextContent('Vafeaw');
+  expect(options[0]).toHaveAttribute('aria-selected', 'true');
+  expect(options[1]).toHaveTextContent('rrinna');
+  expect(options[0]).toHaveTextContent('Пригласить');
+});
+
+test.each(['pointerDown', 'click'] as const)(
+  'outside %s closes search even when bubbling is stopped',
+  (eventName) => {
+    const outsideClick = jest.fn();
+    render(
+      <>
+        <UserSearch />
+        <button
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            outsideClick();
+          }}
+        >
+          Вне поиска
+        </button>
+      </>,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'report' } });
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    fireEvent[eventName](screen.getByRole('button', { name: 'Вне поиска' }), {
+      pointerType: 'touch',
+    });
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).toHaveValue('report');
+    expect(outsideClick).toHaveBeenCalledTimes(eventName === 'click' ? 1 : 0);
+  },
+);
+
+test('Escape from a category closes the panel and notifies the mobile shell', () => {
+  const dismiss = jest.fn();
+  render(<UserSearch onDismiss={dismiss} />);
+  const input = screen.getByRole('combobox');
+  fireEvent.change(input, { target: { value: 'report' } });
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Папки', exact: true }), { key: 'Escape' });
+  expect(input).toHaveAttribute('aria-expanded', 'false');
+  expect(input).toHaveValue('report');
+  expect(dismiss).toHaveBeenCalledTimes(1);
 });

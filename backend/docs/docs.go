@@ -3755,6 +3755,18 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "name, created_at, updated_at, size",
+                        "name": "sort_by",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc, desc",
+                        "name": "order",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Limit for files",
                         "name": "files_limit",
@@ -6098,6 +6110,12 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "is_shared": {
+                    "type": "boolean"
+                },
+                "is_system": {
+                    "type": "boolean"
+                },
                 "mime_type": {
                     "type": "string"
                 },
@@ -6109,6 +6127,9 @@ const docTemplate = `{
                 },
                 "parent_name": {
                     "type": "string"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/sharedspace_internal_access.Permissions"
                 },
                 "second_name": {
                     "type": "string"
@@ -6237,6 +6258,9 @@ const docTemplate = `{
                 "size": {
                     "type": "integer"
                 },
+                "updated_at": {
+                    "type": "string"
+                },
                 "url": {
                     "type": "string"
                 }
@@ -6248,6 +6272,9 @@ const docTemplate = `{
                 "cover_url": {
                     "type": "string"
                 },
+                "created_at": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -6256,6 +6283,9 @@ const docTemplate = `{
                 },
                 "size_bytes": {
                     "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
                 }
             }
         },

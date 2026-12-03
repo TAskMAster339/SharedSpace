@@ -12,6 +12,7 @@ export type SelectionOperation = {
   label: string;
   run: (keys: string[]) => Promise<string[] | void>;
   confirm?: string;
+  disabled?: (keys: string[]) => boolean;
   undo?: (keys: string[]) => Promise<string[]>;
 };
 
@@ -21,20 +22,21 @@ export function SelectableExplorer({
   children,
 }: {
   keys: string[];
-  operations: SelectionOperation[];
+  operations: SelectionOperation[] | ((selected: string[]) => SelectionOperation[]);
   children: (
     wrap: (id: string, mode: ViewMode, content: React.ReactNode) => React.ReactNode,
   ) => React.ReactNode;
 }) {
   const selection = useExplorerSelection('', keys);
   const selected = keys.filter((key) => selection.selected.has(key));
+  const availableOperations = typeof operations === 'function' ? operations(selected) : operations;
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<MenuPoint>();
   const [confirm, setConfirm] = useState<SelectionOperation>();
   const showToast = useToastStore((state) => state.showToast);
 
   async function run(operation: SelectionOperation) {
-    if (busy) return;
+    if (busy || operation.disabled?.(selected)) return;
     setBusy(true);
     try {
       const completed = await operation.run(selected);
@@ -99,10 +101,11 @@ export function SelectableExplorer({
           closeMenu={() => setMenu(undefined)}
           onClear={selection.clear}
           onSelectAll={() => selection.replace(keys)}
-          actions={operations.map((operation) => ({
+          actions={availableOperations.map((operation) => ({
             kind: operation.kind,
             label: operation.label,
             danger: !!operation.confirm,
+            disabled: operation.disabled?.(selected),
             run: () => (operation.confirm ? setConfirm(operation) : void run(operation)),
           }))}
         />

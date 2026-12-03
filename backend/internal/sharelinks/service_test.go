@@ -836,3 +836,10 @@ func TestServiceResolveDirectory_CorrectPassword(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+func (m *mockRepo) GetSortedDirectorySubdirs(context.Context, dbTX, string, string, ResolveDirectoryParams) ([]dirSubdirRecord, string, error) {
+	return nil, "", nil
+}
+func (m *mockRepo) GetSortedDirectoryFiles(context.Context, dbTX, string, string, ResolveDirectoryParams) ([]dirFileRecord, string, error) {
+	return nil, "", nil
+}

@@ -14,6 +14,7 @@ interface FolderItemProps {
   to: string;
   className?: string;
   dates?: RowDates;
+  description?: string;
   coverUrl?: string;
   isPlaylist?: boolean;
   isPhotoFolder?: boolean;
@@ -38,6 +39,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
   to,
   className,
   dates,
+  description,
   coverUrl,
   isPlaylist = false,
   isPhotoFolder = false,
@@ -152,13 +154,14 @@ export const FolderItem: React.FC<FolderItemProps> = ({
         <div className="min-w-0">
           <p className="text-sm text-theme-primary font-medium truncate">{name}</p>
           <p className={cn('text-xs text-theme-muted', dates && 'directory-table-subtitle')}>
-            {isMusicRoot
-              ? 'Аудиопапка'
-              : isPlaylist
-                ? 'Плейлист-папка'
-                : isPhotoFolder
-                  ? 'Фото-папка'
-                  : 'Папка'}
+            {description ||
+              (isMusicRoot
+                ? 'Аудиопапка'
+                : isPlaylist
+                  ? 'Плейлист-папка'
+                  : isPhotoFolder
+                    ? 'Фото-папка'
+                    : 'Папка')}
           </p>
         </div>
       </div>

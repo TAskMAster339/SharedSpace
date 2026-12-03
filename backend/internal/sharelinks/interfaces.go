@@ -26,6 +26,8 @@ type ServiceInterface interface {
 }
 
 type RepositoryInterface interface {
+	GetSortedDirectorySubdirs(context.Context, dbTX, string, string, ResolveDirectoryParams) ([]dirSubdirRecord, string, error)
+	GetSortedDirectoryFiles(context.Context, dbTX, string, string, ResolveDirectoryParams) ([]dirFileRecord, string, error)
 	Create(ctx context.Context, db dbTX, link shareLinkRecord) (shareLinkRecord, error)
 	FindByID(ctx context.Context, db dbTX, id string) (shareLinkRecord, error)
 	FindByToken(ctx context.Context, db dbTX, token string) (shareLinkRecord, error)
