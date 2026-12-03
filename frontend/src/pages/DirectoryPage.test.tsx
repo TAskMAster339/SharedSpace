@@ -6,13 +6,14 @@ import {
   getDirectoryById,
   getDirectoryContents,
   getDirectoryPath,
+  updateDirectory,
   Directory,
 } from '../api/directories';
 import { useAuthStore } from '../store/authStore';
 import { useDirectoryStore } from '../store/directoryStore';
 import DirectoryPage from './DirectoryPage';
 import { useOnFileConverted } from '../hooks/useFileConversion';
-import { getFileMetadata, softDeleteFile, restoreFile } from '../api/files';
+import { getFileMetadata, softDeleteFile, restoreFile, moveFile } from '../api/files';
 import { useToastStore } from '../hooks/useToast';
 
 const mockNavigate = jest.fn();
@@ -48,6 +49,7 @@ jest.mock('../api/files', () => ({
   getFileMetadata: jest.fn(),
   softDeleteFile: jest.fn(),
   restoreFile: jest.fn(),
+  moveFile: jest.fn(),
   getFilePreviewUrl: jest.fn().mockResolvedValue(null),
 }));
 jest.mock('../hooks/useSharedDirectories', () => ({ useSharedDirectories: () => mockShared }));
@@ -339,4 +341,147 @@ test('undo uses the latest folder sorting and resets pagination', async () => {
   );
   expect((getDirectoryContents as jest.Mock).mock.calls[0][2]).not.toHaveProperty('files_cursor');
   root.permissions = undefined;
+});
+
+function dragPointer(target: EventTarget, type: string, x: number, y: number) {
+  fireEvent(
+    target,
+    Object.assign(
+      new MouseEvent(type, {
+        bubbles: true,
+        button: 0,
+        clientX: x,
+        clientY: y,
+      }),
+      { pointerType: 'mouse', pointerId: 1 },
+    ),
+  );
+}
+
+test.each(['grid', 'list'])(
+  'dragging a selected file moves the complete mixed selection in %s view',
+  async (mode) => {
+    localStorage.setItem('directoryViewMode', mode);
+    root.permissions = {
+      view: true,
+      download: true,
+      upload: true,
+      create_folder: true,
+      delete: true,
+      rename: true,
+      invite: true,
+      change_role: true,
+      remove_member: true,
+      delete_directory: true,
+      create_link: true,
+    };
+    const file = {
+      id: 'alpha',
+      filename: 'alpha.txt',
+      extension: 'txt',
+      mime_type: 'text/plain',
+      size: 5,
+      directory_id: root.id,
+      created_at: root.created_at,
+      updated_at: root.updated_at,
+    };
+    const destination = { ...child, id: 'destination', name: 'Назначение' };
+    (getDirectoryContents as jest.Mock).mockResolvedValue({
+      ...root,
+      subdirectories: [child, destination],
+      files: [file],
+    });
+    render(<DirectoryPage />);
+    const fileLink = await screen.findByRole('link', { name: /alpha.txt/ });
+    fireEvent.click(screen.getByRole('link', { name: /Тестовая папка/ }), {
+      detail: 1,
+      ctrlKey: true,
+    });
+    fireEvent.click(fileLink, { detail: 1, ctrlKey: true });
+    const original = document.elementFromPoint;
+    document.elementFromPoint = jest
+      .fn()
+      .mockReturnValue(screen.getByRole('link', { name: /Назначение/ }));
+    try {
+      dragPointer(fileLink, 'pointerdown', 10, 10);
+      dragPointer(window, 'pointermove', 100, 100);
+      dragPointer(window, 'pointerup', 100, 100);
+      await waitFor(() =>
+        expect(moveFile).toHaveBeenCalledWith(
+          'test-token',
+          'alpha',
+          'destination',
+          expect.objectContaining({ renameOnConflict: true }),
+        ),
+      );
+      expect(updateDirectory).toHaveBeenCalledWith('test-token', child.id, {
+        parent_id: 'destination',
+      });
+      expect(moveFile).toHaveBeenCalledTimes(1);
+      expect(updateDirectory).toHaveBeenCalledTimes(1);
+    } finally {
+      document.elementFromPoint = original;
+    }
+  },
+);
+
+test('dragging an unselected file preserves the other selection and moves only that file', async () => {
+  root.permissions = {
+    view: true,
+    download: true,
+    upload: true,
+    create_folder: true,
+    delete: true,
+    rename: true,
+    invite: true,
+    change_role: true,
+    remove_member: true,
+    delete_directory: true,
+    create_link: true,
+  };
+  localStorage.setItem('directoryViewMode', 'list');
+  const file = {
+    id: 'alpha',
+    filename: 'alpha.txt',
+    extension: 'txt',
+    mime_type: 'text/plain',
+    size: 5,
+    directory_id: root.id,
+    created_at: root.created_at,
+    updated_at: root.updated_at,
+  };
+  (getDirectoryContents as jest.Mock).mockResolvedValue({
+    ...root,
+    subdirectories: [child],
+    files: [
+      file,
+      { ...file, id: 'beta', filename: 'beta.txt' },
+      { ...file, id: 'gamma', filename: 'gamma.txt' },
+    ],
+  });
+  render(<DirectoryPage />);
+  fireEvent.click(await screen.findByRole('link', { name: /alpha.txt/ }), {
+    detail: 1,
+    ctrlKey: true,
+  });
+  fireEvent.click(screen.getByRole('link', { name: /beta.txt/ }), { detail: 1, ctrlKey: true });
+  const original = document.elementFromPoint;
+  document.elementFromPoint = jest
+    .fn()
+    .mockReturnValue(screen.getByRole('link', { name: /Тестовая папка/ }));
+  try {
+    dragPointer(screen.getByRole('link', { name: /gamma.txt/ }), 'pointerdown', 10, 10);
+    dragPointer(window, 'pointermove', 100, 100);
+    dragPointer(window, 'pointerup', 100, 100);
+    await waitFor(() => expect(moveFile).toHaveBeenCalledTimes(1));
+    expect(moveFile).toHaveBeenCalledWith(
+      'test-token',
+      'gamma',
+      child.id,
+      expect.objectContaining({ renameOnConflict: true }),
+    );
+    expect(updateDirectory).not.toHaveBeenCalled();
+  } finally {
+    document.elementFromPoint = original;
+  }
 });

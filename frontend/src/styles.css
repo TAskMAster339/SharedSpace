@@ -193,7 +193,7 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    [data-explorer-view='grid'][data-explorer-focused]
+    [data-explorer-view='grid'][data-explorer-focused][data-explorer-selected]
       :is(.item-grid-preview, .photo-gallery__tile) {
       outline: 2px solid var(--brand);
       outline-offset: -2px;
@@ -814,6 +814,10 @@
   border: 0;
   border-radius: 0;
   background-color: transparent;
+}
+
+.directory-list .explorer-selection-frame {
+  inset: 4px 8px;
 }
 
 .directory-list .directory-table-header {

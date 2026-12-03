@@ -58,7 +58,7 @@ export const DirectorySortHeaders: React.FC<{
             className={cn(
               'shrink-0',
               value.field !== field &&
-                'opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60',
+                'opacity-40 group-hover:opacity-100 group-focus-visible:opacity-100',
             )}
           />
         </button>
@@ -103,14 +103,14 @@ export const DirectorySortMenu: React.FC<{
           }
         }}
         className={cn(
-          'grid place-items-center rounded-theme p-2 transition-colors hover:bg-theme-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand max-md:min-h-[42px] max-md:min-w-11',
+          'grid size-9 place-items-center rounded-theme border border-theme bg-theme-secondary transition-colors hover:border-brand hover:bg-theme-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand max-md:size-11',
           value.field
-            ? 'bg-brand-light text-brand'
+            ? 'border-brand bg-brand-light text-brand'
             : 'text-theme-secondary hover:text-theme-primary',
         )}
       >
         <Icon
-          size={16}
+          size={18}
           aria-hidden="true"
           className={cn('shrink-0', value.field && 'text-brand')}
         />

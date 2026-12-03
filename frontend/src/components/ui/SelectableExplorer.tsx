@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Button } from './Button';
+import { useExplorerDesktop } from '../../hooks/useExplorerDesktop';
 import { useExplorerSelection } from '../../hooks/useExplorerSelection';
 import { useToastStore } from '../../hooks/useToast';
 import { ExplorerActions, type ExplorerActionKind, type MenuPoint } from './ExplorerActions';
@@ -19,15 +21,18 @@ export type SelectionOperation = {
 export function SelectableExplorer({
   keys,
   operations,
+  toolbar,
   children,
 }: {
   keys: string[];
+  toolbar?: (selectAll: React.ReactNode) => React.ReactNode;
   operations: SelectionOperation[] | ((selected: string[]) => SelectionOperation[]);
   children: (
     wrap: (id: string, mode: ViewMode, content: React.ReactNode) => React.ReactNode,
   ) => React.ReactNode;
 }) {
   const selection = useExplorerSelection('', keys);
+  const desktop = useExplorerDesktop();
   const selected = keys.filter((key) => selection.selected.has(key));
   const availableOperations = typeof operations === 'function' ? operations(selected) : operations;
   const [busy, setBusy] = useState(false);
@@ -93,7 +98,20 @@ export function SelectableExplorer({
       onSelectionMenu={(x, y) => setMenu({ x, y })}
     >
       <div data-explorer-background className="flex flex-1 flex-col gap-3">
+        {toolbar?.(
+          <Button
+            variant="secondary"
+            size="sm"
+            className="min-h-10 shrink-0 border border-theme bg-theme-secondary hover:border-brand max-sm:px-2"
+            style={{ visibility: selected.length >= (desktop ? 2 : 1) ? 'hidden' : 'visible' }}
+            disabled={busy || !!confirm || !keys.length || selected.length === keys.length}
+            onClick={() => selection.replace(keys)}
+          >
+            Выбрать всё
+          </Button>,
+        )}
         <ExplorerActions
+          hideInactive={!!toolbar}
           count={selected.length}
           total={keys.length}
           busy={busy}

@@ -29,9 +29,10 @@ export function ExplorerSelectionItem({
       className="relative min-w-0 data-[explorer-drop-active]:outline data-[explorer-drop-active]:outline-2 data-[explorer-drop-active]:outline-brand scroll-mt-44 select-none [&_a]:[-webkit-touch-callout:none]"
     >
       {children}
-      {viewMode === 'list' && (selected || focused) && (
+      {viewMode === 'list' && selected && (
         <span
           aria-hidden="true"
+          role="presentation"
           className="explorer-selection-frame pointer-events-none absolute inset-0 z-[1] rounded-theme"
         />
       )}

@@ -1,9 +1,5 @@
-import {
-  DirectorySortHeaders,
-  DirectorySortMenu,
-  DirectorySortMenuItems,
-  DirectorySortState,
-} from '../components/ui/DirectorySort';
+import { DirectoryContentsView } from '../components/ui/DirectoryContentsView';
+import { DirectorySortMenuItems, DirectorySortState } from '../components/ui/DirectorySort';
 import { PhotoGallery } from '../components/ui/PhotoGallery';
 import { addFavorite, removeFavorite } from '../api/favorites';
 import { useFavoritesStore } from '../store/favoritesStore';
@@ -35,7 +31,8 @@ import { useSharedDirectories } from '../hooks/useSharedDirectories';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { Modal } from '../components/ui/Modal';
 import { DropZone } from '../components/ui/DropZone';
-import { ViewToggle, ViewMode } from '../components/ui/ViewToggle';
+import { DirectoryViewControls } from '../components/ui/DirectoryViewControls';
+import { ViewMode } from '../components/ui/ViewToggle';
 import { ContextMenu } from '../components/ui/ContextMenu';
 import { ExplorerActions, type MenuPoint } from '../components/ui/ExplorerActions';
 import { ExplorerSelectionItem } from '../components/ui/ExplorerSelectionItem';
@@ -94,7 +91,6 @@ import { useFavorites } from '../hooks/useFavorites';
 import { useToastStore } from '../hooks/useToast';
 import SEOHead from '../components/SEOHead';
 import { resolveFileIconType } from '../utils/fileType';
-import { cn } from '../utils/cn';
 
 interface BreadcrumbItem {
   id: string;
@@ -1421,10 +1417,11 @@ const DirectoryPage: React.FC = () => {
           const target = event.target as HTMLElement;
           if (!target.closest('a, [data-explorer-open]') || target.closest('button')) return;
           const item = explorerItems.find((candidate) => explorerKey(candidate) === key);
-          if (item && canMoveItem(item)) {
+          const entries = selection.selected.has(key) ? selectedItems : item ? [item] : [];
+          if (entries.length && entries.every(canMoveItem)) {
             startDrag(
               event,
-              [item],
+              entries,
               (entries, destination) => void mutateSelected('move', destination, entries),
             );
           }
@@ -1681,32 +1678,27 @@ const DirectoryPage: React.FC = () => {
                 Сортируем…
               </span>
             ) : (
-              selectedItems.length === 0 && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="min-h-10 max-sm:px-2"
-                  onClick={() => selection.replace(explorerKeys)}
-                  disabled={!explorerKeys.length || batchBusy}
-                >
-                  Выбрать всё
-                </Button>
-              )
+              <Button
+                variant="secondary"
+                size="sm"
+                className="min-h-10 border border-theme bg-theme-secondary hover:border-brand max-sm:px-2"
+                onClick={() => selection.replace(explorerKeys)}
+                style={{ visibility: selectedItems.length ? 'hidden' : 'visible' }}
+                disabled={
+                  !explorerKeys.length || batchBusy || selectedItems.length === explorerKeys.length
+                }
+              >
+                Выбрать всё
+              </Button>
             )}
           </div>
-          <div className="inline-flex shrink-0 items-center gap-1 rounded-theme border border-theme bg-theme-secondary p-1">
-            <DirectorySortMenu value={sort} onChange={changeSort} />
-            {!isAudioDirectory && !isPhotoDirectory && (
-              <>
-                <span aria-hidden="true" className="mx-1 h-5 border-l border-theme" />
-                <ViewToggle
-                  viewMode={viewMode}
-                  onViewModeChange={handleViewModeChange}
-                  className="border-0"
-                />
-              </>
-            )}
-          </div>
+          <DirectoryViewControls
+            sort={sort}
+            onSortChange={changeSort}
+            viewMode={viewMode}
+            onViewModeChange={handleViewModeChange}
+            showViewToggle={!isAudioDirectory && !isPhotoDirectory}
+          />
         </div>
       </div>
       {dragPreview && (
@@ -1847,34 +1839,26 @@ const DirectoryPage: React.FC = () => {
             )}
           </div>
         ) : (
-          <div
-            data-explorer-background
-            className={cn(
-              'rounded-theme border border-theme bg-theme-secondary shadow-theme-card',
-              viewMode === 'list' ? 'directory-list' : 'space-y-3 p-4',
-            )}
+          <DirectoryContentsView
+            viewMode={viewMode}
+            sort={sort}
+            onSortChange={changeSort}
+            directories={{
+              hasMore: hasMoreDirs,
+              loading: isLoadingMoreDirs,
+              sentinelRef: dirsSentinelRef,
+            }}
+            files={{
+              hasMore: hasMoreFiles,
+              loading: isLoadingMoreFiles,
+              sentinelRef: filesSentinelRef,
+            }}
           >
-            {viewMode === 'list' && <DirectorySortHeaders value={sort} onChange={changeSort} />}
-            <div
-              className={
-                viewMode === 'grid'
-                  ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
-                  : 'directory-list-body'
-              }
-            >
-              {filteredSubdirectories.map((item) =>
-                renderExplorerItem('directory', item.id, renderFolder(item)),
-              )}
-              {formattedFiles.map((item) => renderExplorerItem('file', item.id, renderFile(item)))}
-            </div>
-            {hasMoreDirs && <div ref={dirsSentinelRef} className="h-2" />}
-            {hasMoreFiles && <div ref={filesSentinelRef} className="h-2" />}
-            {(isLoadingMoreDirs || isLoadingMoreFiles) && (
-              <p role="status" className="text-sm text-theme-muted">
-                Загрузка…
-              </p>
+            {filteredSubdirectories.map((item) =>
+              renderExplorerItem('directory', item.id, renderFolder(item)),
             )}
-          </div>
+            {formattedFiles.map((item) => renderExplorerItem('file', item.id, renderFile(item)))}
+          </DirectoryContentsView>
         )}
       </div>
       {batchBusy && archiveController.current && (

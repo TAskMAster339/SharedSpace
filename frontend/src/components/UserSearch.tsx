@@ -66,9 +66,14 @@ export const UserSearch: React.FC<{
     };
   }, [open]);
   const selected = active >= 0 && active < entries.length ? active : entries.length ? 0 : -1;
-  const showAll = () => {
+  const dismissForNavigation = () => {
+    input.current?.blur();
     setOpen(false);
     setActive(-1);
+    onDismiss?.();
+  };
+  const showAll = () => {
+    dismissForNavigation();
     navigate(`/search?${new URLSearchParams({ q: query })}`);
   };
   const choose = (kind: SearchKind, item: SearchItem) => {
@@ -81,7 +86,10 @@ export const UserSearch: React.FC<{
         first_name: item.first_name,
         second_name: item.second_name,
       });
-    else navigate(`/${kind === 'files' ? 'files' : 'directories'}/${item.id}`);
+    else {
+      dismissForNavigation();
+      navigate(`/${kind === 'files' ? 'files' : 'directories'}/${item.id}`);
+    }
   };
   return (
     <>
@@ -106,6 +114,13 @@ export const UserSearch: React.FC<{
       >
         <SearchBar
           placeholder="Поиск файлов, папок и людей"
+          shortcut={
+            mode === 'desktop'
+              ? /Mac|iPhone|iPad/.test(navigator.platform)
+                ? '⌘ F'
+                : 'Ctrl F'
+              : undefined
+          }
           value={query}
           inputRef={input}
           onSearch={() => setOpen(true)}
@@ -116,6 +131,7 @@ export const UserSearch: React.FC<{
           }}
           inputProps={{
             'aria-label': 'Поиск файлов, папок и людей',
+            'aria-keyshortcuts': 'Control+f Meta+f',
             role: 'combobox',
             'aria-expanded': open,
             'aria-controls': listID,

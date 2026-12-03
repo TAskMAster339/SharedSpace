@@ -1,8 +1,5 @@
-import {
-  DirectorySortHeaders,
-  DirectorySortMenu,
-  DirectorySortMenuItems,
-} from '../components/ui/DirectorySort';
+import { DirectoryContentsView } from '../components/ui/DirectoryContentsView';
+import { DirectorySortMenuItems } from '../components/ui/DirectorySort';
 import { useDirectoryStore } from '../store/directoryStore';
 import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { PhotoGallery } from '../components/ui/PhotoGallery';
@@ -19,6 +16,8 @@ import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
+  Grid3X3,
+  List,
   Folder,
   Download,
   KeyRound,
@@ -41,7 +40,8 @@ import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { AudioPreview } from '../components/ui/AudioPreview';
 import { FileIcon } from '../components/ui/FileIcon';
 import { EmptyState } from '../components/ui/EmptyState';
-import { ViewToggle, ViewMode } from '../components/ui/ViewToggle';
+import { DirectoryViewControls } from '../components/ui/DirectoryViewControls';
+import { ViewMode } from '../components/ui/ViewToggle';
 import { ItemGroup } from '../components/ui/ItemGroup';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -948,37 +948,6 @@ const SharedDirectoryPage: React.FC = () => {
             );
           })}
         </div>
-        <div className="ml-auto flex items-center gap-2">
-          <DirectorySortMenu
-            value={selectedSort}
-            onChange={(value) => setDirectorySort(sortScope, value)}
-          />
-          {token && (
-            <CopyToStorageButton
-              source={{ share_token: token, directory_id: subDirId || undefined }}
-              password={savedPassword}
-            />
-          )}
-          {data.purpose === 'audio' &&
-            allFiles.some((file) => file.mime_type.startsWith('audio/')) && (
-              <button
-                type="button"
-                className="rounded-theme bg-brand px-4 py-2 max-md:min-h-11 text-sm font-medium text-theme-on-brand hover:bg-brand-hover motion-safe:transition-transform motion-safe:active:scale-95"
-                onClick={() => {
-                  const first = allFiles.find((file) => file.mime_type.startsWith('audio/'));
-                  if (first) playTrack(publicTrack(first));
-                }}
-              >
-                Слушать
-              </button>
-            )}
-
-          {data.purpose !== 'image' &&
-            data.purpose !== 'audio' &&
-            (allSubdirs.length > 0 || allFiles.length > 0) && (
-              <ViewToggle viewMode={viewMode} onViewModeChange={handleViewModeChange} />
-            )}
-        </div>
       </nav>
 
       {allSubdirs.length === 0 && allFiles.length === 0 && (
@@ -992,85 +961,92 @@ const SharedDirectoryPage: React.FC = () => {
           ...allFiles.map((item) => 'file:' + item.id),
         ]}
         operations={[{ kind: 'download', label: 'Скачать', run: downloadPublicSelection }]}
-      >
-        {(wrap) => (
-          <>
-            {allSubdirs.length > 0 && (
-              <ItemGroup
-                listHeader={
-                  viewMode === 'list' && data.purpose !== 'audio' && data.purpose !== 'image' ? (
-                    <DirectorySortHeaders
-                      value={selectedSort}
-                      onChange={(value) => setDirectorySort(sortScope, value)}
-                    />
-                  ) : undefined
-                }
-                title={data.purpose === 'audio' ? 'Плейлисты' : 'Папки'}
-                viewMode={data.purpose === 'audio' ? 'grid' : viewMode}
-                hasMore={hasMoreDirs}
-                isLoadingMore={isLoadingMoreDirs}
-                sentinelRef={dirsSentinelRef}
-              >
-                {allSubdirs.map((subdir) =>
-                  wrap(
-                    'directory:' + subdir.id,
-                    data.purpose === 'audio' ? 'grid' : viewMode,
-                    data.purpose === 'audio' || viewMode === 'grid' ? (
-                      <FolderGridItem
-                        key={subdir.id}
-                        id={subdir.id}
-                        sizeBytes={subdir.size_bytes}
-                        name={subdir.name}
-                        coverUrl={subdir.cover_url}
-                        isPlaylist={data.purpose === 'audio'}
-                        isPhotoFolder={data.purpose === 'image'}
-                        to="#"
-                        onClick={handleNavigate}
-                        onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
-                        onShare={(id) => handleCopyLink(id, 'dir')}
-                      />
-                    ) : (
-                      <FolderItem
-                        dates={
-                          subdir.created_at && subdir.updated_at
-                            ? { createdAt: subdir.created_at, updatedAt: subdir.updated_at }
-                            : undefined
-                        }
-                        key={subdir.id}
-                        id={subdir.id}
-                        sizeBytes={subdir.size_bytes}
-                        name={subdir.name}
-                        coverUrl={subdir.cover_url}
-                        isPlaylist={data.purpose === 'audio'}
-                        isPhotoFolder={data.purpose === 'image'}
-                        to="#"
-                        onClick={handleNavigate}
-                        onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
-                        onShare={(id) => handleCopyLink(id, 'dir')}
-                      />
-                    ),
-                  ),
-                )}
-              </ItemGroup>
-            )}
+        toolbar={(selectAll) => (
+          <div
+            role="group"
+            aria-label="Управление содержимым папки"
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
+            {selectAll}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {token && (
+                <CopyToStorageButton
+                  source={{ share_token: token, directory_id: subDirId || undefined }}
+                  password={savedPassword}
+                />
+              )}
 
-            {data.purpose !== 'image' && allFiles.length > 0 && (
-              <ItemGroup
-                listHeader={
-                  viewMode === 'list' && data.purpose !== 'audio' && data.purpose !== 'image' ? (
-                    <DirectorySortHeaders
-                      value={selectedSort}
-                      onChange={(value) => setDirectorySort(sortScope, value)}
-                    />
-                  ) : undefined
+              <DirectoryViewControls
+                sort={selectedSort}
+                onSortChange={(value) => setDirectorySort(sortScope, value)}
+                viewMode={viewMode}
+                onViewModeChange={handleViewModeChange}
+                showViewToggle={
+                  data.purpose !== 'image' && data.purpose !== 'audio' && fileCount > 0
                 }
-                title={data.purpose === 'audio' ? 'Треки' : 'Файлы'}
-                viewMode={data.purpose === 'audio' ? 'list' : viewMode}
-                hasMore={hasMoreFiles}
-                isLoadingMore={isLoadingMoreFiles}
-                sentinelRef={filesSentinelRef}
-              >
-                {allFiles.map((file) => {
+              />
+              {data.purpose === 'audio' &&
+                allFiles.some((file) => file.mime_type.startsWith('audio/')) && (
+                  <button
+                    type="button"
+                    className="rounded-theme bg-brand px-4 py-2 max-md:min-h-11 text-sm font-medium text-theme-on-brand hover:bg-brand-hover motion-safe:transition-transform motion-safe:active:scale-95"
+                    onClick={() => {
+                      const first = allFiles.find((file) => file.mime_type.startsWith('audio/'));
+                      if (first) playTrack(publicTrack(first));
+                    }}
+                  >
+                    Слушать
+                  </button>
+                )}
+            </div>
+          </div>
+        )}
+      >
+        {(wrap) => {
+          const folders = allSubdirs.map((subdir) =>
+            wrap(
+              'directory:' + subdir.id,
+              data.purpose === 'audio' ? 'grid' : viewMode,
+              data.purpose === 'audio' || viewMode === 'grid' ? (
+                <FolderGridItem
+                  key={subdir.id}
+                  id={subdir.id}
+                  sizeBytes={subdir.size_bytes}
+                  name={subdir.name}
+                  coverUrl={subdir.cover_url}
+                  isPlaylist={data.purpose === 'audio'}
+                  isPhotoFolder={data.purpose === 'image'}
+                  to="#"
+                  onClick={handleNavigate}
+                  onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
+                  onShare={(id) => handleCopyLink(id, 'dir')}
+                />
+              ) : (
+                <FolderItem
+                  dates={
+                    subdir.created_at && subdir.updated_at
+                      ? { createdAt: subdir.created_at, updatedAt: subdir.updated_at }
+                      : undefined
+                  }
+                  key={subdir.id}
+                  id={subdir.id}
+                  sizeBytes={subdir.size_bytes}
+                  name={subdir.name}
+                  coverUrl={subdir.cover_url}
+                  isPlaylist={data.purpose === 'audio'}
+                  isPhotoFolder={data.purpose === 'image'}
+                  to="#"
+                  onClick={handleNavigate}
+                  onContextMenu={(e, id) => handleContextMenu(e, id, 'dir')}
+                  onShare={(id) => handleCopyLink(id, 'dir')}
+                />
+              ),
+            ),
+          );
+          const files =
+            data.purpose === 'image'
+              ? []
+              : allFiles.map((file) => {
                   const iconType = resolveFileIconType(file.mime_type, file.extension);
                   return wrap(
                     'file:' + file.id,
@@ -1136,38 +1112,87 @@ const SharedDirectoryPage: React.FC = () => {
                       />
                     ),
                   );
-                })}
-              </ItemGroup>
-            )}
-            {data.purpose === 'image' && allFiles.length > 0 && (
-              <>
-                <PhotoGallery
-                  pagination={{
+                });
+          return (
+            <>
+              {viewMode === 'list' &&
+              data.purpose !== 'audio' &&
+              data.purpose !== 'image' &&
+              fileCount > 0 ? (
+                <DirectoryContentsView
+                  viewMode="list"
+                  sort={selectedSort}
+                  onSortChange={(value) => setDirectorySort(sortScope, value)}
+                  directories={{
+                    hasMore: hasMoreDirs,
+                    loading: isLoadingMoreDirs,
+                    sentinelRef: dirsSentinelRef,
+                  }}
+                  files={{
                     hasMore: hasMoreFiles,
                     loading: isLoadingMoreFiles,
-                    load: loadMoreFiles,
+                    sentinelRef: filesSentinelRef,
                   }}
-                  key={data.id}
-                  photos={allFiles}
-                  renderTile={(id, tile) => wrap('file:' + id, 'grid', tile)}
-                  getFilePath={(photo) =>
-                    `/share/dir/${token}?${new URLSearchParams({
-                      ...(pathParam ? { path: pathParam } : {}),
-                      file: photo.id,
-                    })}`
-                  }
-                  getActions={({ id, url, filename }) => ({
-                    onDownload: url ? () => void handleDownload(url, filename) : undefined,
-                    onShare: () => handleCopyLink(id, 'file'),
-                    shareLabel: 'Скопировать ссылку',
-                  })}
-                />
-                {hasMoreFiles && <div ref={filesSentinelRef} />}
-                {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
-              </>
-            )}
-          </>
-        )}
+                >
+                  {folders}
+                  {files}
+                </DirectoryContentsView>
+              ) : (
+                <>
+                  {allSubdirs.length > 0 && (
+                    <ItemGroup
+                      title={data.purpose === 'audio' ? 'Плейлисты' : 'Папки'}
+                      viewMode={data.purpose === 'audio' ? 'grid' : viewMode}
+                      hasMore={hasMoreDirs}
+                      isLoadingMore={isLoadingMoreDirs}
+                      sentinelRef={dirsSentinelRef}
+                    >
+                      {folders}
+                    </ItemGroup>
+                  )}
+                  {data.purpose !== 'image' && allFiles.length > 0 && (
+                    <ItemGroup
+                      title={data.purpose === 'audio' ? 'Треки' : 'Файлы'}
+                      viewMode={data.purpose === 'audio' ? 'list' : viewMode}
+                      hasMore={hasMoreFiles}
+                      isLoadingMore={isLoadingMoreFiles}
+                      sentinelRef={filesSentinelRef}
+                    >
+                      {files}
+                    </ItemGroup>
+                  )}
+                </>
+              )}
+              {data.purpose === 'image' && allFiles.length > 0 && (
+                <>
+                  <PhotoGallery
+                    pagination={{
+                      hasMore: hasMoreFiles,
+                      loading: isLoadingMoreFiles,
+                      load: loadMoreFiles,
+                    }}
+                    key={data.id}
+                    photos={allFiles}
+                    renderTile={(id, tile) => wrap('file:' + id, 'grid', tile)}
+                    getFilePath={(photo) =>
+                      `/share/dir/${token}?${new URLSearchParams({
+                        ...(pathParam ? { path: pathParam } : {}),
+                        file: photo.id,
+                      })}`
+                    }
+                    getActions={({ id, url, filename }) => ({
+                      onDownload: url ? () => void handleDownload(url, filename) : undefined,
+                      onShare: () => handleCopyLink(id, 'file'),
+                      shareLabel: 'Скопировать ссылку',
+                    })}
+                  />
+                  {hasMoreFiles && <div ref={filesSentinelRef} />}
+                  {isLoadingMoreFiles && <p role="status">Загрузка фотографий…</p>}
+                </>
+              )}
+            </>
+          );
+        }}
       </SelectableExplorer>
 
       <ContextMenu
@@ -1176,13 +1201,39 @@ const SharedDirectoryPage: React.FC = () => {
         position={contextMenuPos}
       >
         {backgroundMenu && (
-          <DirectorySortMenuItems
-            value={selectedSort}
-            onChange={(value) => {
-              setDirectorySort(sortScope, value);
-              closeContextMenu();
-            }}
-          />
+          <>
+            <DirectorySortMenuItems
+              value={selectedSort}
+              onChange={(value) => {
+                setDirectorySort(sortScope, value);
+                closeContextMenu();
+              }}
+            />
+            {data.purpose !== 'image' && data.purpose !== 'audio' && (
+              <>
+                <div role="separator" className="my-1 border-t border-theme" />
+                {(['grid', 'list'] as const).map((mode) => {
+                  const Icon = mode === 'grid' ? Grid3X3 : List;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={viewMode === mode}
+                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-theme-secondary hover:bg-theme-hover focus-visible:bg-theme-hover max-sm:min-h-11"
+                      onClick={() => {
+                        handleViewModeChange(mode);
+                        closeContextMenu();
+                      }}
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                      {mode === 'grid' ? 'Сетка' : 'Список'}
+                    </button>
+                  );
+                })}
+              </>
+            )}
+          </>
         )}
         {contextMenuItem?.type === 'file' && (
           <>

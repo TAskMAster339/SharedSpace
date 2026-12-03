@@ -178,6 +178,7 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
   return (
     <aside
       aria-label="Мини-плеер"
+      data-explorer-obstacle
       aria-hidden={closing || undefined}
       onPointerDown={startGesture}
       onPointerMove={moveGesture}
@@ -539,6 +540,7 @@ export function DesktopAudioMiniPlayer() {
       <aside
         ref={panel}
         aria-label="Мини-плеер"
+        data-explorer-obstacle
         className={`audio-mini-player pointer-events-auto relative ml-auto rounded-theme border border-theme bg-theme-secondary shadow-theme-dropdown ${compact ? 'w-[26rem] max-w-full' : 'w-full'}`}
       >
         <DesktopPlaybackProgress key={track.publicPath ?? track.id} />

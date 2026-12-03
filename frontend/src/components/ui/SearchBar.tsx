@@ -7,6 +7,7 @@ interface SearchBarProps {
   value?: string;
   onChange?: (value: string) => void;
   onSearch?: () => void;
+  shortcut?: string;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   className?: string;
   inputProps?: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>;
@@ -18,6 +19,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   onChange,
   onSearch,
   inputRef,
+  shortcut,
   className,
   inputProps,
 }) => {
@@ -41,11 +43,33 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         {...inputProps}
         ref={input}
         type="text"
-        placeholder={placeholder}
+        placeholder={shortcut ? '' : placeholder}
+        title={inputProps?.title ?? placeholder}
         value={value}
         onChange={(event) => onChange?.(event.target.value)}
-        className="w-full pl-10 pr-10 py-2 rounded-theme text-sm outline-none transition-colors bg-theme-tertiary border-2 border-theme-hover focus:border-brand text-theme-primary placeholder:text-theme-muted hover:border-brand/50"
+        className={cn(
+          'w-full pl-10 pr-10 py-2 rounded-theme text-sm outline-none transition-colors bg-theme-tertiary border-2 border-theme-hover focus:border-brand text-theme-primary placeholder:text-theme-muted hover:border-brand/50',
+        )}
       />
+      {shortcut && !value && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-10 right-3 hidden min-w-0 items-center gap-1.5 whitespace-nowrap text-sm text-theme-muted md:flex"
+        >
+          <span>Нажмите</span>
+          <kbd className="flex shrink-0 items-center gap-1">
+            {shortcut.split(' ').map((key) => (
+              <span
+                key={key}
+                className="grid h-[22px] min-w-[22px] place-items-center rounded-theme border border-theme bg-theme-secondary px-1 font-sans text-xs font-medium text-theme-secondary shadow-[0_1px_0_var(--border)]"
+              >
+                {key}
+              </span>
+            ))}
+          </kbd>
+          <span className="truncate">для поиска</span>
+        </span>
+      )}
       {!!value && (
         <button
           type="button"

@@ -58,7 +58,8 @@ test('a found user can still be invited to a shared directory', async () => {
   );
   (getUserSharedDirectories as jest.Mock).mockResolvedValue([{ id: 'share-id', name: 'Команда' }]);
   (inviteToDirectory as jest.Mock).mockResolvedValue(undefined);
-  render(<UserSearch />);
+  const dismiss = jest.fn();
+  render(<UserSearch mode="mobile" onDismiss={dismiss} />);
   fireEvent.change(screen.getByRole('combobox'), { target: { value: '/u alex' } });
   fireEvent.click(await screen.findByRole('option'));
   const directory = await screen.findByRole('button', { name: 'Команда' });
@@ -67,6 +68,7 @@ test('a found user can still be invited to a shared directory', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Отправить приглашение' }));
   await waitFor(() => expect(inviteToDirectory).toHaveBeenCalledWith('token', 'share-id', 'alex'));
   expect(await screen.findByText('Приглашение отправлено')).toBeVisible();
+  expect(dismiss).not.toHaveBeenCalled();
 });
 
 test('magnifier focuses search, clear removes the query, and focus request opens it', () => {
@@ -154,4 +156,57 @@ test('Escape from a category closes the panel and notifies the mobile shell', ()
   expect(input).toHaveAttribute('aria-expanded', 'false');
   expect(input).toHaveValue('report');
   expect(dismiss).toHaveBeenCalledTimes(1);
+});
+
+test('mobile full results dismisses the shell and keyboard before navigation', () => {
+  const dismiss = jest.fn();
+  render(<UserSearch mode="mobile" onDismiss={dismiss} />);
+  const input = screen.getByRole('combobox');
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть поиск' }));
+  expect(input).toHaveFocus();
+  fireEvent.change(input, { target: { value: 'report' } });
+  fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+  expect(input).not.toHaveFocus();
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  expect(mockNavigate).toHaveBeenCalledWith('/search?q=report');
+});
+
+test('opening a file on mobile dismisses search', async () => {
+  const dismiss = jest.fn();
+  render(<UserSearch mode="mobile" onDismiss={dismiss} />);
+  const input = screen.getByRole('combobox');
+  fireEvent.change(input, { target: { value: 'report' } });
+  fireEvent.click(await screen.findByRole('option'));
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  expect(mockNavigate).toHaveBeenCalledWith('/files/file-id');
+});
+
+test('desktop search advertises its keyboard shortcut and preserves clear control', () => {
+  render(<UserSearch />);
+  const input = screen.getByRole('combobox');
+  expect(input).toHaveAttribute('aria-keyshortcuts', 'Control+f Meta+f');
+  expect(screen.getByText('Нажмите')).toBeInTheDocument();
+  expect(screen.getByText('для поиска')).toBeInTheDocument();
+  expect(input).toHaveAttribute('placeholder', '');
+  expect(screen.getByText('Ctrl')).toBeInTheDocument();
+  expect(screen.getByText('F')).toBeInTheDocument();
+  fireEvent.change(input, { target: { value: 'report' } });
+  expect(screen.queryByText('Ctrl')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Очистить поиск' })).toBeVisible();
+});
+
+test.each([
+  { platform: 'Win32', modifier: 'Ctrl' },
+  { platform: 'MacIntel', modifier: '⌘' },
+])('search shows the correct keycaps on $platform', ({ platform, modifier }) => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'platform');
+  Object.defineProperty(navigator, 'platform', { configurable: true, value: platform });
+  try {
+    render(<UserSearch />);
+    expect(screen.getByText(modifier)).toBeInTheDocument();
+    expect(screen.getByText('F')).toBeInTheDocument();
+  } finally {
+    if (original) Object.defineProperty(navigator, 'platform', original);
+    else Reflect.deleteProperty(navigator, 'platform');
+  }
 });
