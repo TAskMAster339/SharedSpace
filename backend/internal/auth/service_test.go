@@ -476,3 +476,10 @@ func TestRegisterResponseJSONShape(t *testing.T) {
 		t.Fatalf("unexpected json: %s", encoded)
 	}
 }
+
+func TestRegisterLeavesOptionalNamesEmpty(t *testing.T) {
+	input, err := normalizeRegisterRequest(RegisterRequest{Username: "user", Email: "user@example.com", Password: "Secret!x"})
+	if err != nil || input.FirstName != "" || input.SecondName != "" {
+		t.Fatalf("optional names should stay empty: %v", err)
+	}
+}

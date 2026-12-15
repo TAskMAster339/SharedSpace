@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { LayoutDashboard, Folder, Users, Star, Mail, Trash2, Share2 } from 'lucide-react';
+import { LayoutDashboard, Folder, Users, Star, Trash2, Share2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useDirectoryStore, DirectorySection } from '../store/directoryStore';
 
@@ -36,10 +36,10 @@ export const useSidebarMenu = () => {
 
   // Загружаем ID только если ещё не загружено и есть токен
   useEffect(() => {
-    if (isAuthenticated && accessToken && isLoading) {
+    if (isAuthenticated && user?.activated && accessToken && isLoading) {
       fetchPersonalStorageId(accessToken);
     }
-  }, [isAuthenticated, accessToken, isLoading, fetchPersonalStorageId]);
+  }, [isAuthenticated, user?.activated, accessToken, isLoading, fetchPersonalStorageId]);
 
   const storageUsed = useMemo(() => (user ? user.storage_used / BYTES_TO_GB : 0), [user]);
   const storageQuota = useMemo(() => (user ? user.storage_quota / BYTES_TO_GB : 0), [user]);
@@ -52,7 +52,7 @@ export const useSidebarMenu = () => {
       { label: 'Дашборд', icon: LayoutDashboard, path: '/dashboard' },
       { label: 'Личное хранилище', icon: Folder, path: `/directories/${personalStorageId}` },
       { label: 'Общие директории', icon: Users, path: '/directories' },
-      { label: 'Приглашения', icon: Mail, path: '/invitations' },
+
       { label: 'Избранное', icon: Star, path: '/favorites' },
       { label: 'Мои ссылки', icon: Share2, path: '/links' },
       { label: 'Корзина', icon: Trash2, path: '/trash' },

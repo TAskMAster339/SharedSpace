@@ -33,7 +33,7 @@ const FAVORITES_LIMIT = 3;
 const SHARED_DIRECTORIES_LIMIT = 5;
 
 const DashboardPage: React.FC = () => {
-  const { firstName } = useAuth();
+  const { firstName, user } = useAuth();
   const navigate = useNavigate();
   const accessToken = useAuthStore((state) => state.accessToken);
   const { personalStorageId, isLoading: isStorageLoading } = useDirectoryStore();
@@ -317,7 +317,7 @@ const DashboardPage: React.FC = () => {
       />
       <div>
         <h1 className="text-2xl font-semibold text-theme-primary mb-1">
-          С возвращением, {firstName} ✦
+          С возвращением, {firstName || user?.username} ✦
         </h1>
         <p className="text-sm text-theme-muted">SharedSpace — просторный как космос</p>
       </div>

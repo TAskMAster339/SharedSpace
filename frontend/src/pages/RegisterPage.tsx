@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { Check, Circle, Eye, EyeOff } from 'lucide-react';
 import SEOHead from '../components/SEOHead';
 import { useAuth } from '../hooks/useAuth';
 import { ApiError } from '../api/client';
@@ -8,231 +8,226 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { PRIVACY_POLICY_PATH } from '../constants/privacy';
 
-const AuthFieldError: React.FC<{ message?: string; reserve?: boolean }> = ({
-  message,
-  reserve = true,
-}) => (
-  <p className={`${reserve ? 'min-h-5 ' : ''}pt-1 pl-3 text-sm leading-4 text-danger`}>
-    {message || (reserve ? '\u00A0' : '')}
-  </p>
-);
-
-const MIN_PASSWORD_LENGTH = 8;
-
-const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-
-const RegisterPage: React.FC = () => {
-  const navigate = useNavigate();
+const steps = [
+  {
+    label: 'Электронная почта',
+    example: 'name@example.com',
+    hint: 'Укажите действующую почту. На неё придёт письмо со ссылкой для подтверждения регистрации.',
+    name: 'email',
+  },
+  {
+    label: 'Имя пользователя',
+    example: 'dmitry',
+    hint: 'Это имя увидят те, с кем вы делитесь файлами.',
+    name: 'username',
+  },
+  {
+    label: 'Придумайте пароль',
+    example: 'Введите пароль',
+    hint: 'Латинская буква занимает 1 байт, русская — 2. Пробелы по краям не учитываются.',
+    name: 'new-password',
+  },
+];
+export function passwordRules(password: string) {
+  const bytes = new Blob([password.trim()]).size;
+  return [
+    { label: 'Не менее 8 байт', ok: bytes >= 8 },
+    { label: 'Не более 72 байт', ok: bytes > 0 && bytes <= 72 },
+    { label: 'Заглавная буква', ok: /\p{Lu}/u.test(password) },
+    { label: 'Строчная буква', ok: /\p{Ll}/u.test(password) },
+    { label: 'Спецсимвол, например ! или #', ok: /[\p{P}\p{S}]/u.test(password) },
+  ];
+}
+function RegisterPage() {
   const { register } = useAuth();
-
-  const [username, setUsername] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [policyAcknowledged, setPolicyAcknowledged] = useState(false);
-
-  const validate = (): boolean => {
-    const errors: Record<string, string> = {};
-
-    if (!username.trim()) {
-      errors.username = 'Введите имя пользователя';
-    }
-    if (!email.trim()) {
-      errors.email = 'Введите email';
-    } else if (!EMAIL_REGEX.test(email.trim())) {
-      errors.email = 'Некорректный формат email';
-    }
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      errors.password = `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`;
-    }
-    if (confirmPassword !== password) {
-      errors.confirmPassword = 'Пароли не совпадают';
-    }
-    if (!policyAcknowledged) {
-      errors.policy = 'Подтвердите, что ознакомились с политикой конфиденциальности';
-    }
-
-    setFieldErrors(errors);
-    return Object.keys(errors).length === 0;
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const [values, setValues] = useState(['', '', '']);
+  const [error, setError] = useState('');
+  const [visible, setVisible] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [email, username, password] = values.map((v) => v.trim());
+  const rules = passwordRules(password);
+  const current = steps[step];
+  const last = step === 2;
+  const complete = last && rules.every((rule) => rule.ok);
+  const go = (index: number, message = '') => {
+    setStep(index);
+    setError(message);
+    setVisible(false);
+    navigator.vibrate?.(message ? 30 : 10);
   };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFormError('');
-
-    if (!validate()) {
-      return;
-    }
-
-    setIsSubmitting(true);
+    if (busy) return;
+    if (step === 0 && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email))
+      return go(0, 'Проверьте адрес электронной почты');
+    if (step === 1 && !username) return go(1, 'Введите имя пользователя');
+    if (!last) return go(step + 1);
+    if (!complete) return go(2, 'Пароль соответствует не всем требованиям');
+    if (!accepted) return go(2, 'Подтвердите ознакомление с политикой конфиденциальности');
+    setBusy(true);
+    setError('');
     try {
-      await register({ username, firstName, lastName, email, password });
-      navigate('/dashboard');
+      await register({ email, username, password, firstName: '', lastName: '' });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.code === 'conflict' && err.message.toLowerCase().includes('email')) {
-          setFieldErrors((prev) => ({ ...prev, email: 'Этот email уже занят' }));
-        } else if (err.code === 'conflict' && err.message.toLowerCase().includes('username')) {
-          setFieldErrors((prev) => ({ ...prev, username: 'Это имя пользователя уже занято' }));
-        } else {
-          setFormError(err.message);
-        }
-      } else {
-        setFormError('Не удалось зарегистрироваться. Попробуйте позже.');
-      }
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : 'Не удалось зарегистрироваться. Попробуйте ещё раз.';
+      go(
+        /email|почт/i.test(message) ? 0 : /username|имя пользователя/i.test(message) ? 1 : 2,
+        message,
+      );
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
   };
-
   return (
-    <div className="flex items-center justify-center h-full px-4">
-      <SEOHead
-        title="Регистрация"
-        description="Зарегистрируйтесь в SharedSpace и получите бесплатное облачное хранилище для файлов и совместной работы."
-      />
+    <div className="flex min-h-full items-center justify-center px-4 py-6">
+      <SEOHead title="Регистрация" description="Создайте аккаунт SharedSpace" />
       <Card className="w-full max-w-md">
-        <h2 className="text-xl font-semibold text-theme-primary mb-4 text-center">Регистрация</h2>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-2" noValidate>
-          <div>
-            <input
-              type="text"
-              placeholder="Имя пользователя"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-3 py-2 rounded-theme border border-theme bg-theme-primary text-theme-primary outline-none focus:border-brand"
-            />
-            <AuthFieldError message={fieldErrors.username} />
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
-            <div className="flex-1">
-              <input
-                type="text"
-                placeholder="Имя"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                className="w-full px-3 py-2 rounded-theme border border-theme bg-theme-primary text-theme-primary outline-none focus:border-brand"
-              />
-            </div>
-            <div className="flex-1">
-              <input
-                type="text"
-                placeholder="Фамилия"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                className="w-full px-3 py-2 rounded-theme border border-theme bg-theme-primary text-theme-primary outline-none focus:border-brand"
-              />
-            </div>
-          </div>
-
-          <div>
-            <input
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3 py-2 rounded-theme border border-theme bg-theme-primary text-theme-primary outline-none focus:border-brand"
-            />
-            <AuthFieldError message={fieldErrors.email} />
-          </div>
-
-          <div>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Пароль"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 pr-10 rounded-theme border border-theme bg-theme-primary text-theme-primary outline-none focus:border-brand"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                tabIndex={-1}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-brand transition-colors"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-            <AuthFieldError message={fieldErrors.password} />
-          </div>
-
-          <div>
-            <div className="relative">
-              <input
-                type={showConfirmPassword ? 'text' : 'password'}
-                placeholder="Повторите пароль"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3 py-2 pr-10 rounded-theme border border-theme bg-theme-primary text-theme-primary outline-none focus:border-brand"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                tabIndex={-1}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-brand transition-colors"
-              >
-                {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-            <AuthFieldError message={fieldErrors.confirmPassword} />
-          </div>
-
-          {formError && (
-            <p className="rounded-theme border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
-              {formError}
-            </p>
-          )}
-
-          <div>
-            <label className="flex items-start gap-2 ml-3 text-sm text-theme-secondary cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={policyAcknowledged}
-                onChange={(e) => setPolicyAcknowledged(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-brand cursor-pointer"
-              />
-              <span className="leading-5">
-                Я ознакомился с{' '}
-                <Link
-                  to={PRIVACY_POLICY_PATH}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-brand hover:text-brand-hover underline"
-                >
-                  политикой конфиденциальности
-                </Link>
-              </span>
-            </label>
-            <AuthFieldError message={fieldErrors.policy} reserve={Boolean(fieldErrors.policy)} />
-          </div>
-
-          <Button
-            type="submit"
-            disabled={isSubmitting || !policyAcknowledged}
-            className="mt-1 w-full"
+        <h1 className="mb-6 text-center text-xl font-semibold text-theme-primary">Регистрация</h1>
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <div
+            key={step}
+            className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
           >
-            {isSubmitting ? 'Регистрация...' : 'Зарегистрироваться'}
-          </Button>
+            <label htmlFor={current.name} className="block mb-2 font-medium text-theme-primary">
+              {current.label}
+            </label>
+            <div className="relative">
+              <input
+                autoFocus
+                maxLength={step === 1 ? 50 : undefined}
+                required
+                id={current.name}
+                name={current.name}
+                autoComplete={current.name}
+                type={last && !visible ? 'password' : step === 0 ? 'email' : 'text'}
+                placeholder={current.example}
+                value={values[step]}
+                disabled={busy}
+                onChange={(e) => {
+                  setValues(values.map((v, i) => (i === step ? e.target.value : v)));
+                  setError('');
+                }}
+                aria-invalid={!!error}
+                aria-describedby="hint register-error"
+                className="w-full rounded-theme border border-theme bg-theme-primary py-3 pl-3 pr-12 text-theme-primary focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 aria-invalid:border-danger"
+              />
+              {last && (
+                <button
+                  type="button"
+                  className="absolute right-0 inset-y-0 px-3 text-theme-secondary"
+                  aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
+                  onClick={() => setVisible(!visible)}
+                >
+                  {visible ? <EyeOff size={20} /> : <Eye size={20} />}
+                </button>
+              )}
+            </div>
+            <p id="hint" className="mt-2 text-sm text-theme-secondary">
+              {current.hint}
+            </p>
+          </div>
+          {last && (
+            <>
+              <ul className="space-y-1 text-sm">
+                {rules.map(({ ok, label }) => (
+                  <li key={label} className="flex items-center gap-2 text-theme-secondary">
+                    {ok ? (
+                      <Check size={16} className="text-[var(--success)]" aria-label="Выполнено" />
+                    ) : (
+                      <Circle size={14} aria-label="Не выполнено" />
+                    )}
+                    {label}
+                  </li>
+                ))}
+              </ul>
+              <label className="flex items-start gap-2 text-sm text-theme-secondary">
+                <input
+                  type="checkbox"
+                  className="mt-1 accent-brand"
+                  checked={accepted}
+                  onChange={(e) => {
+                    setAccepted(e.target.checked);
+                    setError('');
+                  }}
+                />
+                <span>
+                  Я ознакомился с{' '}
+                  <Link
+                    className="text-brand underline"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    to={PRIVACY_POLICY_PATH}
+                  >
+                    политикой конфиденциальности
+                  </Link>
+                </span>
+              </label>
+            </>
+          )}
+          <p id="register-error" role="alert" className="empty:hidden text-sm text-danger">
+            {error}
+          </p>
+          <div className="flex gap-2">
+            {step > 0 && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => go(step - 1)}
+              >
+                Назад
+              </Button>
+            )}
+            <Button type="submit" className="flex-1 motion-safe:active:scale-95" disabled={busy}>
+              {busy ? 'Создаём аккаунт…' : last ? 'Зарегистрироваться' : 'Далее'}
+            </Button>
+          </div>
+          <ol aria-label="Ход регистрации" className="flex justify-center items-center">
+            {steps.map(({ label }, i) => {
+              const done = i < step || (i === 2 && complete);
+              return (
+                <li
+                  key={label}
+                  aria-current={i === step ? 'step' : undefined}
+                  className="flex items-center"
+                >
+                  {i > 0 && <span className="w-10 h-px bg-theme-hover" />}
+                  <span
+                    className={
+                      'grid h-6 w-6 place-items-center rounded-full border-2 transition-colors ' +
+                      (done
+                        ? 'bg-[var(--success)] border-[var(--success)] text-white'
+                        : i === step
+                          ? 'border-brand'
+                          : 'border-theme')
+                    }
+                  >
+                    <span className="sr-only">
+                      {label}
+                      {done ? ', выполнено' : ''}
+                    </span>
+                    {done && <Check size={16} />}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
         </form>
-        <p className="mt-4 text-center text-theme-secondary text-sm">
+        <p className="mt-5 text-center text-sm text-theme-secondary">
           Уже есть аккаунт?{' '}
-          <Link to="/login" className="text-brand hover:text-brand-hover font-medium">
+          <Link to="/login" className="text-brand">
             Войти
           </Link>
         </p>
       </Card>
     </div>
   );
-};
-
+}
 export default RegisterPage;

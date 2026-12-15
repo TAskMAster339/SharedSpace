@@ -47,16 +47,16 @@
 /* Тёмная тема */
 .dark {
   /* Фоны */
-  --bg-primary: #0f172a;
-  --bg-secondary: #1e293b;
-  --bg-tertiary: #1a2332;
-  --bg-hover: #2d3a52;
+  --bg-primary: #050608;
+  --bg-secondary: #1b1f21;
+  --bg-tertiary: #1c1c1c;
+  --bg-hover: #393a3b;
   --bg-active: #1e3a5f;
 
   /* Текст */
   --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-secondary: #b7b7b7;
+  --text-muted: #8d8d8d;
   --text-on-brand: #ffffff;
 
   /* Бренд */
@@ -66,12 +66,14 @@
   --brand-dark: #1e3a8a;
 
   /* Границы */
-  --border: #334155;
+  --border: #525252;
   --border-hover: #475569;
   --border-dashed: #334155;
 
   /* Статусы - переопределяем для тёмной темы */
   --danger: #ef4444;
+  --success: #22c55e;
+  --warning: #f59e0b;
   --danger-hover: #f87171;
   --danger-light: #502a2a;
 

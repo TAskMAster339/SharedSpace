@@ -312,7 +312,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                     workspace ? 'lg:block' : 'sm:block',
                   )}
                 >
-                  {firstName} {lastNameInitial}
+                  {firstName || user?.username} {lastNameInitial}
                 </span>
                 <ChevronDown
                   size={16}
