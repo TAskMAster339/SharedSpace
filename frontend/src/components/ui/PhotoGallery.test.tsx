@@ -200,3 +200,18 @@ test('selects photos by touch after a long press', () => {
     jest.useRealTimers();
   }
 });
+
+test.each([
+  [300, 600],
+  [900, 300],
+])('preserves %s by %s in the collage', (width, height) => {
+  render(<PhotoGallery photos={photos.slice(0, 1)} />);
+  const tile = screen.getByRole('button', { name: 'one.png' });
+  const image = within(tile).getByAltText('');
+  Object.defineProperties(image, {
+    naturalWidth: { value: width },
+    naturalHeight: { value: height },
+  });
+  fireEvent.load(image);
+  expect(tile.style.getPropertyValue('--ratio')).toBe(String(width / height));
+});

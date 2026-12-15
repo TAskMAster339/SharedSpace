@@ -91,7 +91,7 @@ func (h *Handler) Remove(w http.ResponseWriter, r *http.Request) error {
 // @Produce json
 // @Param limit query int false "Page size"
 // @Param cursor query string false "Pagination cursor from previous response"
-// @Param purpose query string false "Directory purpose" Enums(general,audio,image)
+// @Param purpose query string false "Directory purpose" Enums(general,audio,image,video)
 // @Success 200 {object} FavoritesListResponse
 // @Failure 401 {object} apperror.Response
 // @Router /api/v1/files/favorites [get]
@@ -112,7 +112,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) error {
 
 	cursor := r.URL.Query().Get("cursor")
 	purpose := r.URL.Query().Get("purpose")
-	if purpose != "" && purpose != "general" && purpose != "audio" && purpose != "image" {
+	if purpose != "" && purpose != "general" && purpose != "audio" && purpose != "image" && purpose != "video" {
 		return apperror.Validation("неизвестный тип директории")
 	}
 

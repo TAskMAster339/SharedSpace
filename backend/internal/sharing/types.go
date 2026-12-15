@@ -44,6 +44,7 @@ type SharedDirectoryWithStatsResponse struct {
 	Purpose          string    `json:"purpose"`
 	MusicDirectoryID *string   `json:"music_directory_id,omitempty"`
 	PhotoDirectoryID *string   `json:"photo_directory_id,omitempty"`
+	VideoDirectoryID *string   `json:"video_directory_id,omitempty"`
 	ID               string    `json:"id"`
 	DirectoryID      string    `json:"directory_id"`
 	Name             string    `json:"name"`
@@ -116,6 +117,7 @@ type sharedDirectoryWithStatsRecord struct {
 	Purpose          string
 	MusicDirectoryID *string
 	PhotoDirectoryID *string
+	VideoDirectoryID *string
 	ID               string
 	DirectoryID      string
 	OwnerID          string

@@ -1,6 +1,7 @@
+import { VideoDock } from './components/VideoDock';
 import React, { lazy, Suspense, useEffect } from 'react';
 import SearchPage from './pages/SearchPage';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 import { startUploadManager, stopUploadManager } from './services/uploadManager';
 import { AudioEngine } from './components/AudioEngine';
@@ -27,7 +28,7 @@ import AudioWorkspacePage from './pages/AudioWorkspacePage';
 import DocumentEditorPage from './pages/DocumentEditorPage';
 import SharedSettingsPage from './pages/SharedSettingsPage';
 import FolderSettingsPage from './pages/FolderSettingsPage';
-import InvitationsPage from './pages/InvitationsPage';
+
 import FavoritesPage from './pages/FavoritesPage';
 import MyLinksPage from './pages/MyLinksPage';
 import TrashPage from './pages/TrashPage';
@@ -39,11 +40,28 @@ import './styles.css';
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
 
 const App: React.FC = () => {
+  const started = React.useRef(false);
   const hydrate = useAuthStore((state) => state.hydrate);
   const isHydrating = useAuthStore((state) => state.isHydrating);
 
   useEffect(() => {
-    hydrate();
+    if (!started.current) {
+      started.current = true;
+      void hydrate();
+    }
+    const verified = (event: StorageEvent) => {
+      const state = useAuthStore.getState();
+      if (
+        event.key === 'verifiedUser' &&
+        event.newValue &&
+        state.user &&
+        !state.isActivated &&
+        event.newValue === state.user.id
+      )
+        void hydrate();
+    };
+    window.addEventListener('storage', verified);
+    return () => window.removeEventListener('storage', verified);
   }, [hydrate]);
 
   useEffect(() => {
@@ -58,6 +76,7 @@ const App: React.FC = () => {
   return (
     <Router>
       <AudioEngine />
+      <VideoDock />
       <Routes>
         <Route
           path="/"
@@ -181,7 +200,7 @@ const App: React.FC = () => {
           <Route path="/shared/:id/settings" element={<SharedSettingsPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/links" element={<MyLinksPage />} />
-          <Route path="/invitations" element={<InvitationsPage />} />
+          <Route path="/invitations" element={<Navigate to="/directories" replace />} />
           <Route path="/trash" element={<TrashPage />} />
         </Route>
 

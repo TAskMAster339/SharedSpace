@@ -32,7 +32,8 @@ const PAGE_LIMIT = 20;
 const FavoritesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab');
-  const purpose = tab === 'music' ? 'audio' : tab === 'photos' ? 'image' : 'general';
+  const purpose =
+    tab === 'video' ? 'video' : tab === 'music' ? 'audio' : tab === 'photos' ? 'image' : 'general';
   const playbackTrack = useAudioPlayback((state) => state.track);
   const playbackActive = useAudioPlayback((state) => state.playing);
   const playbackRequest = useRef<AbortController>();
@@ -40,6 +41,7 @@ const FavoritesPage: React.FC = () => {
 
   const trackPath = (file: FavoriteFile) => {
     const path = `/files/${file.id}`;
+    if (file.mime_type.startsWith('video/')) return path + '?playlist=favorites';
     if (purpose !== 'audio') return path;
     return `${path}?${new URLSearchParams({
       playlist: 'favorites',
@@ -329,11 +331,19 @@ const FavoritesPage: React.FC = () => {
         </button>
         <button
           type="button"
+          aria-pressed={purpose === 'video'}
+          className="rounded-theme border border-theme px-3 py-1.5 text-sm aria-pressed:bg-brand/10 aria-pressed:text-brand"
+          onClick={() => setSearchParams({ tab: 'video' })}
+        >
+          Видео
+        </button>
+        <button
+          type="button"
           aria-pressed={purpose === 'image'}
           className="rounded-theme border border-theme px-3 py-1.5 text-sm aria-pressed:bg-brand/10 aria-pressed:text-brand"
           onClick={() => setSearchParams({ tab: 'photos' })}
         >
-          Избранные картинки
+          Картинки
         </button>
         {purpose === 'audio' && !isLoading && files.length > 0 && (
           <button
@@ -455,7 +465,9 @@ const FavoritesPage: React.FC = () => {
                 <div className="space-y-6">
                   <ItemGroup
                     title={purpose === 'audio' ? 'Избранная музыка' : 'Файлы'}
-                    viewMode={purpose === 'audio' ? 'list' : viewMode}
+                    viewMode={
+                      purpose === 'audio' ? 'list' : purpose === 'video' ? 'grid' : viewMode
+                    }
                     hasMore={hasMore}
                     isLoadingMore={isLoadingMore}
                     sentinelRef={sentinelRef}
@@ -463,8 +475,8 @@ const FavoritesPage: React.FC = () => {
                     {files.map((file) =>
                       wrap(
                         file.id,
-                        purpose === 'audio' ? 'list' : viewMode,
-                        purpose !== 'audio' && viewMode === 'grid' ? (
+                        purpose === 'audio' ? 'list' : purpose === 'video' ? 'grid' : viewMode,
+                        purpose === 'video' || (purpose !== 'audio' && viewMode === 'grid') ? (
                           <FileGridItem
                             showProperties
                             key={file.id}

@@ -12,6 +12,7 @@ interface DirectoryState {
   personalStorageId: string;
   musicDirectoryId?: string;
   photoDirectoryId?: string;
+  videoDirectoryId?: string;
   isLoading: boolean;
   // В каком разделе находится открытая директория: личное хранилище или общая.
   // Определить это по URL нельзя (обе — /directories/<id>), поэтому значение
@@ -43,6 +44,7 @@ export const useDirectoryStore = create<DirectoryState>((set) => ({
         personalStorageId: rootId,
         musicDirectoryId: contents.subdirectories.find((directory) => directory.is_music_root)?.id,
         photoDirectoryId: contents.subdirectories.find((directory) => directory.is_photo_root)?.id,
+        videoDirectoryId: contents.subdirectories.find((directory) => directory.is_video_root)?.id,
         isLoading: false,
       });
     } catch (error) {
@@ -52,6 +54,7 @@ export const useDirectoryStore = create<DirectoryState>((set) => ({
         personalStorageId: 'personal',
         musicDirectoryId: undefined,
         photoDirectoryId: undefined,
+        videoDirectoryId: undefined,
         isLoading: false,
       });
     }
@@ -62,6 +65,7 @@ export const useDirectoryStore = create<DirectoryState>((set) => ({
       personalStorageId: 'personal',
       musicDirectoryId: undefined,
       photoDirectoryId: undefined,
+      videoDirectoryId: undefined,
       isLoading: true,
       directorySorts: {},
     });

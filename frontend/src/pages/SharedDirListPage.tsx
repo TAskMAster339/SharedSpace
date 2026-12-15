@@ -20,6 +20,7 @@ import { ContextMenu } from '../components/ui/ContextMenu';
 import { QuotaIndicator } from '../components/ui/QuotaIndicator';
 import { RenameModal } from '../components/ui/RenameModal';
 import { useToastStore } from '../hooks/useToast';
+import Invitations from '../components/Invitations';
 import SEOHead from '../components/SEOHead';
 import { useSharedDirectoriesStore } from '../store/sharedDirectoriesStore';
 
@@ -198,7 +199,7 @@ const SharedDirListPage: React.FC = () => {
         title="Общие директории"
         description="Совместные пространства для работы с командой."
       />
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-theme-primary mb-1 flex items-center gap-2">
             <Users size={28} className="text-brand shrink-0" />
@@ -224,6 +225,14 @@ const SharedDirListPage: React.FC = () => {
         </Button>
       </div>
 
+      <Invitations
+        onAccepted={() => {
+          if (accessToken) {
+            void loadDirectories(accessToken);
+            void useSharedDirectoriesStore.getState().loadSharedDirectories(accessToken, true);
+          }
+        }}
+      />
       {isLoading ? (
         <p className="text-sm text-theme-muted py-8 text-center">Загрузка...</p>
       ) : error ? (

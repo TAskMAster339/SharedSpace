@@ -1,3 +1,4 @@
+import { useDirectoryQuery } from '../hooks/useDirectorySearch';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { File, Folder, User, Layers, UserPlus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -23,6 +24,15 @@ export const UserSearch: React.FC<{
   const navigate = useNavigate();
   const location = useLocation();
   const [query, setQuery] = useState('');
+  const updateQuery = (value: string) => {
+    setQuery(value);
+    if (mode === 'desktop') useDirectoryQuery.setState({ path: location.pathname, query: value });
+  };
+  useEffect(() => {
+    if (mode !== 'desktop') return;
+    if (location.pathname !== '/search') setQuery('');
+    return () => useDirectoryQuery.setState({ path: '', query: '' });
+  }, [location.pathname, mode]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [invite, setInvite] = useState<InvitableUser | null>(null);
@@ -125,7 +135,7 @@ export const UserSearch: React.FC<{
           inputRef={input}
           onSearch={() => setOpen(true)}
           onChange={(value) => {
-            setQuery(value);
+            updateQuery(value);
             setOpen(true);
             setActive(-1);
           }}
@@ -180,7 +190,7 @@ export const UserSearch: React.FC<{
                     aria-pressed={parsed.type === category.type}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
-                      setQuery(searchWithType(query, category.type));
+                      updateQuery(searchWithType(query, category.type));
                       setActive(-1);
                     }}
                     className={cn(

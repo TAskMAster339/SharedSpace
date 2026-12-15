@@ -17,8 +17,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
   const location = useLocation();
   const openStorage = useStorageUsageStore((s) => s.open);
   const currentPath = location.pathname;
+  const rootId = useDirectoryStore((s) => s.personalStorageId);
   const musicDirectoryId = useDirectoryStore((s) => s.musicDirectoryId);
   const photoDirectoryId = useDirectoryStore((s) => s.photoDirectoryId);
+  const videoDirectoryId = useDirectoryStore((s) => s.videoDirectoryId);
   const currentSection = useDirectoryStore((s) => s.currentSection);
   const { menuItems, storageUsed, storageQuota, shareLinksUsed, shareLinksQuota, isLoading } =
     useSidebarMenu();
@@ -54,9 +56,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
               const personal = item.path.startsWith('/directories/');
               const musicPath = musicDirectoryId ? `/directories/${musicDirectoryId}` : undefined;
               const photoPath = photoDirectoryId ? `/directories/${photoDirectoryId}` : undefined;
+              const videoPath = videoDirectoryId ? `/directories/${videoDirectoryId}` : undefined;
               const isActive =
                 currentPath === item.path ||
-                (personal && (currentPath === musicPath || currentPath === photoPath)) ||
+                (personal &&
+                  (currentPath === musicPath ||
+                    currentPath === photoPath ||
+                    currentPath === videoPath)) ||
                 isSidebarItemActive(item.path, currentPath, currentSection);
               const showStorageChildren = personal && !collapsed && isActive;
               return (
@@ -113,16 +119,44 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                     >
                       <ul className="min-h-0 overflow-hidden pl-7 pr-1 text-sm">
                         {[
-                          { path: item.path, label: 'Корень', Icon: FolderRoot },
-                          { path: musicPath, label: 'Музыка', Icon: AudioLines },
-                          { label: 'Видео', Icon: Film },
-                          { path: photoPath, label: 'Картинки', Icon: Images },
-                        ].map(({ path, label, Icon }) =>
+                          {
+                            path: item.path,
+                            target: rootId,
+                            purpose: 'general',
+                            label: 'Корень',
+                            Icon: FolderRoot,
+                          },
+                          {
+                            path: musicPath,
+                            target: musicDirectoryId,
+                            purpose: 'audio',
+                            label: 'Музыка',
+                            Icon: AudioLines,
+                          },
+                          {
+                            path: videoPath,
+                            target: videoDirectoryId,
+                            purpose: 'video',
+                            label: 'Видео',
+                            Icon: Film,
+                          },
+                          {
+                            path: photoPath,
+                            target: photoDirectoryId,
+                            purpose: 'image',
+                            label: 'Картинки',
+                            Icon: Images,
+                          },
+                        ].map(({ path, label, Icon, target, purpose }) =>
                           path ? (
                             <li key={label}>
                               <Link
                                 draggable={false}
                                 to={path}
+                                data-explorer-drop={
+                                  currentPath !== path && target !== 'personal' ? target : undefined
+                                }
+                                data-drop-purpose={purpose}
                                 aria-current={currentPath === path ? 'page' : undefined}
                                 className={cn(
                                   'group flex min-h-9 items-center gap-2 rounded-theme px-3 hover:bg-theme-hover',
@@ -136,15 +170,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                                 />
                                 {label}
                               </Link>
-                            </li>
-                          ) : label === 'Видео' ? (
-                            <li
-                              key={label}
-                              className="flex min-h-9 items-center gap-2 px-3 text-theme-muted"
-                            >
-                              <Icon size={16} aria-hidden="true" />
-                              {label}
-                              <span className="ml-auto text-xs">Скоро</span>
                             </li>
                           ) : null,
                         )}

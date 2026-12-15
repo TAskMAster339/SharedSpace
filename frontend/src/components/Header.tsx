@@ -19,7 +19,7 @@ import { UserSearch } from './UserSearch';
 import { Avatar } from './ui/Avatar';
 import { cn } from '../utils/cn';
 
-const logo = '/logo-mark.png';
+import { BrandLink } from './BrandLink';
 
 interface WorkspaceHeader {
   nearLogo: React.ReactNode;
@@ -57,7 +57,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
   const [adminToken, setAdminToken] = useState<string>();
   const navigate = useNavigate();
   const location = useLocation();
-  const isOnLandingPage = location.pathname === '/';
+  const home = isAuthenticated ? '/dashboard' : '/';
   const sidebarLabel = sidebar?.collapsed ? 'Развернуть боковое меню' : 'Свернуть боковое меню';
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -111,7 +111,11 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
   useEffect(() => {
     if (!isAuthenticated) return;
     const shortcut = (event: KeyboardEvent) => {
-      if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f')
+      if (
+        (!event.ctrlKey && !event.metaKey) ||
+        event.altKey ||
+        (event.code !== 'KeyF' && !['f', 'а'].includes(event.key.toLowerCase()))
+      )
         return;
       if ((event.target as HTMLElement)?.closest?.('[role="dialog"], [contenteditable="true"]'))
         return;
@@ -119,8 +123,8 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
       if (window.innerWidth < 768) setMobileSearchOpen(true);
       else window.dispatchEvent(new CustomEvent('sharedspace:focus-search', { detail: 'desktop' }));
     };
-    window.addEventListener('keydown', shortcut);
-    return () => window.removeEventListener('keydown', shortcut);
+    window.addEventListener('keydown', shortcut, true);
+    return () => window.removeEventListener('keydown', shortcut, true);
   }, [isAuthenticated]);
   useEffect(() => {
     if (!mobileSearchOpen) return;
@@ -168,15 +172,24 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
     const el = document.getElementById(id);
     if (el) {
       e.preventDefault();
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.scrollIntoView({
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+        block: 'start',
+      });
     }
   };
 
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 flex h-[var(--app-header-height)] w-full shrink-0 items-center justify-between border-b border-theme bg-theme-secondary sm:px-6',
-        workspace ? 'gap-2 px-2' : 'px-4',
+        'sticky top-0 z-50 flex h-[var(--app-header-height)] w-full shrink-0 items-center justify-between border-b border-theme bg-theme-secondary',
+        workspace
+          ? 'gap-2 px-2 sm:px-6'
+          : isAuthenticated
+            ? 'px-4 sm:px-6'
+            : 'guest-frame guest-header',
       )}
     >
       <div
@@ -185,45 +198,11 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
           workspace || sidebar ? 'lg:gap-4' : 'sm:gap-8',
         )}
       >
-        {isOnLandingPage ? (
-          <div className="flex items-center gap-2 shrink-0">
-            <img
-              draggable={false}
-              src={logo}
-              alt="SharedSpace"
-              className="w-8 h-8 rounded-theme shadow-theme-card"
-            />
-            <span className="text-xl font-semibold tracking-tight hidden sm:inline">
-              <span className="text-brand-dark dark:text-brand">Shared</span>
-              <span className="text-brand">Space</span>
-            </span>
-          </div>
-        ) : (
-          <Link
-            draggable={false}
-            to={isAuthenticated ? '/dashboard' : '/'}
-            onClick={(event) => navigateFromHeader(event, isAuthenticated ? '/dashboard' : '/')}
-            aria-label="SharedSpace"
-            className="flex shrink-0 cursor-pointer items-center gap-2"
-          >
-            <img
-              draggable={false}
-              src={logo}
-              alt=""
-              className="size-8 rounded-theme shadow-theme-card"
-            />
-            <span
-              className={cn(
-                'hidden font-semibold tracking-tight',
-                workspace ? 'min-[390px]:inline sm:text-xl' : 'text-xl sm:inline',
-              )}
-            >
-              <span className="text-brand-dark dark:text-brand">Shared</span>
-              <span className="text-brand">Space</span>
-            </span>
-          </Link>
-        )}
-
+        <BrandLink
+          to={home}
+          size={workspace ? 'editor' : 'header'}
+          onClick={(event) => navigateFromHeader(event, home)}
+        />
         {sidebar && (
           <button
             type="button"
@@ -244,7 +223,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
         {workspace?.nearLogo}
 
         {!isAuthenticated && (
-          <nav className="hidden md:flex items-center gap-6">
+          <nav className="hidden lg:flex items-center gap-6">
             <Link
               draggable={false}
               to="/#features"
@@ -259,7 +238,14 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
               onClick={scrollToSection('how-it-works')}
               className="text-sm font-medium text-theme-secondary hover:text-theme-primary transition-colors"
             >
-              Как это работает
+              Как начать
+            </Link>
+            <Link
+              to="/#faq"
+              onClick={scrollToSection('faq')}
+              className="text-sm font-medium text-theme-secondary hover:text-theme-primary"
+            >
+              Вопросы
             </Link>
           </nav>
         )}
@@ -312,7 +298,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                     workspace ? 'lg:block' : 'sm:block',
                   )}
                 >
-                  {firstName} {lastNameInitial}
+                  {firstName || user?.username} {lastNameInitial}
                 </span>
                 <ChevronDown
                   size={16}
@@ -392,21 +378,23 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
           )}
         </>
       ) : (
-        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-4 shrink-0">
           <HeaderThemeButton />
           <Link
             draggable={false}
             to="/login"
-            className="text-sm font-medium text-theme-secondary hover:text-theme-primary px-3 sm:px-4 py-2 rounded-theme transition-colors whitespace-nowrap"
+            aria-current={location.pathname === '/login' ? 'page' : undefined}
+            className="text-sm font-medium text-theme-secondary hover:text-theme-primary px-2 sm:px-4 py-2 rounded-theme transition-colors whitespace-nowrap"
           >
             Войти
           </Link>
           <Link
             draggable={false}
             to="/register"
-            className="text-sm font-medium text-theme-on-brand bg-brand hover:bg-brand-hover px-3 sm:px-4 py-2 rounded-theme transition-colors whitespace-nowrap"
+            aria-current={location.pathname === '/register' ? 'page' : undefined}
+            className="text-sm font-medium text-theme-on-brand bg-brand hover:bg-brand-hover px-2 sm:px-4 py-2 rounded-theme transition-colors whitespace-nowrap"
           >
-            Зарегистрироваться
+            Регистрация
           </Link>
         </div>
       )}

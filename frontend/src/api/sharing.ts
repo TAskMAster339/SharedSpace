@@ -9,8 +9,9 @@ export interface SharedDirectoryWithStats {
   owner_id: string;
   role: string;
   music_directory_id?: string;
+  video_directory_id?: string;
   photo_directory_id?: string;
-  purpose?: 'general' | 'audio' | 'image';
+  purpose?: 'general' | 'audio' | 'image' | 'video';
   member_count: number;
   file_count: number;
   member_usernames: string[];
@@ -186,6 +187,16 @@ export function createSharedPhotoDirectory(
   sharedDirectoryId: string,
 ): Promise<{ id: string; name: string }> {
   return apiRequest(`/shared-directories/${sharedDirectoryId}/photos`, {
+    method: 'POST',
+    token,
+  });
+}
+
+export function createSharedVideoDirectory(
+  token: string,
+  sharedDirectoryId: string,
+): Promise<{ id: string; name: string }> {
+  return apiRequest(`/shared-directories/${sharedDirectoryId}/video`, {
     method: 'POST',
     token,
   });

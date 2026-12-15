@@ -39,6 +39,13 @@ func TestProbeAudio(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer input.Close()
+			video, err := probeMedia(context.Background(), input, true)
+			if (test.ext == "mp4") != (err == nil && video.MIME == "video/mp4") || (test.ext != "mp4" && err == nil) {
+				t.Fatalf("video check %s: %v", video.MIME, err)
+			}
+			if _, err = input.Seek(0, 0); err != nil {
+				t.Fatal(err)
+			}
 			info, err := probeAudio(context.Background(), input)
 			if info.MIME != test.mime || (err == nil) != (test.mime != "") {
 				t.Fatalf("got MIME %q and error %v, want MIME %q", info.MIME, err, test.mime)

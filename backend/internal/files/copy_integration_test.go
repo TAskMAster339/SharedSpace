@@ -177,6 +177,33 @@ func TestCopyToPersonalStorageIntegration(t *testing.T) {
 		t.Fatalf("copy not independent: %+v", saved)
 	}
 
+	for _, purpose := range []string{"audio", "image", "video"} {
+		var mediaID string
+		mustDocument(t, pool.QueryRow(ctx, `
+			INSERT INTO directories(name, owner_id, parent_id, purpose)
+			VALUES ($1, $2, $3, $4) RETURNING id
+		`, purpose, owner, source, purpose).Scan(&mediaID))
+		mediaToken := uuid.NewString()
+		_, err = pool.Exec(ctx, `
+			INSERT INTO share_links(directory_id, token, access_type, created_by)
+			VALUES ($1, $2, 'public', $3)
+		`, mediaID, mediaToken, owner)
+		mustDocument(t, err)
+		for _, request := range []CopyRequest{{ShareToken: mediaToken}, {ShareToken: folderToken, DirectoryID: mediaID}} {
+			mediaCopy, err := service.Copy(ctx, recipient, request, "secret")
+			mustDocument(t, err)
+			var correct bool
+			mustDocument(t, pool.QueryRow(ctx, `
+				SELECT p.parent_id = $2 AND p.owner_id = $3 AND p.purpose = $4
+					AND d.purpose = p.purpose AND (p.is_music_root OR p.is_video_root OR p.is_photo_root)
+				FROM directories d JOIN directories p ON p.id = d.parent_id
+				WHERE d.id = $1
+			`, mediaCopy.ID, root, recipient, purpose).Scan(&correct))
+			if !correct {
+				t.Fatalf("wrong destination for %s", purpose)
+			}
+		}
+	}
 	share := sharelinks.NewService(pool, sharelinks.NewRepository(), store, checker)
 	body, err := share.OpenCardImage(ctx, fileToken)
 	mustDocument(t, err)

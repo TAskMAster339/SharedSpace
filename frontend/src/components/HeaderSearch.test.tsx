@@ -2,9 +2,12 @@ import React from 'react';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Header } from './Header';
+import { Footer } from './Footer';
+let mockAuthenticated = true;
 const mockLocation = { pathname: '/dashboard', search: '' };
 beforeEach(() => {
   mockLocation.pathname = '/dashboard';
+  mockAuthenticated = true;
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
 });
 jest.mock(
@@ -12,15 +15,21 @@ jest.mock(
   () => ({
     useNavigate: () => jest.fn(),
     useLocation: () => mockLocation,
-    Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
-      <a href={to}>{children}</a>
+    Link: ({
+      to,
+      children,
+      ...rest
+    }: { to: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+      <a href={to} {...rest}>
+        {children}
+      </a>
     ),
   }),
   { virtual: true },
 );
 jest.mock('../hooks/useAuth', () => ({
   useAuth: () => ({
-    isAuthenticated: true,
+    isAuthenticated: mockAuthenticated,
     user: { username: 'tester' },
     firstName: 'Test',
     lastName: 'User',
@@ -44,13 +53,14 @@ jest.mock('./UserSearch', () => ({
     />
   ),
 }));
-test('Ctrl+F focuses desktop search through the shared focus event', () => {
+test.each(['f', 'а'])('Ctrl+F focuses desktop search with key %s', (key) => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
   const focus = jest.fn();
   window.addEventListener('sharedspace:focus-search', focus);
   render(<Header />);
   const event = new KeyboardEvent('keydown', {
-    key: 'f',
+    key,
+    code: 'KeyF',
     ctrlKey: true,
     cancelable: true,
     bubbles: true,
@@ -118,4 +128,42 @@ test('navigation dismisses mobile search', () => {
   mockLocation.pathname = '/search';
   view.rerender(<Header />);
   expect(screen.queryByRole('textbox', { name: 'Мобильный поиск' })).not.toBeInTheDocument();
+});
+
+test.each(['/', '/login', '/register', '/forgot-password', '/privacy'])(
+  'guest navigation stays consistent on %s',
+  (pathname) => {
+    mockAuthenticated = false;
+    mockLocation.pathname = pathname;
+    render(
+      <>
+        <Header />
+        <Footer authenticated={false} hasMobilePlayer={false} />
+      </>,
+    );
+    expect(screen.getByRole('banner')).toHaveClass('guest-frame');
+    expect(screen.getByRole('contentinfo')).toHaveClass('guest-frame');
+    expect(screen.getByRole('link', { name: 'Регистрация' })).toHaveAttribute('href', '/register');
+    expect(screen.getByRole('link', { name: 'Войти' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Вопросы' })).toHaveAttribute('href', '/#faq');
+    expect(screen.getByRole('link', { name: 'Политика конфиденциальности' })).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
+    const logos = screen.getAllByRole('link', { name: 'SharedSpace' });
+    expect(logos).toHaveLength(2);
+    logos.forEach((link) => expect(link).toHaveAttribute('href', '/'));
+  },
+);
+test('workspace keeps search and footer clearance for the mobile player', () => {
+  render(
+    <>
+      <Header />
+      <Footer authenticated hasMobilePlayer />
+    </>,
+  );
+  expect(screen.getByRole('banner')).not.toHaveClass('guest-frame');
+  expect(screen.getByRole('textbox', { name: 'Поиск ПК' })).toBeInTheDocument();
+  expect(screen.getByRole('contentinfo')).not.toHaveClass('guest-frame');
+  expect(screen.queryByRole('link', { name: 'Регистрация' })).not.toBeInTheDocument();
 });

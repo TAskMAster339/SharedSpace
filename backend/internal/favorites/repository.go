@@ -52,7 +52,7 @@ func (r *Repository) FindAllByUserID(ctx context.Context, db dbTX, userID string
 		JOIN directories d ON d.id = f.directory_id
 		WHERE fav.user_id = $1 AND f.deleted_at IS NULL
 		  AND ($2 = '' OR (d.deleted_at IS NULL AND (d.purpose = $2
-              OR ($2 = 'image' AND f.mime_type LIKE 'image/%')
+              OR ($2 = 'video' AND f.mime_type LIKE 'video/%') OR ($2 = 'image' AND f.mime_type LIKE 'image/%')
               OR ($2 = 'general' AND d.purpose = 'image'))))
 		ORDER BY fav.created_at DESC, fav.file_id DESC`
 	args := []any{userID, requestedPurpose(purpose)}
@@ -100,7 +100,7 @@ func (r *Repository) FindAllByUserIDAfterCursor(ctx context.Context, db dbTX, us
 		WHERE fav.user_id = $1 AND f.deleted_at IS NULL
 		  AND (fav.created_at, fav.file_id) < ($2, $3)
 		  AND ($5 = '' OR (d.deleted_at IS NULL AND (d.purpose = $5
-              OR ($5 = 'image' AND f.mime_type LIKE 'image/%')
+              OR ($5 = 'video' AND f.mime_type LIKE 'video/%') OR ($5 = 'image' AND f.mime_type LIKE 'image/%')
               OR ($5 = 'general' AND d.purpose = 'image'))))
 		ORDER BY fav.created_at DESC, fav.file_id DESC
 		LIMIT $4

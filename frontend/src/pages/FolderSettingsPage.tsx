@@ -44,13 +44,15 @@ const FolderSettingsPage: React.FC = () => {
         getDirectoryPath(accessToken, directoryId),
       ]);
 
-      if (dir.type === 'root' || dir.is_music_root || dir.is_photo_root) {
+      if (dir.type === 'root' || dir.is_music_root || dir.is_photo_root || dir.is_video_root) {
         setError(
           dir.is_music_root
             ? 'Настройки системной папки «Музыка» недоступны.'
-            : dir.is_photo_root
-              ? 'Настройки системной фото-папки недоступны.'
-              : 'Настройки личного хранилища недоступны.',
+            : dir.is_video_root
+              ? 'Настройки системной папки «Видео» недоступны.'
+              : dir.is_photo_root
+                ? 'Настройки системной фото-папки недоступны.'
+                : 'Настройки личного хранилища недоступны.',
         );
         return;
       }

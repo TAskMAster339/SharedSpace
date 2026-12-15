@@ -1,4 +1,6 @@
 import React from 'react';
+import playIcon from '../../assets/video/play.svg';
+import menuIcon from '../../assets/video/more.svg';
 import { Link } from 'react-router-dom';
 import { FilePreview } from './FilePreview';
 import { GridItemCaption } from './GridItemCaption';
@@ -16,6 +18,8 @@ interface FileGridItemProps {
   type: FileIconType | string;
   to: string;
   className?: string;
+  videoDate?: string;
+  videoSrc?: string;
   coverUrl?: string;
   isFavorite?: boolean;
   hasShareLinks?: boolean;
@@ -39,6 +43,8 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
   type,
   to,
   className,
+  videoDate,
+  videoSrc,
   coverUrl,
   isFavorite = false,
   hasShareLinks = false,
@@ -57,7 +63,12 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
   const menu = useGridItemMenu(onContextMenu && ((event) => onContextMenu(event, id)));
 
   return (
-    <div className={cn('flex min-w-0 flex-col items-center pb-2', className)}>
+    <div
+      className={cn(
+        videoDate ? 'video-tile' : 'flex min-w-0 flex-col items-center pb-2',
+        className,
+      )}
+    >
       <Link
         to={to}
         aria-label={name}
@@ -77,7 +88,7 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
         {...menu.handlers}
         className="file-item-link item-grid-preview cursor-pointer p-3 [-webkit-touch-callout:none]"
       >
-        {coverUrl ? (
+        {coverUrl && !videoDate ? (
           <img
             src={coverUrl}
             alt=""
@@ -86,6 +97,8 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
           />
         ) : (
           <FilePreview
+            tile={!!videoDate}
+            videoSrc={videoSrc}
             fileId={id}
             type={type}
             size={64}
@@ -93,12 +106,38 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
             className="file-item-icon transition-colors"
           />
         )}
-        <ItemStatusBadges grid favorite={isFavorite} shared={hasShareLinks} />
+        {videoDate && (
+          <>
+            <span className="absolute inset-0 bg-[linear-gradient(180deg,transparent_22%,rgba(0,0,0,0.75)_100%)]" />
+            <img alt="" src={playIcon} className="absolute drop-shadow" />
+            <span className="absolute bottom-2 left-3 right-3 text-white">
+              <span className="block truncate text-sm font-medium" title={name}>
+                {name}
+              </span>
+              <span className="block pr-12 text-xs text-white/80">
+                {new Date(videoDate).toLocaleDateString('ru-RU')}
+              </span>
+            </span>
+          </>
+        )}
+        <ItemStatusBadges
+          className={videoDate ? 'mr-8' : undefined}
+          grid
+          favorite={isFavorite}
+          shared={hasShareLinks}
+        />
       </Link>
-      <GridItemCaption name={name} size={size} />
+      {!videoDate && <GridItemCaption name={name} size={size} />}
 
-      <div className="flex items-center justify-center">
+      <div
+        className={
+          videoDate
+            ? 'absolute right-1 top-1 z-10 rounded-theme bg-black/30'
+            : 'flex items-center justify-center'
+        }
+      >
         <ItemActionsMenu
+          triggerImage={videoDate ? menuIcon : undefined}
           documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
           properties={showProperties ? { kind: 'file', id } : undefined}
           isFavorite={isFavorite}

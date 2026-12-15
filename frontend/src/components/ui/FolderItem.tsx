@@ -1,7 +1,7 @@
 import { directoryColumns, DirectoryRowMetadata, RowDates } from './DirectorySort';
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Folder, Images, ListMusic, AudioLines } from 'lucide-react';
+import { Folder, Film, Images, ListMusic, AudioLines } from 'lucide-react';
 import { ItemStatusBadges } from './ItemStatusBadges';
 import { ItemActionsMenu } from './ItemActionsMenu';
 import { formatFileSize } from '../../utils/format';
@@ -17,6 +17,7 @@ interface FolderItemProps {
   description?: string;
   coverUrl?: string;
   isPlaylist?: boolean;
+  isVideoFolder?: boolean;
   isPhotoFolder?: boolean;
   isMusicRoot?: boolean;
   hasShareLinks?: boolean;
@@ -42,6 +43,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
   description,
   coverUrl,
   isPlaylist = false,
+  isVideoFolder = false,
   isPhotoFolder = false,
   isMusicRoot = false,
   hasShareLinks = false,
@@ -56,13 +58,15 @@ export const FolderItem: React.FC<FolderItemProps> = ({
   onDrop,
   onDragStart,
 }) => {
-  const FolderIcon = isMusicRoot
-    ? AudioLines
-    : isPlaylist
-      ? ListMusic
-      : isPhotoFolder
-        ? Images
-        : Folder;
+  const FolderIcon = isVideoFolder
+    ? Film
+    : isMusicRoot
+      ? AudioLines
+      : isPlaylist
+        ? ListMusic
+        : isPhotoFolder
+          ? Images
+          : Folder;
   const [isDragOver, setIsDragOver] = useState(false);
   const dragCounter = useRef(0);
   const [contextMenuOpen, setContextMenuOpen] = useState<{ x: number; y: number } | null>(null);

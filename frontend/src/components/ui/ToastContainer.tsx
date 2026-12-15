@@ -19,6 +19,12 @@ type ToastPopover = HTMLDivElement & {
 };
 
 export const ToastContainer: React.FC = () => {
+  const [fullscreen, setFullscreen] = React.useState(document.fullscreenElement);
+  React.useEffect(() => {
+    const update = () => setFullscreen(document.fullscreenElement);
+    document.addEventListener('fullscreenchange', update);
+    return () => document.removeEventListener('fullscreenchange', update);
+  }, []);
   const dialog = useToastStore((state) => state.dialogLayers[state.dialogLayers.length - 1]);
   const toasts = useToastStore((state) => state.toasts);
   const onRemove = useToastStore((state) => state.removeToast);
@@ -32,7 +38,7 @@ export const ToastContainer: React.FC = () => {
     if (!element || !supportsPopover) return;
     if (shown && !element.matches(':popover-open')) element.showPopover();
     if (!shown && element.matches(':popover-open')) element.hidePopover();
-  }, [shown, supportsPopover, dialog]);
+  }, [shown, supportsPopover, dialog, fullscreen]);
 
   React.useLayoutEffect(() => {
     const element = stack.current;
@@ -54,7 +60,7 @@ export const ToastContainer: React.FC = () => {
       window.removeEventListener('resize', update);
       useToastStore.getState().setToastDesktopTopOffsetPx(0);
     };
-  }, [shown, dialog]);
+  }, [shown, dialog, fullscreen]);
 
   React.useLayoutEffect(() => {
     const element = stack.current;
@@ -124,7 +130,7 @@ export const ToastContainer: React.FC = () => {
       element.style.removeProperty('--toast-left');
       element.style.removeProperty('--toast-right');
     };
-  }, [shown, dialog]);
+  }, [shown, dialog, fullscreen]);
 
   const content = (
     <>
@@ -155,5 +161,6 @@ export const ToastContainer: React.FC = () => {
       </div>
     </>
   );
-  return dialog ? createPortal(content, dialog) : content;
+  const target = dialog || fullscreen;
+  return target ? createPortal(content, target) : content;
 };

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Folder, Images, ListMusic, AudioLines } from 'lucide-react';
+import { Folder, Film, Images, ListMusic, AudioLines } from 'lucide-react';
 import { GridItemCaption } from './GridItemCaption';
 import { ItemStatusBadges } from './ItemStatusBadges';
 import { useGridItemMenu } from './useGridItemMenu';
@@ -15,6 +15,8 @@ interface FolderGridItemProps {
   to: string;
   className?: string;
   coverUrl?: string;
+  videoDate?: string;
+  videoCount?: number;
   isPlaylist?: boolean;
   isPhotoFolder?: boolean;
   isMusicRoot?: boolean;
@@ -38,6 +40,8 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
   to,
   className,
   coverUrl,
+  videoDate,
+  videoCount,
   isPlaylist = false,
   isPhotoFolder = false,
   isMusicRoot = false,
@@ -53,13 +57,16 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
   onDrop,
   onDragStart,
 }) => {
-  const FolderIcon = isMusicRoot
-    ? AudioLines
-    : isPlaylist
-      ? ListMusic
-      : isPhotoFolder
-        ? Images
-        : Folder;
+  const FolderIcon =
+    videoCount !== undefined
+      ? Film
+      : isMusicRoot
+        ? AudioLines
+        : isPlaylist
+          ? ListMusic
+          : isPhotoFolder
+            ? Images
+            : Folder;
   const [isDragOver, setIsDragOver] = useState(false);
   const dragCounter = useRef(0);
   const menu = useGridItemMenu(onContextMenu && ((event) => onContextMenu(event, id)));
@@ -101,7 +108,12 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
   };
 
   return (
-    <div className={cn('flex min-w-0 flex-col items-center pb-2', className)}>
+    <div
+      className={cn(
+        videoDate ? 'video-folder' : 'flex min-w-0 flex-col items-center pb-2',
+        className,
+      )}
+    >
       <Link
         to={to}
         aria-label={name}
@@ -128,7 +140,23 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
           isDragOver && '!border-brand !bg-brand/20 !shadow-lg !ring-2 !ring-brand/40',
         )}
       >
-        {coverUrl ? (
+        {videoDate ? (
+          <>
+            <span className="flex w-full justify-between items-start gap-2">
+              <Film size={40} className="shrink-0 text-brand" />
+              <span className="text-right text-xs text-theme-muted">
+                Последнее изменение: {new Date(videoDate).toLocaleDateString('ru-RU')}
+              </span>
+            </span>
+            <span className="line-clamp-2 w-full text-xl font-semibold text-theme-primary [overflow-wrap:anywhere]">
+              {name}
+            </span>
+            <span className="mt-auto text-sm text-theme-muted">
+              {videoCount !== undefined ? videoCount + ' видео · ' : ''}
+              {sizeBytes !== undefined ? formatFileSize(sizeBytes) : ''}
+            </span>
+          </>
+        ) : coverUrl ? (
           <img
             src={coverUrl}
             alt=""
@@ -138,12 +166,23 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
         ) : (
           <FolderIcon size={64} strokeWidth={1.5} className="text-brand" />
         )}
-        <ItemStatusBadges grid shared={hasShareLinks} />
+        <ItemStatusBadges
+          grid
+          shared={hasShareLinks}
+          className={videoDate ? '!top-auto !left-auto bottom-4 right-4' : undefined}
+        />
       </Link>
-      <GridItemCaption
-        name={name}
-        size={sizeBytes === undefined ? '—' : formatFileSize(sizeBytes)}
-      />
+      {!videoDate && (
+        <GridItemCaption
+          name={name}
+          size={
+            sizeBytes === undefined
+              ? '—'
+              : (videoCount === undefined ? '' : videoCount + ' видео · ') +
+                formatFileSize(sizeBytes)
+          }
+        />
+      )}
 
       <ItemActionsMenu
         properties={showProperties ? { kind: 'directory', id } : undefined}

@@ -1,7 +1,7 @@
 import React from 'react';
 import '@testing-library/jest-dom';
 import * as playback from '../../store/audioPlaybackStore';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { AudioPreview } from './AudioPreview';
 
 const initialState = playback.useAudioPlayback.getState();
@@ -76,7 +76,8 @@ test('plays ordinary audio only in the file preview and pauses on exit', () => {
   expect(pause).toHaveBeenCalledTimes(1);
 });
 
-test('restarts the fullscreen cover controls when the cover is pressed', () => {
+test('reveals idle controls on movement and click without replacing buttons', () => {
+  jest.useFakeTimers();
   render(<AudioPreview name="Трек" fullScreen onCollapse={jest.fn()} />);
 
   const getReturnButton = () =>
@@ -85,6 +86,15 @@ test('restarts the fullscreen cover controls when the cover is pressed', () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Показать кнопки на обложке' }));
 
-  expect(firstAppearance).not.toBeInTheDocument();
+  expect(firstAppearance).toBe(getReturnButton());
+  const controls = screen.getByRole('group', { name: 'Действия на обложке' });
+  act(() => jest.advanceTimersByTime(3100));
+  expect(controls).toHaveAttribute('data-idle', 'true');
+  fireEvent.pointerMove(window, { pointerType: 'mouse' });
+  expect(controls).toHaveAttribute('data-idle', 'false');
+  act(() => jest.advanceTimersByTime(3100));
+  fireEvent.click(screen.getByRole('button', { name: 'Показать кнопки на обложке' }));
+  expect(controls).toHaveAttribute('data-idle', 'false');
+  jest.useRealTimers();
   expect(getReturnButton()).toBeInTheDocument();
 });

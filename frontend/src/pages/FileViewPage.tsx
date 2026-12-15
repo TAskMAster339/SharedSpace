@@ -1,3 +1,6 @@
+import { ItemActionsMenu } from '../components/ui/ItemActionsMenu';
+import { useVideoPlaylist } from '../hooks/useVideoPlaylist';
+import { VideoWatch } from '../components/VideoWatch';
 import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { PhotoViewer } from '../components/ui/PhotoGallery';
 import React, { useEffect, useState, useCallback, useId, useRef } from 'react';
@@ -148,6 +151,17 @@ const FileViewPage: React.FC = () => {
   const [expandedPhotoId, setExpandedPhotoId] = useState<string>();
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [directory, setDirectory] = useState<Directory | null>(null);
+  const [revision, refreshQueue] = useState(0);
+  const clips = useVideoPlaylist(
+    isFavoritesPlaylist && file?.mime_type.startsWith('video/')
+      ? 'favorites'
+      : directory?.purpose === 'video' && file?.directory_id === directory.id
+        ? directory.id
+        : undefined,
+    id,
+    accessToken,
+    revision,
+  );
   const [ownerUsername, setOwnerUsername] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -305,6 +319,7 @@ const FileViewPage: React.FC = () => {
 
       // Используем fetch для получения файла с правильным именем
       const response = await fetch(content.url);
+      if (!response.ok) throw new Error();
       const blob = await response.blob();
 
       const link = document.createElement('a');
@@ -312,6 +327,7 @@ const FileViewPage: React.FC = () => {
       link.download = file.filename;
       document.body.appendChild(link);
       link.click();
+      showToast('Скачивание началось', 'success');
       document.body.removeChild(link);
 
       setTimeout(() => URL.revokeObjectURL(link.href), 100);
@@ -321,20 +337,25 @@ const FileViewPage: React.FC = () => {
         const content = await getFileContentUrl(accessToken, id);
         window.open(content.url, '_blank');
       } catch (e) {
-        console.error('Ошибка при fallback скачивании:', e);
+        showToast('Не удалось скачать файл', 'error');
       }
     }
-  }, [accessToken, id, file]);
+  }, [accessToken, id, file, showToast]);
 
   const handleToggleFavorite = useCallback(() => {
     if (file) {
-      toggleFavorite(file.id);
+      void toggleFavorite(file.id)
+        .then((added) => {
+          showToast(added ? 'Добавлено в избранное' : 'Удалено из избранного', 'success');
+          refreshQueue((v) => v + 1);
+        })
+        .catch(() => showToast('Не удалось изменить избранное', 'error'));
     }
-  }, [file, toggleFavorite]);
+  }, [file, toggleFavorite, showToast]);
 
   const handleGoBack = useCallback(() => {
     if (isFavoritesPlaylist) {
-      navigate('/favorites?tab=music');
+      navigate(previewType === 'video' ? '/favorites?tab=video' : '/favorites?tab=music');
       return;
     }
     if (directory) {
@@ -347,7 +368,7 @@ const FileViewPage: React.FC = () => {
     } else {
       navigate(-1);
     }
-  }, [directory, isFavoritesPlaylist, navigate]);
+  }, [directory, isFavoritesPlaylist, navigate, previewType]);
 
   const handleDeleteFile = useCallback(async () => {
     if (!accessToken || !id) return;
@@ -467,26 +488,6 @@ const FileViewPage: React.FC = () => {
               <div className="flex flex-col items-center gap-4 py-12 text-theme-muted">
                 <Image size={48} />
                 <p>Загрузка изображения...</p>
-              </div>
-            )}
-          </div>
-        );
-
-      case 'video':
-        return (
-          <div className="bg-theme-tertiary rounded-theme overflow-hidden">
-            {fileUrl ? (
-              <video
-                src={fileUrl}
-                controls
-                className="w-full max-h-[70vh]"
-                controlsList="nodownload"
-                onError={handleIframeError}
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-4 py-12 text-theme-muted">
-                <FileIcon type="video" size={48} />
-                <p>Загрузка видео...</p>
               </div>
             )}
           </div>
@@ -669,6 +670,102 @@ const FileViewPage: React.FC = () => {
   const fileIconType = resolveFileIconType(file.mime_type, file.extension);
   const isFav = isFavorite(file.id);
 
+  const dialogs = (
+    <>
+      {' '}
+      {isConvertModalOpen && (
+        <ConvertModal
+          key={file.id}
+          onClose={() => setIsConvertModalOpen(false)}
+          fileId={file.id}
+          fileName={file.filename}
+          mimeType={file.mime_type}
+          extension={file.extension}
+        />
+      )}
+      {accessToken && (
+        <ShareLinkModal
+          isOpen={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          itemId={file.id}
+          itemName={file.filename}
+          itemType="file"
+          accessToken={accessToken}
+        />
+      )}
+      <ConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => !isDeleting && setIsDeleteModalOpen(false)}
+        onConfirm={handleDeleteFile}
+        variant="danger"
+        isConfirming={isDeleting}
+        confirmLabel="Удалить"
+        error={deleteError}
+        title={<h3 className="font-medium text-theme-primary">Удалить «{file.filename}»?</h3>}
+        description={
+          <p className="text-sm text-theme-secondary">
+            Файл будет перемещён в корзину. Вы сможете восстановить его позже.
+          </p>
+        }
+      />
+      <RenameModal
+        isOpen={isRenameModalOpen}
+        onClose={() => setIsRenameModalOpen(false)}
+        currentName={file.filename}
+        extension={file.extension}
+        type="file"
+        onRename={handleRename}
+      />
+    </>
+  );
+  if (previewType === 'video') {
+    const perms = directory?.permissions;
+    return (
+      <>
+        <VideoWatch
+          id={file.id}
+          title={file.filename}
+          src={fileUrl}
+          owner={file.owner_id === user?.id ? user.username : getOwnerDisplayName()}
+          playlist={isFavoritesPlaylist ? 'Избранное' : directory?.name}
+          browse={
+            !isFavoritesPlaylist && directory?.purpose === 'video'
+              ? {
+                  path: [directory.id],
+                  select: (target) =>
+                    navigate('/files/' + target, { replace: true, state: { playVideo: target } }),
+                }
+              : undefined
+          }
+          clips={clips}
+          start={location.state?.playVideo === file.id}
+          onSelect={(target) =>
+            navigate('/files/' + target + (isFavoritesPlaylist ? '?playlist=favorites' : ''), {
+              replace: true,
+              state: { playVideo: target },
+            })
+          }
+          onBack={handleGoBack}
+          onDownload={perms?.download ? downloadFile : undefined}
+          onShare={perms?.create_link ? () => setIsShareModalOpen(true) : undefined}
+          favorite={isFav}
+          onFavorite={handleToggleFavorite}
+          actions={
+            <>
+              {copyAction}
+              <ItemActionsMenu
+                properties={{ kind: 'file', id: file.id }}
+                onRename={perms?.rename ? () => setIsRenameModalOpen(true) : undefined}
+                onDelete={perms?.delete ? () => setIsDeleteModalOpen(true) : undefined}
+                onConvert={perms?.download ? () => setIsConvertModalOpen(true) : undefined}
+              />
+            </>
+          }
+        />
+        {dialogs}
+      </>
+    );
+  }
   return (
     <div className="space-y-6">
       <SEOHead
@@ -865,52 +962,7 @@ const FileViewPage: React.FC = () => {
               </button>
             </div>
 
-            {isConvertModalOpen && (
-              <ConvertModal
-                key={file.id}
-                onClose={() => setIsConvertModalOpen(false)}
-                fileId={file.id}
-                fileName={file.filename}
-                mimeType={file.mime_type}
-                extension={file.extension}
-              />
-            )}
-
-            {accessToken && (
-              <ShareLinkModal
-                isOpen={isShareModalOpen}
-                onClose={() => setIsShareModalOpen(false)}
-                itemId={file.id}
-                itemName={file.filename}
-                itemType="file"
-                accessToken={accessToken}
-              />
-            )}
-
-            <ConfirmModal
-              isOpen={isDeleteModalOpen}
-              onClose={() => !isDeleting && setIsDeleteModalOpen(false)}
-              onConfirm={handleDeleteFile}
-              variant="danger"
-              isConfirming={isDeleting}
-              confirmLabel="Удалить"
-              error={deleteError}
-              title={<h3 className="font-medium text-theme-primary">Удалить «{file.filename}»?</h3>}
-              description={
-                <p className="text-sm text-theme-secondary">
-                  Файл будет перемещён в корзину. Вы сможете восстановить его позже.
-                </p>
-              }
-            />
-
-            <RenameModal
-              isOpen={isRenameModalOpen}
-              onClose={() => setIsRenameModalOpen(false)}
-              currentName={file.filename}
-              extension={file.extension}
-              type="file"
-              onRename={handleRename}
-            />
+            {dialogs}
           </div>
         </aside>
       </div>

@@ -28,7 +28,7 @@ export interface AuthState {
   isHydrating: boolean;
   /** Derived from user.activated — true if the user has confirmed their email. */
   isActivated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, afterRegistration?: boolean) => Promise<void>;
   register: (data: {
     email: string;
     username: string;
@@ -61,7 +61,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isHydrating: true,
   isActivated: false,
 
-  login: async (email, password) => {
+  login: async (email, password, afterRegistration = false) => {
     const result = await loginRequest({ email, password });
     setCookie(REFRESH_COOKIE, result.tokens.refresh_token, result.tokens.refresh_expires_in);
     set({
@@ -72,9 +72,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
     useDirectoryStore.getState().reset();
     useFavoritesStore.getState().reset();
-    await useDirectoryStore.getState().fetchPersonalStorageId(result.tokens.access_token);
+    if (result.user.activated)
+      await useDirectoryStore.getState().fetchPersonalStorageId(result.tokens.access_token);
 
-    if (!result.user.activated) {
+    if (!result.user.activated && !afterRegistration) {
       resendVerificationEmailRequest(result.tokens.access_token).catch(() => {});
     }
   },
@@ -87,7 +88,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       second_name: data.lastName,
       password: data.password,
     });
-    await get().login(data.email, data.password);
+    await get().login(data.email, data.password, true);
   },
 
   logout: async () => {
@@ -130,7 +131,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isAuthenticated: true,
         isActivated: deriveActivated(user),
       });
-      await useDirectoryStore.getState().fetchPersonalStorageId(result.tokens.access_token);
+      if (user.activated)
+        await useDirectoryStore.getState().fetchPersonalStorageId(result.tokens.access_token);
     } catch {
       removeCookie(REFRESH_COOKIE);
       set({ user: null, accessToken: null, isAuthenticated: false, isActivated: false });
@@ -194,7 +196,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   verifyEmailAndRefresh: async (token) => {
     const result = await verifyEmailRequest(token);
     const { accessToken } = get();
-    if (accessToken && result.user_id) {
+    if (accessToken && result.user_id && result.user_id === get().user?.id) {
       try {
         const refreshResult = await refresh(getCookie(REFRESH_COOKIE) || '');
         setCookie(
@@ -203,13 +205,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           refreshResult.tokens.refresh_expires_in,
         );
         const user = await getMe(refreshResult.tokens.access_token);
+        if (get().user?.id !== user.id) return result.user_id;
+        await useDirectoryStore
+          .getState()
+          .fetchPersonalStorageId(refreshResult.tokens.access_token);
+        if (get().user?.id !== user.id) return result.user_id;
         set({
           user,
           accessToken: refreshResult.tokens.access_token,
           isAuthenticated: true,
           isActivated: deriveActivated(user),
         });
-      } catch {}
+      } catch {
+        await get().hydrate();
+      }
+      if (get().isActivated) localStorage.setItem('verifiedUser', result.user_id);
     }
     return result.user_id || '';
   },

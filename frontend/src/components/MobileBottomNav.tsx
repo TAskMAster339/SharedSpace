@@ -38,9 +38,7 @@ export const MobileBottomNav: React.FC = () => {
   const indicatorRef = useRef<HTMLDivElement>(null);
   const indicatorReady = useRef(false);
 
-  const moreItems = menuItems.filter((m) =>
-    ['Общие директории', 'Приглашения', 'Мои ссылки'].includes(m.label),
-  );
+  const moreItems = menuItems.filter((m) => ['Общие директории', 'Мои ссылки'].includes(m.label));
 
   const isOnMorePage = moreItems.some((item) =>
     isSidebarItemActive(item.path, currentPath, currentSection),

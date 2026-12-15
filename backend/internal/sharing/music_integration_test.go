@@ -75,6 +75,7 @@ func TestSharedMusicPostgres(t *testing.T) {
 	owner, editor, manager, outsider := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	root, parent, existing, shared := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	existingPhotos := uuid.NewString()
+	existingVideo := uuid.NewString()
 	exec := func(sql string, args ...any) {
 		t.Helper()
 		if _, err := pool.Exec(ctx, sql, args...); err != nil {
@@ -87,6 +88,7 @@ func TestSharedMusicPostgres(t *testing.T) {
 	}
 	exec("INSERT INTO directories (id, name, owner_id, type) VALUES ($1,'root',$2,'root')", root, owner)
 	exec("INSERT INTO directories (id, name, owner_id, parent_id) VALUES ($1,'Общая',$2,$3), ($4,'Музыка',$2,$1)", parent, owner, root, existing)
+	exec("INSERT INTO directories (id, name, owner_id, parent_id) VALUES ($1,'Видео',$2,$3)", existingVideo, owner, root)
 	exec("INSERT INTO directories (id, name, owner_id, parent_id) VALUES ($1,'Картинки',$2,$3)", existingPhotos, owner, root)
 	exec("INSERT INTO shared_directories (id, directory_id, owner_id) VALUES ($1,$2,$3)", shared, parent, owner)
 	exec("INSERT INTO shared_directory_members (shared_directory_id, user_id, role) VALUES ($1,$2,'editor'), ($1,$3,'admin')", shared, editor, manager)
@@ -157,6 +159,37 @@ func TestSharedMusicPostgres(t *testing.T) {
 	if err != nil || len(dirs) != 1 || dirs[0].PhotoDirectoryID == nil || *dirs[0].PhotoDirectoryID != photoFolder.ID {
 		t.Fatalf("photo folder stats = %+v, %v", dirs, err)
 	}
+	for _, user := range []string{editor, outsider} {
+		if _, err := service.CreateVideoDirectory(ctx, user, shared); err == nil {
+			t.Fatal("unauthorized video creation")
+		}
+	}
+	exec("INSERT INTO directories (id,name,owner_id,parent_id) VALUES ($1,'Видео',$2,$3)", uuid.NewString(), owner, parent)
+	videoFolder, err := service.CreateVideoDirectory(ctx, manager, shared)
+	if err != nil || videoFolder.Name != "Видео (2)" {
+		t.Fatalf("shared video: %+v %v", videoFolder, err)
+	}
+	if again, err := service.CreateVideoDirectory(ctx, owner, shared); err != nil || again != videoFolder {
+		t.Fatalf("repeat: %+v %v", again, err)
+	}
+	dirs, err = service.GetSharedWithMeStats(ctx, editor)
+	if err != nil || len(dirs) != 1 || dirs[0].VideoDirectoryID == nil || *dirs[0].VideoDirectoryID != videoFolder.ID {
+		t.Fatalf("shared video stats: %+v %v", dirs, err)
+	}
+	secondParent, secondShare := uuid.NewString(), uuid.NewString()
+	exec("INSERT INTO directories (id,name,owner_id,parent_id) VALUES ($1,'Другой раздел',$2,$3)", secondParent, owner, root)
+	exec("INSERT INTO shared_directories (id,directory_id,owner_id) VALUES ($1,$2,$3)", secondShare, secondParent, owner)
+	results := make(chan result, 2)
+	for range 2 {
+		go func() {
+			folder, err := service.CreateVideoDirectory(ctx, owner, secondShare)
+			results <- result{folder, err}
+		}()
+	}
+	first, second = <-results, <-results
+	if first.err != nil || second.err != nil || first.folder != second.folder || first.folder.ID == videoFolder.ID || first.folder.Name != "Видео" {
+		t.Fatalf("concurrent video result: %+v %+v", first, second)
+	}
 	nestedShared := uuid.NewString()
 	exec("INSERT INTO shared_directories (id, directory_id, owner_id) VALUES ($1,$2,$3)", nestedShared, photoFolder.ID, owner)
 	if _, err := service.CreateMusicDirectory(ctx, owner, nestedShared); err == nil {
@@ -168,6 +201,32 @@ func TestSharedMusicPostgres(t *testing.T) {
 	exec(insertFile, fileID, "test.png", "png", "image/png", personalPhotoID, owner)
 	if _, err := pool.Exec(ctx, insertFile, uuid.NewString(), "test.pdf", "pdf", "application/pdf", personalPhotoID, owner); err == nil {
 		t.Fatal("photo folder accepted a PDF")
+	}
+	var videoRoot, oldName string
+	if err := pool.QueryRow(ctx, "SELECT id FROM directories WHERE parent_id=$1 AND is_video_root", root).Scan(&videoRoot); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT name FROM directories WHERE id=$1", existingVideo).Scan(&oldName); err != nil || oldName != "Видео (2)" {
+		t.Fatalf("old video directory: %q, %v", oldName, err)
+	}
+	if _, err := pool.Exec(ctx, insertFile, uuid.NewString(), "test.mp3", "mp3", "audio/mpeg", videoRoot, owner); err == nil {
+		t.Fatal("video folder accepted audio")
+	}
+	clip := uuid.NewString()
+	exec(insertFile, clip, "clip.mp4", "mp4", "video/mp4", videoRoot, owner)
+	sharedDown, err := os.ReadFile(filepath.Join(migrations, "023_shared_video.down.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(string(sharedDown))
+	videoDown, err := os.ReadFile(filepath.Join(migrations, "022_video_directories.down.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(string(videoDown))
+	var preserved bool
+	if err := pool.QueryRow(ctx, "SELECT d.purpose='general' AND f.object_key=$1 FROM directories d JOIN files f ON f.directory_id=d.id WHERE f.id=$2", clip, clip).Scan(&preserved); err != nil || !preserved {
+		t.Fatalf("lost video after rollback: %v", err)
 	}
 	photoDown, err := os.ReadFile(filepath.Join(migrations, "020_photo_directories.down.sql"))
 	if err != nil {
@@ -185,7 +244,7 @@ func TestSharedMusicPostgres(t *testing.T) {
 	}
 	exec(string(down))
 	var count int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM directories WHERE parent_id = $1", parent).Scan(&count); err != nil || count != 3 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM directories WHERE parent_id = $1", parent).Scan(&count); err != nil || count != 5 {
 		t.Fatalf("folders after migration down: %d, %v", count, err)
 	}
 }

@@ -1,3 +1,4 @@
+import { VideoWatch } from '../components/VideoWatch';
 import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { playTrack, useAudioPlayback } from '../store/audioPlaybackStore';
 import React, { useEffect, useState, useCallback, useId, useRef } from 'react';
@@ -334,18 +335,6 @@ const SharedFile = ({ token, mode, setMode }: SharedFileProps) => {
           </div>
         );
 
-      case 'video':
-        return (
-          <div className="bg-theme-tertiary rounded-theme overflow-hidden">
-            <video
-              src={file.url}
-              controls
-              className="w-full max-h-[70vh]"
-              onError={handleIframeError}
-            />
-          </div>
-        );
-
       case 'audio': {
         const session = {
           id: file.file_id,
@@ -561,6 +550,19 @@ const SharedFile = ({ token, mode, setMode }: SharedFileProps) => {
     );
   }
 
+  if (previewType === 'video')
+    return (
+      <VideoWatch
+        id={file.file_id}
+        title={file.filename}
+        src={file.url}
+        owner={file.owner_username}
+        onDownload={handleDownload}
+        onShare="copy"
+        onBack={() => navigate(accessToken ? '/dashboard' : '/')}
+        actions={copyAction}
+      />
+    );
   const fileIconType = resolveFileIconType(file.mime_type, file.extension);
 
   return (

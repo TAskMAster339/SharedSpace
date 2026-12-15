@@ -1,5 +1,12 @@
+import { useDirectorySearch } from '../hooks/useDirectorySearch';
+import videoActions from '../assets/video/actions.svg';
+import nestedActions from '../assets/video/nested.svg';
+import videoBack from '../assets/video/back.svg';
+import videoPlus from '../assets/video/plus.svg';
 import { DirectoryContentsView } from '../components/ui/DirectoryContentsView';
 import { DirectorySortMenuItems, DirectorySortState } from '../components/ui/DirectorySort';
+import { filterMediaFiles, mediaAccept } from '../utils/mediaUpload';
+import { Film } from 'lucide-react';
 import { PhotoGallery } from '../components/ui/PhotoGallery';
 import { addFavorite, removeFavorite } from '../api/favorites';
 import { useFavoritesStore } from '../store/favoritesStore';
@@ -291,6 +298,7 @@ const DirectoryPage: React.FC = () => {
           currentDirectory.current !== dirId
         )
           return;
+        setTargetDirectoryId(dirId, info.purpose);
         setDirectoryInfo(info);
         setDirectoryContents(contents);
         setAllSubdirectories(contents.subdirectories);
@@ -544,9 +552,10 @@ const DirectoryPage: React.FC = () => {
     (files: FileList) => {
       if (!accessToken || !actualId) return;
       setIsUploadModalOpen(false);
-      addUploadTasks(Array.from(files), actualId, { toFavorites: false });
+      const allowed = filterMediaFiles(files, directoryInfo?.purpose);
+      if (allowed.length) addUploadTasks(allowed, actualId, { toFavorites: false });
     },
-    [accessToken, actualId, addUploadTasks],
+    [accessToken, actualId, addUploadTasks, directoryInfo?.purpose],
   );
 
   const handleCreateFolder = useCallback(async () => {
@@ -879,6 +888,7 @@ const DirectoryPage: React.FC = () => {
       (folder): ExplorerEntry => ({
         id: folder.id,
         name: folder.name,
+        purpose: folder.purpose ?? 'general',
         kind: 'directory',
       }),
     ),
@@ -886,13 +896,23 @@ const DirectoryPage: React.FC = () => {
       (file): ExplorerEntry => ({
         id: file.id,
         name: file.filename,
+        mime: file.mime_type,
         kind: 'file',
         size: file.size,
       }),
     ),
   ];
-  const explorerKeys = explorerItems.map(explorerKey);
+  const entriesByKey = new Map(explorerItems.map((entry) => [explorerKey(entry), entry]));
+  const explorerKeys = Array.from(entriesByKey.keys());
   const selection = useExplorerSelection(id ?? '', explorerKeys);
+  const matchKey = useDirectorySearch(
+    directoryInfo?.id === id ? location.pathname : '',
+    allFiles,
+    selection,
+    filesCursor,
+    loadMoreFiles,
+    isLoading || isSorting || isLoadingMoreFiles,
+  );
   const selectedItems = explorerItems.filter((item) => selection.selected.has(explorerKey(item)));
   const [selectionMenu, setSelectionMenu] = useState<MenuPoint>();
   const [batchModal, setBatchModal] = useState<'move' | 'trash'>();
@@ -920,6 +940,7 @@ const DirectoryPage: React.FC = () => {
       !!folder &&
       !folder.is_music_root &&
       !folder.is_photo_root &&
+      !folder.is_video_root &&
       (folder.permissions?.delete ?? !!perms?.delete)
     );
   }
@@ -1125,6 +1146,7 @@ const DirectoryPage: React.FC = () => {
     filteredSubdirectories.length === 0 && allFiles.length === 0 && !hasMoreDirs && !hasMoreFiles;
   const isSharedRootDirectory = isDirectlyShared;
 
+  const isVideoDirectory = directoryInfo?.purpose === 'video';
   const isPhotoDirectory = directoryInfo?.purpose === 'image';
   const isAudioDirectory = directoryInfo?.purpose === 'audio';
   const firstTrack = isAudioDirectory
@@ -1161,8 +1183,14 @@ const DirectoryPage: React.FC = () => {
       }
     }
   };
-  const createFolderLabel = isAudioDirectory ? 'Новый плейлист' : 'Новая папка';
-  const DirectoryIcon = isAudioDirectory ? Music : isPhotoDirectory ? Images : Folder;
+  const createFolderLabel = isAudioDirectory || isVideoDirectory ? 'Новый плейлист' : 'Новая папка';
+  const DirectoryIcon = isVideoDirectory
+    ? Film
+    : isAudioDirectory
+      ? Music
+      : isPhotoDirectory
+        ? Images
+        : Folder;
   const changeCover = async (photo?: globalThis.File) => {
     if (!accessToken || !actualId || !coverTarget) return;
     setIsSavingCover(true);
@@ -1183,8 +1211,10 @@ const DirectoryPage: React.FC = () => {
   const titleName = isPersonal ? 'Личное хранилище' : directoryContents.name;
 
   const renderFolder = (folder: Directory) =>
-    isAudioDirectory || isPhotoDirectory || viewMode === 'grid' ? (
+    isVideoDirectory || isAudioDirectory || isPhotoDirectory || viewMode === 'grid' ? (
       <FolderGridItem
+        videoDate={isVideoDirectory ? folder.updated_at : undefined}
+        videoCount={folder.purpose === 'video' ? folder.files_count : undefined}
         showProperties
         key={folder.id}
         id={folder.id}
@@ -1204,6 +1234,7 @@ const DirectoryPage: React.FC = () => {
         onRename={
           !folder.is_music_root &&
           !folder.is_photo_root &&
+          !folder.is_video_root &&
           (folder.permissions?.rename ?? perms?.rename)
             ? (id: string) => {
                 const f = filteredSubdirectories.find((d) => d.id === id);
@@ -1214,6 +1245,7 @@ const DirectoryPage: React.FC = () => {
         onMove={
           !folder.is_music_root &&
           !folder.is_photo_root &&
+          !folder.is_video_root &&
           (folder.permissions?.delete ?? perms?.delete)
             ? handleMoveDirectory
             : undefined
@@ -1221,6 +1253,7 @@ const DirectoryPage: React.FC = () => {
         onDelete={
           !folder.is_music_root &&
           !folder.is_photo_root &&
+          !folder.is_video_root &&
           (folder.permissions?.delete ?? perms?.delete) &&
           !checkIsShared(folder.id)
             ? handleDeleteFolder
@@ -1242,6 +1275,7 @@ const DirectoryPage: React.FC = () => {
       />
     ) : (
       <FolderItem
+        isVideoFolder={folder.purpose === 'video'}
         dates={
           !isAudioDirectory && !isPhotoDirectory
             ? { createdAt: folder.created_at, updatedAt: folder.updated_at }
@@ -1266,6 +1300,7 @@ const DirectoryPage: React.FC = () => {
         onRename={
           !folder.is_music_root &&
           !folder.is_photo_root &&
+          !folder.is_video_root &&
           (folder.permissions?.rename ?? perms?.rename)
             ? (id: string) => {
                 const f = filteredSubdirectories.find((d) => d.id === id);
@@ -1276,6 +1311,7 @@ const DirectoryPage: React.FC = () => {
         onMove={
           !folder.is_music_root &&
           !folder.is_photo_root &&
+          !folder.is_video_root &&
           (folder.permissions?.delete ?? perms?.delete)
             ? handleMoveDirectory
             : undefined
@@ -1283,6 +1319,7 @@ const DirectoryPage: React.FC = () => {
         onDelete={
           !folder.is_music_root &&
           !folder.is_photo_root &&
+          !folder.is_video_root &&
           (folder.permissions?.delete ?? perms?.delete) &&
           !checkIsShared(folder.id)
             ? handleDeleteFolder
@@ -1304,8 +1341,9 @@ const DirectoryPage: React.FC = () => {
       />
     );
   const renderFile = (file: (typeof formattedFiles)[number]) =>
-    !isAudioDirectory && viewMode === 'grid' ? (
+    isVideoDirectory || (!isAudioDirectory && viewMode === 'grid') ? (
       <FileGridItem
+        videoDate={isVideoDirectory ? file.dates.createdAt : undefined}
         showProperties
         key={file.id}
         id={file.id}
@@ -1408,15 +1446,17 @@ const DirectoryPage: React.FC = () => {
       <ExplorerSelectionItem
         key={key}
         itemKey={key}
+        searchMatch={matchKey === key}
         selected={selection.selected.has(key)}
         focused={selection.focused === key}
         viewMode={mode}
         dropId={kind === 'directory' ? itemId : undefined}
+        dropPurpose={kind === 'directory' ? entriesByKey.get(key)?.purpose : undefined}
         onPointerDown={(event) => {
           if (batchBusy || batchModal) return;
           const target = event.target as HTMLElement;
           if (!target.closest('a, [data-explorer-open]') || target.closest('button')) return;
-          const item = explorerItems.find((candidate) => explorerKey(candidate) === key);
+          const item = entriesByKey.get(key);
           const entries = selection.selected.has(key) ? selectedItems : item ? [item] : [];
           if (entries.length && entries.every(canMoveItem)) {
             startDrag(
@@ -1547,178 +1587,302 @@ const DirectoryPage: React.FC = () => {
             : `Директория · ${filteredSubdirectories.length + allFiles.length} элементов`
         }
       />
-      <div className="mb-3 space-y-6">
-        {isSharedDirectory && (
-          <button
-            onClick={() => navigate('/directories')}
-            className="inline-flex items-center gap-2 text-sm text-theme-secondary hover:text-theme-primary transition-colors"
-          >
-            <ArrowLeft size={16} />
-            Вернуться к общим директориям
-          </button>
-        )}
-
-        <div className="flex flex-col md:flex-row md:flex-wrap md:items-start justify-between gap-4">
-          <div className="min-w-0 w-full md:flex-1 md:min-w-[250px]">
-            <h1 className="text-2xl font-semibold text-theme-primary flex items-center gap-2 min-w-0">
-              <DirectoryIcon size={28} className="text-brand shrink-0" />
-              <span className="truncate min-w-0">{titleName}</span>
-              {isSharedDirectory && (
-                <span className="text-xs font-medium px-2 py-0.5 bg-brand/10 text-brand rounded-theme">
-                  Общая
-                </span>
+      {isVideoDirectory ? (
+        <div className="video-library flex items-start justify-between gap-2 mb-5">
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-2 text-xl sm:text-2xl font-semibold text-theme-primary">
+              {directoryInfo.is_video_root && <Film className="text-brand shrink-0" size={26} />}
+              {!directoryInfo.is_video_root && (
+                <button
+                  type="button"
+                  className="shrink-0 p-1 rounded-theme hover:bg-theme-hover"
+                  aria-label="Назад к плейлистам"
+                  onClick={() =>
+                    directoryInfo.parent_id && !isSharedRootDirectory
+                      ? navigate('/directories/' + directoryInfo.parent_id)
+                      : navigate('/directories')
+                  }
+                >
+                  <img className="light-icon" src={videoBack} alt="" />
+                </button>
               )}
+              <span className="truncate">{directoryInfo.is_video_root ? 'Видео' : titleName}</span>
             </h1>
-            <p className="text-sm text-theme-muted mt-0.5">
-              {isPersonal
-                ? 'Ваши личные файлы и папки'
-                : isSharedDirectory
-                  ? isOwner
-                    ? 'Ваша общая директория'
-                    : 'Общая директория, доступная вам'
-                  : isOwner
-                    ? 'Ваша директория'
-                    : 'Доступная директория'}
-            </p>
-            <div className="mt-2">{renderBreadcrumbs()}</div>
+            {directoryInfo.is_video_root && (
+              <p className="mt-2 text-sm text-theme-muted">
+                Храните видео, собирайте плейлисты и делитесь ими в SharedSpace
+              </p>
+            )}
           </div>
-          <div className="flex items-center gap-2 mt-1 flex-wrap justify-end md:justify-start md:shrink-0">
+          <div className="flex gap-2 sm:gap-4 shrink-0">
+            <button
+              aria-label="Действия с папкой"
+              aria-haspopup="menu"
+              type="button"
+              className={
+                'p-2 rounded-xl hover:bg-theme-hover ' +
+                (directoryInfo.is_video_root ? 'bg-theme-tertiary' : 'order-last')
+              }
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setContextMenuPos({ x: r.right - 220, y: r.bottom + 4 });
+              }}
+            >
+              <img
+                className="light-icon"
+                alt=""
+                src={directoryInfo.is_video_root ? videoActions : nestedActions}
+              />
+            </button>
             {perms?.upload && (
-              <button
-                type="button"
-                aria-label="Загрузить"
+              <Button
+                aria-label="Добавить видео"
+                className="rounded-xl px-2 sm:px-3"
                 onClick={() => setIsUploadModalOpen(true)}
-                className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 bg-brand text-theme-on-brand rounded-theme hover:bg-brand-hover transition-colors text-sm font-medium"
               >
-                <Upload size={16} />
-                <span className="hidden sm:inline">Загрузить</span>
-              </button>
+                <Upload className="sm:hidden" size={20} />
+                <span className="hidden sm:inline">Добавить видео</span>
+              </Button>
             )}
-            {perms?.create_folder && (
-              <button
-                type="button"
-                aria-label={createFolderLabel}
-                onClick={() => setIsCreateFolderModalOpen(true)}
-                className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
-              >
-                <FolderPlus size={16} />
-                <span className="hidden sm:inline">{createFolderLabel}</span>
-              </button>
-            )}
-            {isPhotoDirectory && perms?.create_link && actualId && (
-              <button
-                type="button"
-                aria-label="Поделиться галереей"
-                className="inline-flex items-center gap-2 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
-                onClick={() =>
-                  setShareModalState({
-                    itemId: actualId,
-                    itemName: titleName,
-                    itemType: 'directory',
-                  })
-                }
-              >
-                <Share2 size={16} aria-hidden="true" />
-                <span className="hidden sm:inline">Поделиться</span>
-              </button>
-            )}
-            {isAudioDirectory && perms?.upload && (
-              <button
-                type="button"
-                aria-label="Обложка"
-                className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 rounded-theme border border-theme bg-theme-secondary px-4 py-2 text-sm font-medium text-theme-secondary transition-colors hover:bg-theme-hover hover:text-theme-primary"
-                onClick={() =>
-                  actualId && setCoverTarget({ id: actualId, url: directoryContents.cover_url })
-                }
-              >
-                <Image size={16} aria-hidden="true" />
-                <span className="hidden sm:inline">Обложка</span>
-              </button>
-            )}
-            {!isPersonal && !directoryInfo?.is_music_root && !directoryInfo?.is_photo_root && (
-              <button
-                onClick={() =>
-                  navigate(
-                    isSharedRootDirectory
-                      ? `/shared/${actualId}/settings`
-                      : `/directories/${actualId}/settings`,
-                  )
-                }
-                className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
-              >
-                <Settings size={16} />
-                <span className="hidden sm:inline">
-                  {isSharedRootDirectory
-                    ? perms?.invite
-                      ? 'Настройки папки'
-                      : 'Участники'
-                    : 'Настройки папки'}
+          </div>
+        </div>
+      ) : (
+        <div className="mb-3 space-y-6">
+          {isSharedDirectory && (
+            <button
+              onClick={() => navigate('/directories')}
+              className="inline-flex items-center gap-2 text-sm text-theme-secondary hover:text-theme-primary transition-colors"
+            >
+              <ArrowLeft size={16} />
+              Вернуться к общим директориям
+            </button>
+          )}
+
+          <div className="flex flex-col md:flex-row md:flex-wrap md:items-start justify-between gap-4">
+            <div className="min-w-0 w-full md:flex-1 md:min-w-[250px]">
+              <h1 className="text-2xl font-semibold text-theme-primary flex items-center gap-2 min-w-0">
+                <DirectoryIcon size={28} className="text-brand shrink-0" />
+                <span className="truncate min-w-0">{titleName}</span>
+                {isSharedDirectory && (
+                  <span className="text-xs font-medium px-2 py-0.5 bg-brand/10 text-brand rounded-theme">
+                    Общая
+                  </span>
+                )}
+              </h1>
+              <p className="text-sm text-theme-muted mt-0.5">
+                {isPersonal
+                  ? 'Ваши личные файлы и папки'
+                  : isSharedDirectory
+                    ? isOwner
+                      ? 'Ваша общая директория'
+                      : 'Общая директория, доступная вам'
+                    : isOwner
+                      ? 'Ваша директория'
+                      : 'Доступная директория'}
+              </p>
+              <div className="mt-2">{renderBreadcrumbs()}</div>
+            </div>
+            <div className="flex items-center gap-2 mt-1 flex-wrap justify-end md:justify-start md:shrink-0">
+              {perms?.upload && (
+                <button
+                  type="button"
+                  aria-label="Загрузить"
+                  onClick={() => setIsUploadModalOpen(true)}
+                  className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 bg-brand text-theme-on-brand rounded-theme hover:bg-brand-hover transition-colors text-sm font-medium"
+                >
+                  <Upload size={16} />
+                  <span className="hidden sm:inline">Загрузить</span>
+                </button>
+              )}
+              {perms?.create_folder && (
+                <button
+                  type="button"
+                  aria-label={createFolderLabel}
+                  onClick={() => setIsCreateFolderModalOpen(true)}
+                  className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                >
+                  <FolderPlus size={16} />
+                  <span className="hidden sm:inline">{createFolderLabel}</span>
+                </button>
+              )}
+              {(isPhotoDirectory || isVideoDirectory) && perms?.create_link && actualId && (
+                <button
+                  type="button"
+                  aria-label={isVideoDirectory ? 'Поделиться плейлистом' : 'Поделиться галереей'}
+                  className="inline-flex items-center gap-2 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                  onClick={() =>
+                    setShareModalState({
+                      itemId: actualId,
+                      itemName: titleName,
+                      itemType: 'directory',
+                    })
+                  }
+                >
+                  <Share2 size={16} aria-hidden="true" />
+                  <span className="hidden sm:inline">Поделиться</span>
+                </button>
+              )}
+              {isAudioDirectory && perms?.upload && (
+                <button
+                  type="button"
+                  aria-label="Обложка"
+                  className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 rounded-theme border border-theme bg-theme-secondary px-4 py-2 text-sm font-medium text-theme-secondary transition-colors hover:bg-theme-hover hover:text-theme-primary"
+                  onClick={() =>
+                    actualId && setCoverTarget({ id: actualId, url: directoryContents.cover_url })
+                  }
+                >
+                  <Image size={16} aria-hidden="true" />
+                  <span className="hidden sm:inline">Обложка</span>
+                </button>
+              )}
+              {!isPersonal &&
+                !directoryInfo?.is_music_root &&
+                !directoryInfo?.is_photo_root &&
+                !directoryInfo?.is_video_root && (
+                  <button
+                    onClick={() =>
+                      navigate(
+                        isSharedRootDirectory
+                          ? `/shared/${actualId}/settings`
+                          : `/directories/${actualId}/settings`,
+                      )
+                    }
+                    className="inline-flex items-center gap-2 max-md:min-h-11 max-md:min-w-11 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                  >
+                    <Settings size={16} />
+                    <span className="hidden sm:inline">
+                      {isSharedRootDirectory
+                        ? perms?.invite
+                          ? 'Настройки папки'
+                          : 'Участники'
+                        : 'Настройки папки'}
+                    </span>
+                  </button>
+                )}
+              {firstTrack && (
+                <Button
+                  className="inline-flex items-center gap-2 max-md:min-h-11"
+                  onClick={() => void startTrack(firstTrack.id, false)}
+                >
+                  <Play size={16} fill="currentColor" aria-hidden="true" />
+                  Слушать
+                </Button>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 truncate text-sm text-theme-secondary">
+              {isSorting ? (
+                <span role="status" className="inline-flex items-center gap-2">
+                  <span
+                    className="size-3 rounded-theme border-2 border-theme border-t-brand motion-safe:animate-spin"
+                    aria-hidden="true"
+                  />
+                  Сортируем…
                 </span>
-              </button>
-            )}
-            {firstTrack && (
-              <Button
-                className="inline-flex items-center gap-2 max-md:min-h-11"
-                onClick={() => void startTrack(firstTrack.id, false)}
-              >
-                <Play size={16} fill="currentColor" aria-hidden="true" />
-                Слушать
-              </Button>
-            )}
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-10 border border-theme bg-theme-secondary hover:border-brand max-sm:px-2"
+                  onClick={() => selection.replace(explorerKeys)}
+                  style={{ visibility: selectedItems.length ? 'hidden' : 'visible' }}
+                  disabled={
+                    !explorerKeys.length ||
+                    batchBusy ||
+                    selectedItems.length === explorerKeys.length
+                  }
+                >
+                  Выбрать всё
+                </Button>
+              )}
+            </div>
+            <DirectoryViewControls
+              sort={sort}
+              onSortChange={changeSort}
+              viewMode={viewMode}
+              onViewModeChange={handleViewModeChange}
+              showViewToggle={!isVideoDirectory && !isAudioDirectory && !isPhotoDirectory}
+            />
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 truncate text-sm text-theme-secondary">
-            {isSorting ? (
-              <span role="status" className="inline-flex items-center gap-2">
-                <span
-                  className="size-3 rounded-theme border-2 border-theme border-t-brand motion-safe:animate-spin"
-                  aria-hidden="true"
-                />
-                Сортируем…
-              </span>
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="min-h-10 border border-theme bg-theme-secondary hover:border-brand max-sm:px-2"
-                onClick={() => selection.replace(explorerKeys)}
-                style={{ visibility: selectedItems.length ? 'hidden' : 'visible' }}
-                disabled={
-                  !explorerKeys.length || batchBusy || selectedItems.length === explorerKeys.length
-                }
-              >
-                Выбрать всё
-              </Button>
-            )}
-          </div>
-          <DirectoryViewControls
-            sort={sort}
-            onSortChange={changeSort}
-            viewMode={viewMode}
-            onViewModeChange={handleViewModeChange}
-            showViewToggle={!isAudioDirectory && !isPhotoDirectory}
-          />
-        </div>
-      </div>
+      )}
       {dragPreview && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-[55] max-w-48 truncate rounded-theme border border-theme bg-theme-secondary px-3 py-2 text-sm text-theme-primary shadow-theme-dropdown"
+          data-drop-feedback={dragPreview.state}
+          className="pointer-events-none fixed z-[55] max-w-60 rounded-theme border border-theme bg-theme-secondary px-3 py-2 text-sm text-theme-primary shadow-theme-dropdown"
           style={{
-            left: Math.min(dragPreview.x + 12, window.innerWidth - 200),
+            left: Math.min(dragPreview.x + 12, window.innerWidth - 248),
             top: Math.max(0, dragPreview.y - 38),
           }}
         >
-          {dragPreview.label}
+          <span className="block truncate">{dragPreview.label}</span>
         </div>
       )}
       {!isEmpty && explorerActions}
       <div className="mt-3">
-        {isEmpty ? (
+        {isVideoDirectory ? (
+          <div data-explorer-background>
+            {(filteredSubdirectories.length > 0 ||
+              directoryInfo.is_video_root ||
+              perms?.create_folder) && (
+              <ItemGroup
+                videoLayout="folders"
+                title="Плейлисты"
+                action={
+                  perms?.create_folder ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsCreateFolderModalOpen(true)}
+                      className="inline-flex items-center gap-2 text-brand hover:text-brand-hover font-medium"
+                    >
+                      Создать плейлист
+                      <img alt="" src={videoPlus} />
+                    </button>
+                  ) : undefined
+                }
+                viewMode="grid"
+                hasMore={hasMoreDirs}
+                isLoadingMore={isLoadingMoreDirs}
+                sentinelRef={dirsSentinelRef}
+              >
+                {filteredSubdirectories.map((item) =>
+                  renderExplorerItem('directory', item.id, renderFolder(item), 'grid'),
+                )}
+              </ItemGroup>
+            )}
+            <ItemGroup
+              title="Все добавленные видео"
+              videoLayout="clips"
+              viewMode="grid"
+              hasMore={hasMoreFiles}
+              isLoadingMore={isLoadingMoreFiles}
+              sentinelRef={filesSentinelRef}
+            >
+              {formattedFiles.map((item) =>
+                renderExplorerItem('file', item.id, renderFile(item), 'grid'),
+              )}
+            </ItemGroup>
+            {!formattedFiles.length &&
+              (perms?.upload ? (
+                <DropZone
+                  onFilesDrop={handleFilesDrop}
+                  accept={mediaAccept('video')}
+                  className="mt-3 min-h-48"
+                />
+              ) : (
+                <p className="text-theme-muted">В этой папке пока нет видео</p>
+              ))}
+          </div>
+        ) : isEmpty ? (
           <div className="mt-4">
             {perms?.upload ? (
-              <DropZone onFilesDrop={handleFilesDrop} className="min-h-[300px]" />
+              <DropZone
+                onFilesDrop={handleFilesDrop}
+                accept={mediaAccept(directoryInfo?.purpose)}
+                className="min-h-[300px]"
+              />
             ) : (
               <div className="min-h-[300px] flex items-center justify-center border-2 border-dashed border-theme-hover rounded-theme bg-theme-tertiary">
                 <p className="text-theme-muted">Директория пуста</p>
@@ -1827,7 +1991,7 @@ const DirectoryPage: React.FC = () => {
             {formattedFiles.length > 0 && (
               <ItemGroup
                 title="Треки"
-                viewMode="list"
+                viewMode={'list'}
                 hasMore={hasMoreFiles}
                 isLoadingMore={isLoadingMoreFiles}
                 sentinelRef={filesSentinelRef}
@@ -1906,50 +2070,91 @@ const DirectoryPage: React.FC = () => {
           }}
         />
         <div className="border-t border-theme">
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setIsUploadModalOpen(true);
-              closeContextMenu();
-            }}
-            className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
-          >
-            <Upload size={18} className="group-hover:text-brand transition-colors sm:size-4" />
-            Загрузить файлы
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setIsCreateFolderModalOpen(true);
-              closeContextMenu();
-            }}
-            className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
-          >
-            <FolderPlus size={18} className="group-hover:text-brand transition-colors sm:size-4" />
-            Создать папку
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              handleViewModeChange(viewMode === 'grid' ? 'list' : 'grid');
-              closeContextMenu();
-            }}
-            className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
-          >
-            {viewMode === 'grid' ? (
-              <List size={18} className="group-hover:text-brand transition-colors sm:size-4" />
-            ) : (
-              <LayoutGrid
-                size={18}
-                className="group-hover:text-brand transition-colors sm:size-4"
-              />
-            )}
-            Сменить вид
-          </button>
-          {!isPersonal && !directoryInfo?.is_photo_root && (
+          {isVideoDirectory ? (
+            <>
+              {[
+                ['Выбрать всё', () => selection.replace(explorerKeys), !!explorerKeys.length],
+                ['Создать плейлист', () => setIsCreateFolderModalOpen(true), perms?.create_folder],
+                [
+                  'Поделиться',
+                  () =>
+                    actualId &&
+                    setShareModalState({
+                      itemId: actualId,
+                      itemName: titleName,
+                      itemType: 'directory',
+                    }),
+                  perms?.create_link,
+                ],
+              ].map(([label, action, allowed]) =>
+                allowed ? (
+                  <button
+                    key={String(label)}
+                    type="button"
+                    role="menuitem"
+                    className="flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover sm:px-3 sm:py-2 sm:text-sm"
+                    onClick={() => {
+                      if (typeof action === 'function') action();
+                      closeContextMenu();
+                    }}
+                  >
+                    {String(label)}
+                  </button>
+                ) : null,
+              )}
+            </>
+          ) : (
+            <>
+              {' '}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsUploadModalOpen(true);
+                  closeContextMenu();
+                }}
+                className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
+              >
+                <Upload size={18} className="group-hover:text-brand transition-colors sm:size-4" />
+                Загрузить файлы
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsCreateFolderModalOpen(true);
+                  closeContextMenu();
+                }}
+                className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
+              >
+                <FolderPlus
+                  size={18}
+                  className="group-hover:text-brand transition-colors sm:size-4"
+                />
+                Создать папку
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  handleViewModeChange(viewMode === 'grid' ? 'list' : 'grid');
+                  closeContextMenu();
+                }}
+                className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
+              >
+                {viewMode === 'grid' ? (
+                  <List size={18} className="group-hover:text-brand transition-colors sm:size-4" />
+                ) : (
+                  <LayoutGrid
+                    size={18}
+                    className="group-hover:text-brand transition-colors sm:size-4"
+                  />
+                )}
+                Сменить вид
+              </button>
+            </>
+          )}
+          {!isPersonal && !directoryInfo?.is_photo_root && !directoryInfo?.is_video_root && (
             <button
               type="button"
               role="menuitem"
@@ -1976,10 +2181,7 @@ const DirectoryPage: React.FC = () => {
         title="Загрузить файл"
         maxWidth="lg"
       >
-        <DropZone
-          onFilesDrop={handleFilesDrop}
-          accept={isPhotoDirectory ? 'image/jpeg,image/png,image/gif,image/webp' : undefined}
-        />
+        <DropZone onFilesDrop={handleFilesDrop} accept={mediaAccept(directoryInfo?.purpose)} />
       </Modal>
 
       <Modal
@@ -2022,7 +2224,7 @@ const DirectoryPage: React.FC = () => {
         <div className="space-y-4">
           <div>
             <label className="text-xs font-medium text-theme-secondary mb-1.5 block">
-              {isAudioDirectory ? 'Название плейлиста' : 'Название папки'}
+              {isVideoDirectory || isAudioDirectory ? 'Название плейлиста' : 'Название папки'}
             </label>
             <input
               type="text"

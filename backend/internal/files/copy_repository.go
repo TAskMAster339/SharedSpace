@@ -14,11 +14,20 @@ type copyDirectory struct {
 	id, parent, name, purpose, coverOriginal, coverPreview string
 }
 
-func personalRootForCopy(ctx context.Context, tx dbTX, userID string) (string, error) {
+func personalRootForCopy(ctx context.Context, tx dbTX, userID, purpose string) (string, error) {
 	var id string
 	if err := tx.QueryRow(ctx, `
-		SELECT id FROM directories WHERE owner_id = $1 AND type = 'root' AND deleted_at IS NULL
-	`, userID).Scan(&id); err != nil {
+		SELECT id FROM directories
+		WHERE owner_id = $1 AND deleted_at IS NULL AND (
+			($2 = 'general' AND type = 'root') OR
+			($2 = 'audio' AND is_music_root) OR
+			($2 = 'image' AND is_photo_root) OR
+			($2 = 'video' AND is_video_root)
+		)
+	`, userID, purpose).Scan(&id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", apperror.NotFound("папка для сохранения копии не найдена")
+		}
 		return "", apperror.WrapInternal("поиск корня хранилища", err)
 	}
 	return id, nil

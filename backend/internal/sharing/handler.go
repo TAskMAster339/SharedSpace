@@ -490,3 +490,30 @@ func (h *Handler) CreatePhotoDirectory(w http.ResponseWriter, r *http.Request) e
 	}
 	return writeJSON(w, http.StatusOK, folder)
 }
+
+// @Summary Create or return the shared directory's video folder
+// @Tags sharing
+// @Security BearerAuth
+// @Produce json
+// @Param id path string true "Shared Directory ID"
+// @Success 200 {object} MusicDirectoryResponse
+// @Failure 400 {object} apperror.Response
+// @Failure 401 {object} apperror.Response
+// @Failure 403 {object} apperror.Response
+// @Failure 404 {object} apperror.Response
+// @Router /api/v1/shared-directories/{id}/video [post]
+func (h *Handler) CreateVideoDirectory(w http.ResponseWriter, r *http.Request) error {
+	claims, ok := auth.ClaimsFromCtx(r.Context())
+	if !ok {
+		return apperror.Unauthorized("unauthorized")
+	}
+	sharedID := chi.URLParam(r, "id")
+	if sharedID == "" {
+		return apperror.Validation("shared directory id is required")
+	}
+	folder, err := h.service.CreateVideoDirectory(r.Context(), claims.UserID, sharedID)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, folder)
+}

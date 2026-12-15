@@ -6,6 +6,8 @@ export type ExplorerEntry = {
   name: string;
   kind: 'file' | 'directory';
   size?: number;
+  mime?: string;
+  purpose?: string;
   url?: string;
 };
 

@@ -33,11 +33,13 @@ const layouts = [
 type Layout = (typeof layouts)[number][0];
 
 function PhotoTile({
+  original,
   photo,
   token,
   onOpen,
   onContextMenu,
 }: {
+  original: boolean;
   photo: Photo;
   token?: string | null;
   onOpen: () => void;
@@ -49,13 +51,17 @@ function PhotoTile({
 
   useEffect(() => {
     const target = tile.current;
-    if (!token || photo.cover_url || photo.url || !target) return;
+    if (!token || photo.url || (!original && photo.cover_url) || !target) return;
     const controller = new AbortController();
     const load = () => {
-      getFilePreviewUrl(token, photo.id, controller.signal)
+      (original ? getFileContentUrl : getFilePreviewUrl)(token, photo.id, controller.signal)
         .catch((error: unknown) => {
           if (controller.signal.aborted) throw error;
-          return getFileContentUrl(token, photo.id, controller.signal);
+          return (original ? getFilePreviewUrl : getFileContentUrl)(
+            token,
+            photo.id,
+            controller.signal,
+          );
         })
         .then(({ url }) => {
           if (!controller.signal.aborted) setPreview(url);
@@ -81,7 +87,7 @@ function PhotoTile({
       observer.disconnect();
       controller.abort();
     };
-  }, [photo.id, photo.cover_url, photo.url, token]);
+  }, [photo.id, photo.cover_url, photo.url, token, original]);
 
   return (
     <button
@@ -102,6 +108,12 @@ function PhotoTile({
           loading="lazy"
           decoding="async"
           draggable={false}
+          onLoad={({ currentTarget: image }) => {
+            const button = tile.current;
+            if (!button || !image.naturalWidth || !image.naturalHeight) return;
+            const item = button.closest<HTMLElement>('[data-explorer-item]') ?? button;
+            item.style.setProperty('--ratio', String(image.naturalWidth / image.naturalHeight));
+          }}
           onError={() => {
             if (photo.url && preview !== photo.url) setPreview(photo.url);
             else setFailed(true);
@@ -430,6 +442,7 @@ export function PhotoGallery({
             <PhotoTile
               key={photo.id}
               photo={photo}
+              original={layout === 'collage' && photos.length === 1}
               token={token}
               onContextMenu={(event) => {
                 if (!getActions) return;

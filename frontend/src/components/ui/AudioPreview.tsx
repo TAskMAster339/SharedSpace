@@ -72,7 +72,13 @@ export function AudioPreview({
   onExpand,
   fullScreen = false,
 }: AudioPreviewProps) {
-  const [coverControlsActivation, setCoverControlsActivation] = useState(0);
+  const [hidden, setHidden] = useState(false);
+  const timer = useRef<number>();
+  const reveal = React.useCallback(() => {
+    window.clearTimeout(timer.current);
+    setHidden(false);
+    timer.current = window.setTimeout(() => setHidden(true), 3000);
+  }, []);
   const playback = useAudioPlayback();
   const active =
     !!session &&
@@ -89,6 +95,18 @@ export function AudioPreview({
   );
 
   const trackKey = session?.id ?? name;
+  useEffect(() => {
+    if (!fullScreen) return;
+    reveal();
+    function move(event: PointerEvent) {
+      if (event.pointerType !== 'touch') reveal();
+    }
+    window.addEventListener('pointermove', move);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.clearTimeout(timer.current);
+    };
+  }, [fullScreen, trackKey, reveal]);
   const trackMotion = 'motion-safe:animate-[audio-preview-enter_200ms_ease-out_both]';
 
   return (
@@ -139,10 +157,14 @@ export function AudioPreview({
               type="button"
               aria-label="Показать кнопки на обложке"
               className="absolute inset-0 rounded-theme focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-              onClick={() => setCoverControlsActivation((activation) => activation + 1)}
+              onClick={reveal}
             />
             <div
-              key={coverControlsActivation}
+              role="group"
+              aria-label="Действия на обложке"
+              data-idle={hidden}
+              onPointerLeave={reveal}
+              onBlur={reveal}
               className="audio-cover-controls pointer-events-none absolute inset-2 z-10 [&_button]:pointer-events-auto"
             >
               {favoriteFileId && (

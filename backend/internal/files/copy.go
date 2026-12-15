@@ -78,7 +78,11 @@ func (s *Service) Copy(ctx context.Context, userID string, req CopyRequest, pass
 		}
 		total += file.Size
 	}
-	rootID, err := personalRootForCopy(ctx, tx, userID)
+	purpose := "general"
+	if len(directories) > 0 {
+		purpose = directories[0].purpose
+	}
+	destinationID, err := personalRootForCopy(ctx, tx, userID, purpose)
 	if err != nil {
 		return CopyResponse{}, err
 	}
@@ -101,7 +105,7 @@ func (s *Service) Copy(ctx context.Context, userID string, req CopyRequest, pass
 	var result CopyResponse
 	copiedDirectories := make(map[string]string, len(directories))
 	for i, dir := range directories {
-		parent := rootID
+		parent := destinationID
 		if i > 0 {
 			parent = copiedDirectories[dir.parent]
 		}
@@ -132,11 +136,11 @@ func (s *Service) Copy(ctx context.Context, userID string, req CopyRequest, pass
 	for _, source := range sources {
 		destination := copiedDirectories[source.DirectoryID]
 		if len(directories) == 0 {
-			destination = rootID
+			destination = destinationID
 		}
 		name := source.Filename
 		if len(directories) == 0 {
-			name, _, err = s.availableFilename(ctx, tx, rootID, name, "", 1, true)
+			name, _, err = s.availableFilename(ctx, tx, destinationID, name, "", 1, true)
 			if err != nil {
 				return CopyResponse{}, err
 			}
