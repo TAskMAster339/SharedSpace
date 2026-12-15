@@ -111,7 +111,11 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
   useEffect(() => {
     if (!isAuthenticated) return;
     const shortcut = (event: KeyboardEvent) => {
-      if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f')
+      if (
+        (!event.ctrlKey && !event.metaKey) ||
+        event.altKey ||
+        (event.code !== 'KeyF' && !['f', 'а'].includes(event.key.toLowerCase()))
+      )
         return;
       if ((event.target as HTMLElement)?.closest?.('[role="dialog"], [contenteditable="true"]'))
         return;
@@ -119,8 +123,8 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
       if (window.innerWidth < 768) setMobileSearchOpen(true);
       else window.dispatchEvent(new CustomEvent('sharedspace:focus-search', { detail: 'desktop' }));
     };
-    window.addEventListener('keydown', shortcut);
-    return () => window.removeEventListener('keydown', shortcut);
+    window.addEventListener('keydown', shortcut, true);
+    return () => window.removeEventListener('keydown', shortcut, true);
   }, [isAuthenticated]);
   useEffect(() => {
     if (!mobileSearchOpen) return;

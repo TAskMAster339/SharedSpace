@@ -24,7 +24,7 @@ const steps = [
   {
     label: 'Придумайте пароль',
     example: 'Введите пароль',
-    hint: 'Латинская буква занимает 1 байт, русская — 2. Пробелы по краям не учитываются.',
+    hint: '',
     name: 'new-password',
   },
 ];
@@ -86,7 +86,7 @@ function RegisterPage() {
     }
   };
   return (
-    <div className="flex min-h-full items-center justify-center px-4 py-6">
+    <div className="flex min-h-full flex-col items-center justify-center gap-4 py-6">
       <SEOHead title="Регистрация" description="Создайте аккаунт SharedSpace" />
       <Card className="w-full max-w-md">
         <h1 className="mb-6 text-center text-xl font-semibold text-theme-primary">Регистрация</h1>
@@ -129,7 +129,14 @@ function RegisterPage() {
                 </button>
               )}
             </div>
-            <p id="hint" className="mt-2 text-sm text-theme-secondary">
+            <p
+              id="register-error"
+              role="alert"
+              className="mt-2 rounded-theme border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger empty:hidden"
+            >
+              {error}
+            </p>
+            <p id="hint" className="empty:hidden mt-2 text-sm text-theme-secondary">
               {current.hint}
             </p>
           </div>
@@ -171,10 +178,11 @@ function RegisterPage() {
               </label>
             </>
           )}
-          <p id="register-error" role="alert" className="empty:hidden text-sm text-danger">
-            {error}
-          </p>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2">
+            {' '}
+            <Button type="submit" className="w-full motion-safe:active:scale-95" disabled={busy}>
+              {busy ? 'Создаём аккаунт…' : last ? 'Зарегистрироваться' : 'Далее'}
+            </Button>
             {step > 0 && (
               <Button
                 type="button"
@@ -185,42 +193,48 @@ function RegisterPage() {
                 Назад
               </Button>
             )}
-            <Button type="submit" className="flex-1 motion-safe:active:scale-95" disabled={busy}>
-              {busy ? 'Создаём аккаунт…' : last ? 'Зарегистрироваться' : 'Далее'}
-            </Button>
           </div>
-          <ol aria-label="Ход регистрации" className="flex justify-center items-center">
-            {steps.map(({ label }, i) => {
-              const done = i < step || (i === 2 && complete);
-              return (
-                <li
-                  key={label}
-                  aria-current={i === step ? 'step' : undefined}
-                  className="flex items-center"
-                >
-                  {i > 0 && <span className="w-10 h-px bg-theme-hover" />}
-                  <span
-                    className={
-                      'grid h-6 w-6 place-items-center rounded-full border-2 transition-colors ' +
-                      (done
-                        ? 'bg-[var(--success)] border-[var(--success)] text-white'
-                        : i === step
-                          ? 'border-brand'
-                          : 'border-theme')
-                    }
-                  >
-                    <span className="sr-only">
-                      {label}
-                      {done ? ', выполнено' : ''}
-                    </span>
-                    {done && <Check size={16} />}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
         </form>
-        <p className="mt-5 text-center text-sm text-theme-secondary">
+      </Card>
+      <Card className="w-full max-w-md py-3">
+        <ol aria-label="Ход регистрации" className="flex justify-center items-center">
+          {steps.map(({ label }, i) => {
+            const done = i < step || (i === 2 && complete);
+            return (
+              <li
+                key={label}
+                aria-current={i === step ? 'step' : undefined}
+                className="flex items-center"
+              >
+                {i > 0 && <span className="w-10 h-px bg-theme-hover" />}
+                <button
+                  type="button"
+                  disabled={busy || i >= step}
+                  aria-label={
+                    i < step ? 'Вернуться на шаг «' + label + '»' : 'Шаг ' + (i + 1) + ' · ' + label
+                  }
+                  onClick={() => go(i)}
+                  className={
+                    'relative grid h-6 w-6 place-items-center rounded-full border-2 transition-colors after:absolute after:-inset-2 enabled:hover:ring-4 enabled:hover:ring-brand/20 focus-visible:outline-brand ' +
+                    (done
+                      ? 'bg-[var(--success)] border-[var(--success)] text-white'
+                      : i === step
+                        ? 'border-brand'
+                        : 'border-theme')
+                  }
+                >
+                  <span className="sr-only">
+                    {label}
+                    {done ? ', выполнено' : ''}
+                  </span>
+                  {done && <Check size={16} />}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <p className="mt-3 text-center text-sm text-theme-secondary">
           Уже есть аккаунт?{' '}
           <Link to="/login" className="text-brand">
             Войти

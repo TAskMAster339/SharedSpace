@@ -16,6 +16,9 @@ test('registration keeps one field, validates steps and submits empty profile na
   expect(screen.getByRole('alert').textContent).toContain('Проверьте');
   enter('test@example.com');
   next();
+  fireEvent.click(screen.getByRole('button', { name: 'Вернуться на шаг «Электронная почта»' }));
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('test@example.com');
+  next();
   enter('tester');
   next();
   fireEvent.click(screen.getByText('Назад'));

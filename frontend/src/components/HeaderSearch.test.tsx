@@ -44,13 +44,14 @@ jest.mock('./UserSearch', () => ({
     />
   ),
 }));
-test('Ctrl+F focuses desktop search through the shared focus event', () => {
+test.each(['f', 'а'])('Ctrl+F focuses desktop search with key %s', (key) => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
   const focus = jest.fn();
   window.addEventListener('sharedspace:focus-search', focus);
   render(<Header />);
   const event = new KeyboardEvent('keydown', {
-    key: 'f',
+    key,
+    code: 'KeyF',
     ctrlKey: true,
     cancelable: true,
     bubbles: true,
