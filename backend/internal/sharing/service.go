@@ -449,6 +449,9 @@ func (s *Service) createMediaDirectory(
 		}
 	}
 
+	if shared.Purpose == "video" {
+		return MusicDirectoryResponse{}, apperror.Validation("в видеопапке можно создать только вложенные видеопапки")
+	}
 	if shared.Purpose == "image" {
 		return MusicDirectoryResponse{}, apperror.Validation("в фото-папке можно создать только вложенные фото-папки")
 	}

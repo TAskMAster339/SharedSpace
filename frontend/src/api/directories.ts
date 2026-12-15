@@ -23,9 +23,11 @@ export interface Directory {
   owner_username?: string;
   parent_id: string | null;
   type: 'root' | 'regular';
-  purpose?: 'general' | 'audio' | 'image';
+  purpose?: 'general' | 'audio' | 'image' | 'video';
   is_music_root?: boolean;
   is_photo_root?: boolean;
+  is_video_root?: boolean;
+  files_count?: number;
   created_at: string;
   updated_at: string;
   has_share_links?: boolean;

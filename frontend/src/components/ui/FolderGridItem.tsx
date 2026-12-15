@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Folder, Images, ListMusic, AudioLines } from 'lucide-react';
+import { Folder, Film, Images, ListMusic, AudioLines } from 'lucide-react';
 import { GridItemCaption } from './GridItemCaption';
 import { ItemStatusBadges } from './ItemStatusBadges';
 import { useGridItemMenu } from './useGridItemMenu';
@@ -15,6 +15,7 @@ interface FolderGridItemProps {
   to: string;
   className?: string;
   coverUrl?: string;
+  videoCount?: number;
   isPlaylist?: boolean;
   isPhotoFolder?: boolean;
   isMusicRoot?: boolean;
@@ -38,6 +39,7 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
   to,
   className,
   coverUrl,
+  videoCount,
   isPlaylist = false,
   isPhotoFolder = false,
   isMusicRoot = false,
@@ -53,13 +55,16 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
   onDrop,
   onDragStart,
 }) => {
-  const FolderIcon = isMusicRoot
-    ? AudioLines
-    : isPlaylist
-      ? ListMusic
-      : isPhotoFolder
-        ? Images
-        : Folder;
+  const FolderIcon =
+    videoCount !== undefined
+      ? Film
+      : isMusicRoot
+        ? AudioLines
+        : isPlaylist
+          ? ListMusic
+          : isPhotoFolder
+            ? Images
+            : Folder;
   const [isDragOver, setIsDragOver] = useState(false);
   const dragCounter = useRef(0);
   const menu = useGridItemMenu(onContextMenu && ((event) => onContextMenu(event, id)));
@@ -104,6 +109,7 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
     <div className={cn('flex min-w-0 flex-col items-center pb-2', className)}>
       <Link
         to={to}
+        style={videoCount !== undefined ? { aspectRatio: '16 / 9', maxWidth: 'none' } : undefined}
         aria-label={name}
         draggable={!!onDragStart}
         onDragStart={(e) => onDragStart?.(e, id, name)}
@@ -142,7 +148,11 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
       </Link>
       <GridItemCaption
         name={name}
-        size={sizeBytes === undefined ? '—' : formatFileSize(sizeBytes)}
+        size={
+          sizeBytes === undefined
+            ? '—'
+            : (videoCount === undefined ? '' : videoCount + ' видео · ') + formatFileSize(sizeBytes)
+        }
       />
 
       <ItemActionsMenu

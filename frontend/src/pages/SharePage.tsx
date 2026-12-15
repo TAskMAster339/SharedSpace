@@ -1,3 +1,4 @@
+import { VideoPlayer } from '../components/VideoPlayer';
 import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { playTrack, useAudioPlayback } from '../store/audioPlaybackStore';
 import React, { useEffect, useState, useCallback, useId, useRef } from 'react';
@@ -337,12 +338,7 @@ const SharedFile = ({ token, mode, setMode }: SharedFileProps) => {
       case 'video':
         return (
           <div className="bg-theme-tertiary rounded-theme overflow-hidden">
-            <video
-              src={file.url}
-              controls
-              className="w-full max-h-[70vh]"
-              onError={handleIframeError}
-            />
+            <VideoPlayer key={file.url} src={file.url} />
           </div>
         );
 

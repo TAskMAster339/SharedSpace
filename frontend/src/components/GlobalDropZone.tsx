@@ -1,3 +1,4 @@
+import { filterMediaFiles } from '../utils/mediaUpload';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Upload } from 'lucide-react';
@@ -70,7 +71,12 @@ export const GlobalDropZone: React.FC<GlobalDropZoneProps> = ({ children }) => {
       if (!targetDirId || targetDirId === 'personal') return;
 
       const isOnFavorites = location.pathname === '/favorites';
-      addTasks(Array.from(files), targetDirId, { toFavorites: isOnFavorites });
+      const target = useDragDropStore.getState();
+      const allowed = filterMediaFiles(
+        files,
+        target.targetDirectoryId === targetDirId ? target.purpose : undefined,
+      );
+      if (allowed.length) addTasks(allowed, targetDirId, { toFavorites: isOnFavorites });
     },
     [accessToken, currentDirectoryId, personalStorageId, location.pathname, addTasks],
   );

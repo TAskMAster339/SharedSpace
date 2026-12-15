@@ -57,7 +57,7 @@ func (r *Repository) Find(ctx context.Context, userID, kind, pattern string, cur
 		key = "lower(d.name)"
 		sql = candidateScope(kind) + `SELECT d.id,d.name,
   CASE WHEN p.id IS NOT NULL THEN p.id::text ELSE '' END,COALESCE(p.name,''),d.size_bytes,
-  ''::text,''::text,''::text,''::text,''::text,d.created_at,d.updated_at,lower(d.name),(d.is_music_root OR d.is_photo_root OR d.is_shared_music_root OR d.is_shared_photo_root),EXISTS(SELECT 1 FROM shared_directories sd WHERE sd.directory_id=d.id)
+  ''::text,''::text,''::text,''::text,''::text,d.created_at,d.updated_at,lower(d.name),(d.is_music_root OR d.is_video_root OR d.is_photo_root OR d.is_shared_music_root OR d.is_shared_photo_root),EXISTS(SELECT 1 FROM shared_directories sd WHERE sd.directory_id=d.id)
   FROM candidates d JOIN visible v ON v.id=d.id
   LEFT JOIN directories p ON p.id=d.parent_id AND p.id IN (SELECT id FROM visible)
   WHERE d.type<>'root' AND d.name ILIKE $2 ESCAPE E'\\'`

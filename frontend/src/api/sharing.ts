@@ -10,7 +10,7 @@ export interface SharedDirectoryWithStats {
   role: string;
   music_directory_id?: string;
   photo_directory_id?: string;
-  purpose?: 'general' | 'audio' | 'image';
+  purpose?: 'general' | 'audio' | 'image' | 'video';
   member_count: number;
   file_count: number;
   member_usernames: string[];

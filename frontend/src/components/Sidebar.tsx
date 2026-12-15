@@ -19,6 +19,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
   const currentPath = location.pathname;
   const musicDirectoryId = useDirectoryStore((s) => s.musicDirectoryId);
   const photoDirectoryId = useDirectoryStore((s) => s.photoDirectoryId);
+  const videoDirectoryId = useDirectoryStore((s) => s.videoDirectoryId);
   const currentSection = useDirectoryStore((s) => s.currentSection);
   const { menuItems, storageUsed, storageQuota, shareLinksUsed, shareLinksQuota, isLoading } =
     useSidebarMenu();
@@ -54,9 +55,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
               const personal = item.path.startsWith('/directories/');
               const musicPath = musicDirectoryId ? `/directories/${musicDirectoryId}` : undefined;
               const photoPath = photoDirectoryId ? `/directories/${photoDirectoryId}` : undefined;
+              const videoPath = videoDirectoryId ? `/directories/${videoDirectoryId}` : undefined;
               const isActive =
                 currentPath === item.path ||
-                (personal && (currentPath === musicPath || currentPath === photoPath)) ||
+                (personal &&
+                  (currentPath === musicPath ||
+                    currentPath === photoPath ||
+                    currentPath === videoPath)) ||
                 isSidebarItemActive(item.path, currentPath, currentSection);
               const showStorageChildren = personal && !collapsed && isActive;
               return (
@@ -115,7 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                         {[
                           { path: item.path, label: 'Корень', Icon: FolderRoot },
                           { path: musicPath, label: 'Музыка', Icon: AudioLines },
-                          { label: 'Видео', Icon: Film },
+                          { path: videoPath, label: 'Видео', Icon: Film },
                           { path: photoPath, label: 'Картинки', Icon: Images },
                         ].map(({ path, label, Icon }) =>
                           path ? (
@@ -136,15 +141,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                                 />
                                 {label}
                               </Link>
-                            </li>
-                          ) : label === 'Видео' ? (
-                            <li
-                              key={label}
-                              className="flex min-h-9 items-center gap-2 px-3 text-theme-muted"
-                            >
-                              <Icon size={16} aria-hidden="true" />
-                              {label}
-                              <span className="ml-auto text-xs">Скоро</span>
                             </li>
                           ) : null,
                         )}

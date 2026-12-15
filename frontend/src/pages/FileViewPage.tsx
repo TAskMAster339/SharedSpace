@@ -1,3 +1,5 @@
+import { useVideoPlaylist } from '../hooks/useVideoPlaylist';
+import { VideoPlayer } from '../components/VideoPlayer';
 import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { PhotoViewer } from '../components/ui/PhotoGallery';
 import React, { useEffect, useState, useCallback, useId, useRef } from 'react';
@@ -148,6 +150,13 @@ const FileViewPage: React.FC = () => {
   const [expandedPhotoId, setExpandedPhotoId] = useState<string>();
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [directory, setDirectory] = useState<Directory | null>(null);
+  const neighbors = useVideoPlaylist(
+    directory?.purpose === 'video' && file?.directory_id === directory.id
+      ? directory.id
+      : undefined,
+    id,
+    accessToken,
+  );
   const [ownerUsername, setOwnerUsername] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -472,16 +481,17 @@ const FileViewPage: React.FC = () => {
           </div>
         );
 
-      case 'video':
+      case 'video': {
+        const openVideo = (target?: string) =>
+          target ? () => navigate('/files/' + target, { replace: true }) : undefined;
         return (
           <div className="bg-theme-tertiary rounded-theme overflow-hidden">
             {fileUrl ? (
-              <video
+              <VideoPlayer
+                key={fileUrl}
                 src={fileUrl}
-                controls
-                className="w-full max-h-[70vh]"
-                controlsList="nodownload"
-                onError={handleIframeError}
+                previous={openVideo(neighbors.previous)}
+                next={openVideo(neighbors.next)}
               />
             ) : (
               <div className="flex flex-col items-center gap-4 py-12 text-theme-muted">
@@ -491,7 +501,7 @@ const FileViewPage: React.FC = () => {
             )}
           </div>
         );
-
+      }
       case 'audio': {
         const collection = isFavoritesPlaylist
           ? 'Избранная музыка'

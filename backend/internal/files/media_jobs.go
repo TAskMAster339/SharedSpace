@@ -94,14 +94,15 @@ func (s *Service) getMediaFile(ctx context.Context, db dbTX, userID, kind string
 		if err := requireMediaAccess(ctx, checker, userID, file.DirectoryID, access.ActionUpload); err != nil {
 			return file, err
 		}
-		if payload.Target != "jpg" && payload.Target != "png" && payload.Target != "gif" && payload.Target != "webp" {
-			directory, err := s.repo.FindDirectoryByID(ctx, db, file.DirectoryID)
-			if err != nil {
-				return file, err
-			}
-			if directory.Purpose == "image" {
-				return file, apperror.Validation("результат конвертации нельзя сохранить в фото-папке")
-			}
+		directory, err := s.repo.FindDirectoryByID(ctx, db, file.DirectoryID)
+		if err != nil {
+			return file, err
+		}
+		if directory.Purpose == "image" && payload.Target != "jpg" && payload.Target != "png" && payload.Target != "gif" && payload.Target != "webp" {
+			return file, apperror.Validation("результат конвертации нельзя сохранить в фото-папке")
+		}
+		if (directory.Purpose == "video" || directory.Purpose == "audio") && !strings.HasPrefix(mimeMap[payload.Target], directory.Purpose+"/") {
+			return file, apperror.Validation("формат результата не подходит для этой папки")
 		}
 	}
 	return file, nil

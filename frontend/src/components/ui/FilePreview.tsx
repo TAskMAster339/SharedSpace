@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { videoTime } from '../VideoPlayer';
 import { Play } from 'lucide-react';
-import { getFilePreviewUrl } from '../../api/files';
+import { getFileContentUrl, getFilePreviewUrl } from '../../api/files';
 import { useAuthStore } from '../../store/authStore';
 import { FileIcon } from './FileIcon';
 
 interface FilePreviewProps {
   fileId: string;
+  videoSrc?: string;
   type: string;
   size?: number;
   className?: string;
@@ -14,6 +16,7 @@ interface FilePreviewProps {
 
 export const FilePreview: React.FC<FilePreviewProps> = ({
   fileId,
+  videoSrc,
   type,
   size = 20,
   className,
@@ -23,6 +26,22 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
   const ref = useRef<HTMLSpanElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
+  const [source, setSource] = useState<string>();
+  const [duration, setDuration] = useState('');
+  useEffect(() => {
+    setSource(undefined);
+    setDuration('');
+    if (!visible || !fill || type !== 'video' || videoSrc || !token) return;
+    const controller = new AbortController();
+    getFileContentUrl(token, fileId, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setSource(result.url);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSource(undefined);
+      });
+    return () => controller.abort();
+  }, [fileId, fill, type, visible, videoSrc, token]);
   const media = type === 'img' || type === 'video';
 
   useEffect(() => {
@@ -34,6 +53,10 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
+        if (type === 'video' && fill) {
+          setVisible(entry.isIntersecting);
+          return;
+        }
         if (entry.isIntersecting) {
           setVisible(true);
           observer.disconnect();
@@ -43,11 +66,11 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [media]);
+  }, [media, fill, type]);
 
   useEffect(() => {
     setUrl(null);
-    if (!media || !visible || !token) return;
+    if (!media || !visible || !token || videoSrc) return;
     const controller = new AbortController();
     getFilePreviewUrl(token, fileId, controller.signal)
       .then((result) => {
@@ -59,7 +82,7 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
     return () => {
       controller.abort();
     };
-  }, [fileId, media, visible, token]);
+  }, [fileId, media, visible, token, videoSrc]);
 
   return (
     <span
@@ -67,6 +90,25 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
       className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-theme ${fill ? 'w-full h-full' : ''} ${url ? 'bg-theme-secondary' : ''}`}
       style={fill ? undefined : { width: size, height: size }}
     >
+      {visible && fill && type === 'video' && (videoSrc || source) && (
+        <video
+          muted
+          playsInline
+          aria-hidden="true"
+          preload="metadata"
+          src={videoSrc || source}
+          onLoadedMetadata={(event) => {
+            const t = event.currentTarget.duration;
+            if (Number.isFinite(t)) setDuration(videoTime(t));
+          }}
+          className={url ? 'hidden' : 'absolute inset-0 w-full h-full object-cover'}
+        />
+      )}
+      {duration && (
+        <span className="absolute right-1 bottom-1 z-10 rounded bg-black/75 px-1 text-xs tabular-nums text-white">
+          {duration}
+        </span>
+      )}
       {url ? (
         <>
           <img
@@ -82,12 +124,14 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
             <span
               role="img"
               aria-label="Видео"
-              className="absolute bottom-1 right-1 flex items-center justify-center p-1 rounded-theme bg-black/60 text-white pointer-events-none"
+              className="absolute inset-auto flex items-center justify-center p-1 rounded-theme bg-black/60 text-white pointer-events-none"
             >
               <Play size={12} fill="currentColor" aria-hidden="true" />
             </span>
           )}
         </>
+      ) : videoSrc || source ? (
+        <Play className="relative text-white drop-shadow" fill="currentColor" />
       ) : (
         <FileIcon type={type} size={size} className={className} />
       )}

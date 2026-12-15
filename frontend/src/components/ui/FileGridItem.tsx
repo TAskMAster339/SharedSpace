@@ -16,6 +16,7 @@ interface FileGridItemProps {
   type: FileIconType | string;
   to: string;
   className?: string;
+  videoSrc?: string;
   coverUrl?: string;
   isFavorite?: boolean;
   hasShareLinks?: boolean;
@@ -39,6 +40,7 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
   type,
   to,
   className,
+  videoSrc,
   coverUrl,
   isFavorite = false,
   hasShareLinks = false,
@@ -60,6 +62,9 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
     <div className={cn('flex min-w-0 flex-col items-center pb-2', className)}>
       <Link
         to={to}
+        style={
+          type === 'video' ? { aspectRatio: '16 / 9', maxWidth: 'none', padding: 0 } : undefined
+        }
         aria-label={name}
         draggable={!!onDragStart}
         onDragStart={(e) => onDragStart?.(e, id, name)}
@@ -86,6 +91,7 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
           />
         ) : (
           <FilePreview
+            videoSrc={videoSrc}
             fileId={id}
             type={type}
             size={64}

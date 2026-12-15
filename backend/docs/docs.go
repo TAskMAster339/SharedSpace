@@ -1805,7 +1805,8 @@ const docTemplate = `{
                         "enum": [
                             "general",
                             "audio",
-                            "image"
+                            "image",
+                            "video"
                         ],
                         "type": "string",
                         "description": "Directory purpose",
@@ -5592,6 +5593,9 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "is_photo_root": {
+                    "type": "boolean"
+                },
+                "is_video_root": {
                     "type": "boolean"
                 },
                 "name": {

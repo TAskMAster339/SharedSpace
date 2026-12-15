@@ -84,7 +84,7 @@ func (s *Service) Upload(ctx context.Context, userID, directoryID string, upload
 		return UploadFilesResponse{}, apperror.WrapInternal("поиск директории назначения", err)
 	}
 	var audioCovers [][]byte
-	if directory.Purpose == "audio" {
+	if directory.Purpose == "audio" || directory.Purpose == "video" {
 		audioCovers = make([][]byte, len(uploads))
 		uploads = append([]FileUpload(nil), uploads...)
 		for i := range uploads {
@@ -92,7 +92,7 @@ func (s *Service) Upload(ctx context.Context, userID, directoryID string, upload
 			if !ok {
 				return UploadFilesResponse{}, apperror.Internal("загруженный файл не поддерживает перемотку")
 			}
-			info, err := probeAudio(ctx, input)
+			info, err := probeMedia(ctx, input, directory.Purpose == "video")
 			if err != nil {
 				return UploadFilesResponse{}, err
 			}
@@ -414,8 +414,8 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 			}
 		}
 
-		if directory.Purpose == "audio" && targetParent != file.DirectoryID {
-			verifiedAudio, err = s.probeStoredAudio(ctx, file.ObjectKey)
+		if (directory.Purpose == "audio" || directory.Purpose == "video") && targetParent != file.DirectoryID {
+			verifiedAudio, err = s.probeStoredMedia(ctx, file.ObjectKey, directory.Purpose == "video")
 			verifiedMIME = verifiedAudio.MIME
 			if err != nil {
 				return FileMetadataResponse{}, err
@@ -610,8 +610,8 @@ func (s *Service) Restore(ctx context.Context, userID, fileID string) error {
 		}
 	}
 
-	if dir.Purpose == "audio" {
-		if _, err := s.probeStoredAudio(ctx, file.ObjectKey); err != nil {
+	if dir.Purpose == "audio" || dir.Purpose == "video" {
+		if _, err := s.probeStoredMedia(ctx, file.ObjectKey, dir.Purpose == "video"); err != nil {
 			return err
 		}
 	}
