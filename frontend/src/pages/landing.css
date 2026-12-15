@@ -1,9 +1,3 @@
-header.landing-header {
-  background: color-mix(in srgb, var(--bg-secondary) 90%, transparent);
-  backdrop-filter: blur(16px);
-  padding-inline: max(16px, max(5%, calc((100% - 1360px) / 2)));
-  transition: background 0.3s;
-}
 .landing {
   --blue: #1361e7;
   --wash: #edf5ff;
@@ -21,7 +15,7 @@ header.landing-header {
   scroll-margin-top: var(--app-header-height);
 }
 .lp-wrap {
-  width: min(1360px, 90%);
+  width: var(--guest-width);
   margin: auto;
 }
 .lp-split {
@@ -813,15 +807,6 @@ body:has(.lp-view[open]) {
   }
 }
 @media (max-width: 640px) {
-  header.landing-header {
-    padding-inline: 10px;
-  }
-  header.landing-header a {
-    padding-inline: 9px;
-  }
-  .lp-wrap {
-    width: 90%;
-  }
   .lp-stage {
     margin-right: 0;
   }
@@ -953,8 +938,7 @@ body:has(.lp-view[open]) {
 @media (prefers-reduced-motion: reduce) {
   .landing,
   .landing *,
-  .landing *:before,
-  header.landing-header {
+  .landing *:before {
     animation: none;
     transition: none;
   }

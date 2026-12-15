@@ -1,60 +1,46 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { GitFork } from 'lucide-react';
-import { useAuth } from '../hooks/useAuth';
 import { PRIVACY_POLICY_PATH } from '../constants/privacy';
+import { cn } from '../utils/cn';
+import { BrandLink } from './BrandLink';
 
-const logo = '/logo-mark.png';
+interface FooterProps {
+  authenticated: boolean;
+  hasMobilePlayer: boolean;
+}
 
-const GITHUB_URL = 'https://github.com/TAskMAster339/SharedSpace';
-
-export const Footer: React.FC = () => {
-  const { isAuthenticated } = useAuth();
-  const location = useLocation();
-  const isOnLandingPage = location.pathname === '/';
-  const year = new Date().getFullYear();
-
+export function Footer({ authenticated, hasMobilePlayer }: FooterProps) {
   return (
-    <footer className="border-t border-theme mt-4">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-        {isOnLandingPage ? (
-          <div className="flex items-center gap-2">
-            <img src={logo} alt="SharedSpace" className="w-7 h-7 rounded-theme shadow-theme-card" />
-            <span className="text-sm font-semibold tracking-tight">
-              <span className="text-brand-dark dark:text-brand">Shared</span>
-              <span className="text-brand">Space</span>
-            </span>
-          </div>
-        ) : (
-          <Link
-            to={isAuthenticated ? '/dashboard' : '/'}
-            className="flex items-center gap-2 cursor-pointer"
-          >
-            <img src={logo} alt="SharedSpace" className="w-7 h-7 rounded-theme shadow-theme-card" />
-            <span className="text-sm font-semibold tracking-tight">
-              <span className="text-brand-dark dark:text-brand">Shared</span>
-              <span className="text-brand">Space</span>
-            </span>
-          </Link>
+    <footer
+      className={cn(
+        'shrink-0 border-t border-theme bg-theme-secondary',
+        !authenticated && 'guest-frame',
+      )}
+    >
+      <div
+        className={cn(
+          'mx-auto flex flex-col items-center justify-between gap-3 pt-4 text-xs md:py-6 md:text-sm lg:flex-row',
+          authenticated && 'max-w-6xl px-4 sm:px-6',
+          hasMobilePlayer ? (authenticated ? 'pb-40' : 'pb-24') : authenticated ? 'pb-20' : 'pb-4',
         )}
-
-        <p className="text-sm text-theme-muted text-center">
-          © {year} SharedSpace. Учебный проект.
+      >
+        <BrandLink to={authenticated ? '/dashboard' : '/'} size="footer" />
+        <p className="text-theme-secondary text-center">
+          © {new Date().getFullYear()} SharedSpace. Учебный проект.
         </p>
-
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 font-medium text-theme-secondary">
           <Link
             to={PRIVACY_POLICY_PATH}
-            className="text-sm font-medium text-theme-secondary hover:text-theme-primary transition-colors"
+            className="py-1 hover:text-theme-primary transition-colors"
           >
             Политика конфиденциальности
           </Link>
-
           <a
-            href={GITHUB_URL}
+            href="https://github.com/TAskMAster339/SharedSpace"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-sm font-medium text-theme-secondary hover:text-theme-primary transition-colors"
+            className="flex items-center gap-1.5 py-1 hover:text-theme-primary transition-colors"
           >
             <GitFork size={16} />
             GitHub
@@ -63,4 +49,4 @@ export const Footer: React.FC = () => {
       </div>
     </footer>
   );
-};
+}

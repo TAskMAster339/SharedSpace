@@ -6,8 +6,7 @@ import React, {
   useLayoutEffect,
   useState,
 } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
-import { GitFork } from 'lucide-react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { DesktopAudioMiniPlayer, MobileAudioMiniPlayer } from './AudioMiniPlayer';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
@@ -18,12 +17,8 @@ import { MobileBottomNav } from './MobileBottomNav';
 import { ScrollToTopButton } from './ScrollToTopButton';
 import { useAuth } from '../hooks/useAuth';
 import { cn } from '../utils/cn';
-import { PRIVACY_POLICY_PATH } from '../constants/privacy';
 import { useAudioPlayback } from '../store/audioPlaybackStore';
 import { UploadProgressModal } from './ui/UploadProgressModal';
-
-const GITHUB_URL = 'https://github.com/TAskMAster339/SharedSpace';
-const CURRENT_YEAR = new Date().getFullYear();
 
 interface LayoutProps {
   children?: React.ReactNode;
@@ -64,7 +59,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
       : location.pathname !== `/files/${audioTrack.id}`);
 
   return (
-    <div className={cn('bg-theme-primary flex flex-col', workspace ? 'h-dvh' : 'min-h-screen')}>
+    <div className={cn('bg-theme-primary flex flex-col', workspace ? 'h-dvh' : 'min-h-dvh')}>
       {!reader && (
         <Header
           sidebar={
@@ -104,35 +99,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
           </div>
           {showMiniPlayer && !workspace && <DesktopAudioMiniPlayer />}
           {!workspace && (
-            <>
-              <div
-                className={`md:hidden shrink-0 border-t border-theme px-4 py-3 text-center${showMobileMiniPlayer ? (isAuthenticated ? ' pb-40' : ' pb-24') : isAuthenticated ? ' pb-20' : ''}`}
-              >
-                <p className="text-xs text-theme-muted">
-                  &copy; {CURRENT_YEAR} SharedSpace. Учебный проект.
-                </p>
-                <div className="flex items-center justify-center gap-4 mt-2">
-                  <Link
-                    to={PRIVACY_POLICY_PATH}
-                    className="text-xs text-theme-muted hover:text-theme-secondary transition-colors"
-                  >
-                    Политика конфиденциальности
-                  </Link>
-                  <a
-                    href={GITHUB_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-theme-muted hover:text-theme-secondary transition-colors"
-                  >
-                    <GitFork size={12} />
-                    GitHub
-                  </a>
-                </div>
-              </div>
-              <div className="hidden md:block">
-                <Footer />
-              </div>
-            </>
+            <Footer authenticated={isAuthenticated} hasMobilePlayer={showMobileMiniPlayer} />
           )}
         </div>
       </div>
