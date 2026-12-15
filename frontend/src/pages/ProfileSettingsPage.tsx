@@ -96,7 +96,7 @@ const InfoRow: React.FC<InfoRowProps> = ({ icon, label, value }) => (
     </span>
     <div className="min-w-0">
       <p className="text-xs text-theme-secondary">{label}</p>
-      <p className="text-theme-primary font-medium truncate">{value || '—'}</p>
+      <p className="text-theme-primary font-medium">{value || '—'}</p>
     </div>
   </div>
 );
@@ -284,7 +284,7 @@ const ProfileSettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-0 space-y-5">
+    <div className="w-full max-w-3xl mx-auto space-y-5 [overflow-wrap:anywhere]">
       <SEOHead
         title={user?.username ? `Настройки — ${user.username}` : 'Настройки профиля'}
         description="Редактирование личных данных, смена пароля и управление аккаунтом."
@@ -407,7 +407,7 @@ const ProfileSettingsPage: React.FC = () => {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex-wrap gap-2">
           <CardTitle>Безопасность</CardTitle>
           {!isChangingPassword && (
             <Button
@@ -477,7 +477,7 @@ const ProfileSettingsPage: React.FC = () => {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex-wrap gap-2">
           <CardTitle className="text-danger">Удаление аккаунта</CardTitle>
           <Button
             variant="danger"
