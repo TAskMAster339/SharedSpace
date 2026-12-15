@@ -4,7 +4,7 @@ import { explorerKey, type ExplorerEntry } from '../utils/explorerBatch';
 
 export function useExplorerDrag() {
   const cleanup = useRef<() => void>();
-  const [preview, setPreview] = useState<{ x: number; y: number; label: string }>();
+  const [preview, setPreview] = useState<{ x: number; y: number; label: string; state?: string }>();
 
   useEffect(() => () => cleanup.current?.(), []);
 
@@ -26,23 +26,28 @@ export function useExplorerDrag() {
     let y = origin.y;
     let target: HTMLElement | null = null;
 
+    let reason: string | undefined;
+    function feedback() {
+      setPreview({
+        x,
+        y,
+        label: reason || (target ? 'Можно перенести' : label),
+        state: reason ? 'blocked' : target ? 'allowed' : undefined,
+      });
+    }
     function findTarget() {
       const candidate = document
         .elementFromPoint(x, y)
         ?.closest<HTMLElement>('[data-explorer-drop]');
       const key = candidate?.dataset.explorerItem;
       const purpose = candidate?.dataset.dropPurpose;
-      const next = purpose
-        ? acceptsSidebarDrop(entries, purpose)
-          ? candidate
-          : null
-        : key && !excluded.has(key)
-          ? candidate
-          : null;
+      const next = candidate && (!key || !excluded.has(key)) ? candidate : null;
       if (target === next) return;
       target?.removeAttribute('data-explorer-drop-active');
       target = next;
-      target?.setAttribute('data-explorer-drop-active', '');
+      reason = next && purpose ? dropRejection(entries, purpose, !key) : undefined;
+      target?.setAttribute('data-explorer-drop-active', reason ? 'blocked' : 'allowed');
+      feedback();
     }
 
     function scroll() {
@@ -65,7 +70,7 @@ export function useExplorerDrag() {
         frame = requestAnimationFrame(scroll);
       }
       next.preventDefault();
-      setPreview({ x, y, label });
+      feedback();
     }
 
     function suppressClick(click: MouseEvent) {
@@ -83,7 +88,7 @@ export function useExplorerDrag() {
       setPreview(undefined);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', finish);
-      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('blur', stop);
       window.removeEventListener('keydown', escape, true);
       window.removeEventListener('dragstart', preventNativeDrag, true);
@@ -92,12 +97,15 @@ export function useExplorerDrag() {
       cleanup.current = undefined;
     }
 
+    function cancel(event: PointerEvent) {
+      if (event.pointerId === pointerId) stop();
+    }
     function finish(up: PointerEvent) {
       if (up.pointerId !== pointerId) return;
       x = up.clientX;
       y = up.clientY;
       if (active) findTarget();
-      const destination = target?.dataset.explorerDrop;
+      const destination = reason ? undefined : target?.dataset.explorerDrop;
       stop();
       if (destination) onDrop(entries, destination);
     }
@@ -111,7 +119,7 @@ export function useExplorerDrag() {
     cleanup.current = stop;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', finish);
-    window.addEventListener('pointercancel', stop);
+    window.addEventListener('pointercancel', cancel);
     window.addEventListener('blur', stop);
     window.addEventListener('keydown', escape, true);
     window.addEventListener('dragstart', preventNativeDrag, true);
@@ -120,16 +128,24 @@ export function useExplorerDrag() {
   return { startDrag, preview };
 }
 
-export function acceptsSidebarDrop(entries: ExplorerEntry[], purpose: string) {
-  return (
-    entries.length > 0 &&
-    entries.every(
-      (item) =>
-        item.kind === 'file' &&
-        (purpose === 'general' ||
-          (purpose === 'image'
-            ? ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(item.mime || '')
-            : item.mime?.startsWith(purpose + '/'))),
-    )
-  );
+const restrictions: Record<string, string> = {
+  video: 'Только видео',
+  audio: 'Только аудиофайлы',
+  image: 'Только JPG, PNG, GIF и WebP',
+};
+export function dropRejection(entries: ExplorerEntry[], purpose: string, sidebar = false) {
+  for (const item of entries) {
+    if (item.kind === 'directory') {
+      if (sidebar) return 'Переносите только файлы';
+      if ((item.purpose ?? 'general') !== purpose) return 'Несовместимый тип папки';
+      continue;
+    }
+    if (purpose === 'general') continue;
+    const supported =
+      purpose === 'image'
+        ? ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(item.mime || '')
+        : item.mime?.startsWith(purpose + '/');
+    if (!supported) return restrictions[purpose] || 'Неподходящий формат';
+  }
+  return undefined;
 }

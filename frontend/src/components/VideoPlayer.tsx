@@ -124,6 +124,7 @@ export function VideoPlayer({
   return (
     <div
       ref={container}
+      data-mini-video={onRestore ? true : undefined}
       role="group"
       aria-label="Видеоплеер"
       tabIndex={0}
@@ -167,7 +168,7 @@ export function VideoPlayer({
       <div className="px-3 py-2">
         <input
           type="range"
-          className="w-full accent-brand"
+          className="w-full accent-[var(--brand)]"
           aria-label="Позиция видео"
           aria-valuetext={videoTime(time)}
           min={0}
@@ -178,9 +179,14 @@ export function VideoPlayer({
             if (video.current) video.current.currentTime = Number(e.target.value);
           }}
         />
-        <div className="flex flex-wrap items-center gap-1 text-xs tabular-nums [&_button]:p-2 [&_button]:rounded-theme [&_button:hover]:bg-white/20">
+        <div className="video-controls flex flex-wrap items-center gap-1 text-xs tabular-nums [&_button]:p-2 [&_button]:rounded-theme [&_button:hover]:bg-white/20">
           {previous && (
-            <button type="button" aria-label="Предыдущее видео" onClick={previous}>
+            <button
+              type="button"
+              data-expanded-control
+              aria-label="Предыдущее видео"
+              onClick={previous}
+            >
               <SkipBack size={18} />
             </button>
           )}
@@ -203,8 +209,9 @@ export function VideoPlayer({
             {volume ? <Volume2 size={18} /> : <VolumeX size={18} />}
           </button>
           <input
+            data-expanded-control
             aria-label="Громкость"
-            className="w-16 accent-brand sm:w-24"
+            className="w-16 accent-[var(--brand)] sm:w-24"
             type="range"
             min={0}
             max={1}
@@ -218,6 +225,7 @@ export function VideoPlayer({
             }}
           />
           <select
+            data-expanded-control
             aria-label="Скорость"
             className="ml-auto bg-black p-2"
             defaultValue="1"
@@ -234,6 +242,7 @@ export function VideoPlayer({
           {onAutomatic && (
             <button
               type="button"
+              data-expanded-control
               role="switch"
               aria-label="Автопереход"
               aria-checked={automatic}
@@ -259,6 +268,7 @@ export function VideoPlayer({
           {onRestore ? (
             <button
               type="button"
+              className="ml-auto"
               title="Вернуться к видео"
               aria-label="Вернуться к видео"
               onClick={onRestore}

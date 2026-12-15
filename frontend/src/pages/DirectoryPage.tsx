@@ -887,6 +887,7 @@ const DirectoryPage: React.FC = () => {
       (folder): ExplorerEntry => ({
         id: folder.id,
         name: folder.name,
+        purpose: folder.purpose ?? 'general',
         kind: 'directory',
       }),
     ),
@@ -900,7 +901,8 @@ const DirectoryPage: React.FC = () => {
       }),
     ),
   ];
-  const explorerKeys = explorerItems.map(explorerKey);
+  const entriesByKey = new Map(explorerItems.map((entry) => [explorerKey(entry), entry]));
+  const explorerKeys = Array.from(entriesByKey.keys());
   const selection = useExplorerSelection(id ?? '', explorerKeys);
   const selectedItems = explorerItems.filter((item) => selection.selected.has(explorerKey(item)));
   const [selectionMenu, setSelectionMenu] = useState<MenuPoint>();
@@ -1439,11 +1441,12 @@ const DirectoryPage: React.FC = () => {
         focused={selection.focused === key}
         viewMode={mode}
         dropId={kind === 'directory' ? itemId : undefined}
+        dropPurpose={kind === 'directory' ? entriesByKey.get(key)?.purpose : undefined}
         onPointerDown={(event) => {
           if (batchBusy || batchModal) return;
           const target = event.target as HTMLElement;
           if (!target.closest('a, [data-explorer-open]') || target.closest('button')) return;
-          const item = explorerItems.find((candidate) => explorerKey(candidate) === key);
+          const item = entriesByKey.get(key);
           const entries = selection.selected.has(key) ? selectedItems : item ? [item] : [];
           if (entries.length && entries.every(canMoveItem)) {
             startDrag(
@@ -1797,13 +1800,14 @@ const DirectoryPage: React.FC = () => {
       {dragPreview && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-[55] max-w-48 truncate rounded-theme border border-theme bg-theme-secondary px-3 py-2 text-sm text-theme-primary shadow-theme-dropdown"
+          data-drop-feedback={dragPreview.state}
+          className="pointer-events-none fixed z-[55] max-w-60 rounded-theme border border-theme bg-theme-secondary px-3 py-2 text-sm text-theme-primary shadow-theme-dropdown"
           style={{
-            left: Math.min(dragPreview.x + 12, window.innerWidth - 200),
+            left: Math.min(dragPreview.x + 12, window.innerWidth - 248),
             top: Math.max(0, dragPreview.y - 38),
           }}
         >
-          {dragPreview.label}
+          <span className="block truncate">{dragPreview.label}</span>
         </div>
       )}
       {!isEmpty && explorerActions}

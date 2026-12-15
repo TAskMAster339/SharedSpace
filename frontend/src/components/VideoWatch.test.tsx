@@ -63,3 +63,23 @@ test('keeps the player mounted when the page closes in mini mode', () => {
   expect(screen.queryByLabelText('Видеозапись')).toBeNull();
   window.matchMedia = media;
 });
+
+test('starting either media pauses the other without a second sound stream', () => {
+  render(
+    <>
+      <audio aria-label="Музыка" />
+      <VideoDock />
+      <VideoWatch id="v" title="Ролик" owner="alex" src="/v" onBack={jest.fn()} />
+    </>,
+  );
+  const audio = screen.getByLabelText('Музыка') as HTMLAudioElement;
+  const video = screen.getByLabelText('Видеозапись') as HTMLVideoElement;
+  for (const el of [audio, video]) {
+    Object.defineProperty(el, 'paused', { value: false });
+    el.pause = jest.fn();
+  }
+  fireEvent.play(video);
+  expect(audio.pause).toHaveBeenCalledTimes(1);
+  fireEvent.play(audio);
+  expect(video.pause).toHaveBeenCalledTimes(1);
+});

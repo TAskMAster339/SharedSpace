@@ -343,7 +343,7 @@ const FavoritesPage: React.FC = () => {
           className="rounded-theme border border-theme px-3 py-1.5 text-sm aria-pressed:bg-brand/10 aria-pressed:text-brand"
           onClick={() => setSearchParams({ tab: 'photos' })}
         >
-          Избранные картинки
+          Картинки
         </button>
         {purpose === 'audio' && !isLoading && files.length > 0 && (
           <button

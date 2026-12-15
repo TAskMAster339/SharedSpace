@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState, useEffect } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { create } from 'zustand';
 import { useNavigate } from 'react-router-dom';
+import { stopTrack, useAudioPlayback } from '../store/audioPlaybackStore';
 import { ApiError } from '../api/client';
 import { getFileContentUrl, getFileMetadata } from '../api/files';
 import { useAuthStore } from '../store/authStore';
@@ -76,6 +77,24 @@ export function VideoDock() {
   const [automatic, setAutomatic] = useState(
     () => localStorage.getItem('video-autoplay') !== 'off',
   );
+  useEffect(() => {
+    function exclusivePlayback(event: Event) {
+      const media = event.target;
+      const video = host.querySelector('video');
+      if (!video) return;
+      if (media === video) {
+        if (useAudioPlayback.getState().track) stopTrack();
+        document.querySelectorAll('audio').forEach((audio) => {
+          if (!audio.paused) audio.pause();
+        });
+      } else if (media instanceof HTMLAudioElement) {
+        if (!video.paused) video.pause();
+        if (useDock.getState().mini) close();
+      }
+    }
+    document.addEventListener('play', exclusivePlayback, true);
+    return () => document.removeEventListener('play', exclusivePlayback, true);
+  }, [host]);
   const previousUser = useRef(user);
   useEffect(() => {
     if (previousUser.current !== user) {
@@ -199,6 +218,7 @@ export function VideoDock() {
           }
           onEnded={automatic ? next : undefined}
           onMinimize={() => {
+            if (useAudioPlayback.getState().track) stopTrack();
             flushSync(() => useDock.setState({ mini: true, slot: undefined }));
             onBack();
           }}
