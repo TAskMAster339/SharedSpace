@@ -93,7 +93,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
             <div
               className={cn(
                 'self-center w-full flex-1 flex flex-col',
-                workspace ? 'min-h-0' : 'max-w-6xl',
+                workspace ? 'min-h-0' : !isOnLandingPage && 'max-w-6xl',
                 !workspace && !isOnLandingPage && 'p-4 sm:p-6',
               )}
             >

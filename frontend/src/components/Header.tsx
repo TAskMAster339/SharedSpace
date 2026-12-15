@@ -172,7 +172,12 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
     const el = document.getElementById(id);
     if (el) {
       e.preventDefault();
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.scrollIntoView({
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+        block: 'start',
+      });
     }
   };
 
@@ -181,6 +186,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
       className={cn(
         'sticky top-0 z-50 flex h-[var(--app-header-height)] w-full shrink-0 items-center justify-between border-b border-theme bg-theme-secondary sm:px-6',
         workspace ? 'gap-2 px-2' : 'px-4',
+        isOnLandingPage && 'landing-header',
       )}
     >
       <div
@@ -263,7 +269,14 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
               onClick={scrollToSection('how-it-works')}
               className="text-sm font-medium text-theme-secondary hover:text-theme-primary transition-colors"
             >
-              Как это работает
+              Как начать
+            </Link>
+            <Link
+              to="/#faq"
+              onClick={scrollToSection('faq')}
+              className="text-sm font-medium text-theme-secondary hover:text-theme-primary"
+            >
+              Вопросы
             </Link>
           </nav>
         )}
@@ -410,7 +423,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
             to="/register"
             className="text-sm font-medium text-theme-on-brand bg-brand hover:bg-brand-hover px-3 sm:px-4 py-2 rounded-theme transition-colors whitespace-nowrap"
           >
-            Зарегистрироваться
+            {isOnLandingPage ? 'Регистрация' : 'Зарегистрироваться'}
           </Link>
         </div>
       )}

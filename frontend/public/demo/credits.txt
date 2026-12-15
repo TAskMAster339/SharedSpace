@@ -1,0 +1,11 @@
+Landscape photographs — Unsplash (https://unsplash.com/license)
+lake.jpg https://images.unsplash.com/photo-1470770841072-f978cf4d019e
+forest.jpg https://images.unsplash.com/photo-1473448912268-2022ce9509d8
+pass.jpg https://images.unsplash.com/photo-1464822759023-fed622ff2c3b
+dawn.jpg https://images.unsplash.com/photo-1470252649378-9c29740c9fa8
+
+Flower video — MDN, CC0
+https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm
+https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4
+
+dawn.mp3 — original synthesized instrumental for the SharedSpace demo.
