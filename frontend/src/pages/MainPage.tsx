@@ -1,182 +1,488 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Folder, Users, Link2, Eye, RefreshCw } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleCheck,
+  Cloud,
+  CloudUpload,
+  Eye,
+  Film,
+  Images,
+  Link2,
+  Music,
+  PanelLeft,
+  Pause,
+  Play,
+  Plus,
+  Share2,
+  UserRoundCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { PhotoViewer } from '../components/ui/PhotoGallery';
 import SEOHead from '../components/SEOHead';
-import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
-import { cn } from '../utils/cn';
+import { useToastStore } from '../hooks/useToast';
+import { pauseTrack, toggleTrack, useAudioPlayback } from '../store/audioPlaybackStore';
+import './landing.css';
 
-const logo = '/logo-mark.png';
-
-const FEATURES = [
+const photos = [
+  { src: '/demo/lake.jpg', name: 'Озеро', alt: 'Домик на берегу горного озера' },
+  { src: '/demo/pass.jpg', name: 'Перевал', alt: 'Горная долина в лучах солнца' },
+  { src: '/demo/forest.jpg', name: 'Лес', alt: 'Река среди хвойного леса' },
+];
+const track = {
+  id: 'demo-dawn',
+  name: 'На рассвете',
+  src: '/demo/dawn.mp3',
+  cover: '/demo/dawn.jpg',
+  publicPath: '/#features',
+  collection: 'Демо SharedSpace',
+};
+const questions = [
+  [
+    'Сколько места я получу бесплатно?',
+    'Для новых аккаунтов доступно 5 ГБ. В боковом меню хранилища видно, сколько места осталось.',
+  ],
+  [
+    'Кто имеет доступ к моим файлам?',
+    'Личные файлы видите вы. Публичную ссылку может открыть любой, кому её перешлют. В общей папке доступ зависит от прав участника.',
+  ],
+  [
+    'Нужно ли получателю регистрироваться?',
+    'Для публичной ссылки аккаунт не нужен. Если вы ограничили доступ зарегистрированными пользователями, получателю потребуется войти.',
+  ],
+  [
+    'Какие файлы можно просматривать?',
+    'Фотографии и PDF открываются прямо на странице. Музыку и видео можно воспроизводить в форматах, которые поддерживает ваш браузер.',
+  ],
+  [
+    'Можно ли пользоваться SharedSpace с телефона?',
+    'Да. Откройте сайт в мобильном браузере, чтобы загружать файлы, смотреть фотографии и делиться ссылками.',
+  ],
+];
+const steps = [
   {
-    icon: Folder,
-    title: 'Личное пространство',
-    description: 'Папки, избранное и корзина — порядок в файлах без лишних усилий.',
+    Icon: UserRoundCheck,
+    title: 'Создайте аккаунт',
+    text: 'Укажите почту, выберите имя пользователя и пароль. Подтвердите почту по ссылке из письма.',
   },
   {
-    icon: Users,
-    title: 'Совместная работа',
-    description: 'Создавайте общие папки, приглашайте участников и управляйте правами доступа.',
+    Icon: CloudUpload,
+    title: 'Загрузите файлы',
+    text: 'Выберите файлы на устройстве или перетащите их в папку.',
   },
   {
-    icon: Link2,
-    title: 'Обмен по ссылке',
-    description: 'Делитесь файлами публично или только с авторизованными пользователями.',
-  },
-  {
-    icon: Eye,
-    title: 'Просмотр без скачивания',
-    description: 'Изображения, PDF, видео и аудио открываются прямо в браузере.',
-  },
-  {
-    icon: RefreshCw,
-    title: 'Конвертация форматов',
-    description: 'Конвертируйте PNG, JPG и WEBP прямо в браузере — без установки программ.',
+    Icon: Link2,
+    title: 'Поделитесь ссылкой',
+    text: 'Нажмите «Поделиться», настройте доступ и отправьте ссылку друзьям.',
   },
 ];
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function scrollToPart(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' });
+}
 
-const STEPS = [
-  { title: 'Зарегистрируйтесь', description: 'Это бесплатно и займёт меньше минуты.' },
-  {
-    title: 'Загрузите файлы или создайте общую папку',
-    description: 'Организуйте пространство так, как удобно вам.',
-  },
-  {
-    title: 'Делитесь и работайте вместе',
-    description: 'Приглашайте людей и держите всё важное в одном месте.',
-  },
-];
-
-// Иконки-«спутники» на орбите вокруг лого. Позиции — 12/3/6/9 часов по краю кольца.
-const ORBIT = [
-  { icon: Users, position: 'top-0 left-1/2 -translate-x-1/2 -translate-y-1/2' },
-  { icon: Link2, position: 'top-1/2 right-0 translate-x-1/2 -translate-y-1/2' },
-  { icon: Eye, position: 'bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2' },
-  { icon: RefreshCw, position: 'top-1/2 left-0 -translate-x-1/2 -translate-y-1/2' },
-];
-
-const MainPage: React.FC = () => {
-  const { hash } = useLocation();
-
-  useEffect(() => {
-    if (!hash) {
-      return;
+function Sharing({ openAlbum }: { openAlbum: () => void }) {
+  const [invite, setInvite] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [manual, setManual] = useState(false);
+  const url = window.location.origin + '/#demo-album';
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setManual(false);
+      useToastStore.getState().showToast('Ссылка на демоальбом скопирована');
+    } catch {
+      setManual(true);
+    } finally {
+      setSent(true);
     }
-    const el = document.getElementById(hash.slice(1));
-    if (!el) {
-      return;
-    }
-    const timer = setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-    return () => clearTimeout(timer);
-  }, [hash]);
-
+  }
   return (
-    <div>
-      <SEOHead
-        title="Облачное хранилище"
-        description="SharedSpace — бесплатное облачное хранилище для команд и личных файлов. Конвертация, просмотр PDF/фото/видео в браузере, общие папки."
-      />
-      <section className="relative left-1/2 right-1/2 -mx-[50vw] -mt-4 sm:-mt-6 w-screen min-h-[calc(100vh-4vh)] flex items-center overflow-hidden bg-brand-gradient">
-        <div className="absolute inset-0 bg-starfield opacity-60" />
-        <div className="absolute -top-10 -right-10 w-80 h-80 bg-white/10 rounded-theme blur-3xl" />
-        <div className="absolute bottom-0 left-10 w-64 h-64 bg-white/10 rounded-theme blur-3xl" />
-
-        <div className="relative w-full max-w-6xl mx-auto px-6 sm:px-10 py-12 grid sm:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6">
-            <span className="inline-block text-xs font-semibold uppercase tracking-wide text-white bg-white/15 border border-white/25 px-3 py-1 rounded-theme">
-              SharedSpace — просторный как космос
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-bold text-white leading-tight">
-              Ваши файлы. Ваше пространство. Ваши правила.
-            </h1>
-            <p className="text-base sm:text-lg text-white/85 leading-relaxed max-w-md">
-              Храните файлы в личном облаке и работайте над общими папками с коллегами и друзьями —
-              без хаоса.
-            </p>
-            <Link to="/register" className="inline-block">
-              <Button size="lg" className="bg-white text-brand-dark hover:bg-white/90">
-                Начать бесплатно
-              </Button>
-            </Link>
-          </div>
-
-          <div className="relative hidden sm:flex items-center justify-center h-96">
-            <div className="relative w-80 h-80">
-              <div className="absolute inset-0 rounded-theme bg-white/15 blur-2xl" />
-
-              <div className="absolute inset-0 rounded-[50%] border-2 border-dashed border-white/40 animate-orbit">
-                {ORBIT.map(({ icon: Icon, position }, i) => (
-                  // Внешний div отвечает за позицию (translate), внутренний — за контр-вращение,
-                  // иначе анимация rotate перезаписала бы центрирующий transform.
-                  <div key={i} className={cn('absolute w-14 h-14', position)}>
-                    <div className="w-full h-full rounded-theme bg-white shadow-theme-dropdown flex items-center justify-center animate-orbit-reverse">
-                      <Icon size={24} className="text-brand" />
-                    </div>
+    <section className="lp-access" id="access">
+      <div className="lp-wrap lp-split">
+        <div>
+          <h2>Кому открыть доступ?</h2>
+          <p>
+            Отправьте ссылку на альбом, видео или музыку. Чтобы собрать файлы вместе, пригласите
+            друзей в общую папку.
+          </p>
+        </div>
+        <div className="lp-share">
+          <div className="lp-window">
+            <div className="lp-tabs">
+              {[Link2, Users].map((Icon, j) => (
+                <button key={j} aria-pressed={invite === !!j} onClick={() => setInvite(!!j)}>
+                  <Icon size={18} />
+                  {j ? 'По приглашению' : 'По ссылке'}
+                </button>
+              ))}
+            </div>
+            <div className="lp-panels">
+              <div className="lp-role" aria-hidden={!invite}>
+                <div className="lp-line">
+                  <span className="lp-avatar" aria-hidden="true">
+                    А
+                  </span>
+                  Анна
+                  <select
+                    aria-label="Права Анны"
+                    value={edit ? 'edit' : 'view'}
+                    onChange={(e) => setEdit(e.target.value === 'edit')}
+                  >
+                    <option value="view">Просмотр</option>
+                    <option value="edit">Добавление файлов</option>
+                  </select>
+                </div>
+                <div className="lp-line lp-shared-files" aria-live="polite">
+                  <div className="lp-stack">
+                    {photos.slice(0, edit ? 3 : 2).map((item) => (
+                      <img key={item.src} src={item.src} alt="" />
+                    ))}
                   </div>
-                ))}
+                  {edit ? <>Анна добавила Лес.jpg</> : <>Анна может смотреть файлы</>}
+                </div>
               </div>
-
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 rounded-[50%] bg-white shadow-theme-dropdown flex items-center justify-center p-6">
-                <img src={logo} alt="SharedSpace" className="w-full h-full object-contain" />
+              <div aria-hidden={invite}>
+                <div className="lp-line">
+                  <Eye size={18} />
+                  Просмотр без регистрации
+                </div>
+                <button className="lp-primary" data-copied={sent && !manual} onClick={copy}>
+                  {sent && !manual ? (
+                    <>
+                      <Check />
+                      Скопировано
+                    </>
+                  ) : (
+                    <>
+                      <Link2 />
+                      Скопировать ссылку
+                    </>
+                  )}
+                </button>
+                {manual && (
+                  <input
+                    aria-label="Скопируйте ссылку вручную"
+                    readOnly
+                    value={url}
+                    onFocus={(e) => e.target.select()}
+                  />
+                )}
               </div>
             </div>
           </div>
+          {sent && (
+            <button aria-hidden={invite} className="lp-receiver lp-window" onClick={openAlbum}>
+              <img alt="" src={photos[0].src} />
+              <span>
+                Как видит получатель<b>Алтай · 3 фото</b>
+              </span>
+              <ChevronRight />
+            </button>
+          )}
+          <small>Демонстрация на примере папки «Алтай»</small>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+type Preview = number | 'video';
+function VideoDialog({ close }: { close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    const unregister = useToastStore.getState().registerDialog(el);
+    return () => {
+      unregister();
+      el.close();
+    };
+  }, []);
+  return (
+    <dialog
+      className="lp-view"
+      aria-label="Видео"
+      ref={dialog}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <button className="lp-close" aria-label="Закрыть" onClick={close}>
+        <X />
+      </button>
+      {failed ? (
+        <p>Не удалось загрузить видео. Попробуйте открыть его ещё раз.</p>
+      ) : (
+        <video
+          aria-label="Демонстрационный ролик"
+          playsInline
+          controls
+          autoPlay
+          onPlay={pauseTrack}
+          onError={() => setFailed(true)}
+        >
+          <Sources />
+        </video>
+      )}
+    </dialog>
+  );
+}
+function Sources() {
+  return (
+    <>
+      <source src="/demo/flower.webm" type="video/webm" />
+      <source src="/demo/flower.mp4" type="video/mp4" />
+    </>
+  );
+}
+function MovieCard({ open }: { open: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const audioPlaying = useAudioPlayback((state) => state.playing);
+  useEffect(() => {
+    if (audioPlaying && ref.current && !ref.current.paused) stop();
+  }, [audioPlaying]);
+  function stop() {
+    const el = ref.current!;
+    el.pause();
+    el.currentTime = 0;
+    el.hidden = true;
+  }
+  return (
+    <button
+      className="lp-tile lp-film"
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'mouse' || reduced() || useAudioPlayback.getState().playing) return;
+        const el = ref.current!;
+        void el.play().catch(() => {
+          el.hidden = true;
+        });
+      }}
+      onPointerLeave={stop}
+      onBlur={stop}
+      onClick={() => {
+        stop();
+        open();
+      }}
+    >
+      <img src={photos[0].src} alt="" />
+      <video
+        ref={ref}
+        hidden
+        muted
+        playsInline
+        preload="none"
+        onPlaying={(e) => {
+          if (!e.currentTarget.paused) e.currentTarget.hidden = false;
+        }}
+        onTimeUpdate={(e) => {
+          const el = e.currentTarget;
+          el.parentElement?.style.setProperty(
+            '--played',
+            String(el.currentTime / el.duration || 0),
+          );
+        }}
+        onEnded={stop}
+      >
+        <Sources />
+      </video>
+      <Play className="lp-play" />
+      <span>
+        Лето в горах<small>00:05</small>
+      </span>
+    </button>
+  );
+}
+
+export default function MainPage() {
+  const { hash } = useLocation();
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const playing = useAudioPlayback((s) => s.track?.id === track.id && s.playing);
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (hash === '#demo-album') setPreview(0);
+    else if (hash) scrollToPart(hash.slice(1));
+  }, [hash]);
+  useEffect(() => {
+    if (!window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('lp-visible');
+            observer.unobserve(entry.target);
+          }
+        }),
+      { threshold: 0.12 },
+    );
+    root.current?.querySelectorAll('.lp-reveal').forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+  function video() {
+    pauseTrack();
+    setPreview('video');
+  }
+  const music = () => toggleTrack(track);
+  return (
+    <main className="landing" ref={root}>
+      <SEOHead
+        title="Облачное хранилище"
+        description="5 ГБ бесплатно для фото, видео, музыки и документов. Делитесь папками по ссылке и приглашайте друзей в SharedSpace."
+      />
+      <section
+        className="lp-hero"
+        onPointerMove={(e) => {
+          if (e.pointerType === 'mouse' && !reduced()) {
+            e.currentTarget.style.setProperty(
+              '--drift',
+              (e.clientX / window.innerWidth - 0.5) * 24 + 'px',
+            );
+          }
+        }}
+      >
+        <div className="lp-wrap lp-split">
+          <div className="lp-copy">
+            <div>
+              <Cloud />5 ГБ бесплатно
+            </div>
+            <h1>
+              <span>Храните файлы.</span> <span>Делитесь целой</span> <span>папкой.</span>
+            </h1>
+            <p>SharedSpace — облачное хранилище для фото, видео, музыки и документов.</p>
+            <Link className="lp-primary" to="/register">
+              Начать бесплатно <ArrowRight />
+            </Link>
+          </div>
+          <div className="lp-stage">
+            <div className="lp-orbit" />
+            <div className="lp-window lp-folder">
+              <div className="lp-crumb">
+                <PanelLeft size={17} />
+                Личное хранилище
+                <ChevronRight size={16} />
+                Алтай
+              </div>
+              <div className="lp-files">
+                <div>
+                  <b>Алтай</b>
+                  <button onClick={() => scrollToPart('access')}>
+                    <Share2 size={15} />
+                    Поделиться
+                  </button>
+                </div>
+                <div className="lp-thumbs">
+                  {photos.map((photo, j) => (
+                    <button key={photo.name} onClick={() => setPreview(j)}>
+                      <img alt="" src={photo.src} />
+                      {photo.name}.jpg
+                    </button>
+                  ))}
+                </div>
+                <button onClick={video}>
+                  <Film size={19} />
+                  Поход.mp4<small>1,1 МБ</small>
+                </button>
+                <button onClick={music}>
+                  <Music size={19} />
+                  Рассвет.mp3<small>336 КБ</small>
+                </button>
+              </div>
+            </div>
+            <button className="lp-window lp-ready" onClick={() => scrollToPart('access')}>
+              <Link2 />
+              <span>
+                Ссылка на папку готова<small>Доступна всем, у кого есть ссылка</small>
+              </span>
+              <CircleCheck size={18} />
+            </button>
+          </div>
+        </div>
+        <button className="lp-next" onClick={() => scrollToPart('features')}>
+          Смотреть дальше <ChevronDown size={20} />
+        </button>
+      </section>
+      <section className="lp-wrap lp-block lp-reveal" id="features">
+        <h2>Фото, видео и музыка</h2>
+        <p>Делитесь альбомами и плейлистами одной ссылкой.</p>
+        <div className="lp-gallery">
+          <button className="lp-tile lp-album" onClick={() => setPreview(2)}>
+            {photos.map((p) => (
+              <img key={p.src} alt="" src={p.src} />
+            ))}
+            <span>
+              <Images size={19} />В лесу<small>3 фото</small>
+            </span>
+          </button>
+          <MovieCard open={video} />
+          <button className="lp-tile lp-track" aria-pressed={playing} onClick={music}>
+            <img src={track.cover} alt="" />
+            <span className="lp-wave">
+              {Array.from({ length: 37 }, (_, j) => (
+                <i
+                  key={j}
+                  style={{
+                    height: 12 + Math.abs(Math.sin(j * 3.7) * Math.sin(j * 0.21)) * 84 + '%',
+                    animationDelay: -j * 0.17 + 's',
+                  }}
+                />
+              ))}
+            </span>
+            <span>
+              {playing ? <Pause size={18} /> : <Music size={18} />}На рассвете<small>00:24</small>
+            </span>
+          </button>
         </div>
       </section>
-
-      <section
-        id="features"
-        className="min-h-[calc(100vh-4vh)] flex flex-col justify-center space-y-8 py-12"
-      >
-        <div className="text-center space-y-2">
-          <h2 className="text-2xl sm:text-3xl font-bold text-theme-primary">Возможности</h2>
-          <p className="text-theme-secondary">Всё необходимое для хранения и совместной работы</p>
-        </div>
-        <div className="flex flex-wrap justify-center gap-4">
-          {FEATURES.map(({ icon: Icon, title, description }) => (
-            <Card
-              key={title}
-              className="group w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.7rem)] space-y-3 transition-all hover:-translate-y-1 hover:shadow-theme-dropdown"
-            >
-              <div className="w-11 h-11 flex items-center justify-center rounded-theme bg-brand-light transition-colors group-hover:bg-brand">
-                <Icon size={22} className="text-brand transition-colors group-hover:text-white" />
-              </div>
-              <h3 className="font-semibold text-theme-primary">{title}</h3>
-              <p className="text-sm text-theme-secondary leading-relaxed">{description}</p>
-            </Card>
+      <Sharing openAlbum={() => setPreview(0)} />
+      <section className="lp-wrap lp-block lp-reveal" id="how-it-works">
+        <h2>Как начать</h2>
+        <div className="lp-steps">
+          {steps.map(({ Icon, title, text }) => (
+            <div key={title}>
+              <Icon size={40} />
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </div>
           ))}
         </div>
       </section>
-
-      <section
-        id="how-it-works"
-        className="min-h-[calc(100vh-4vh)] flex flex-col justify-center space-y-10 py-12"
-      >
-        <div className="text-center space-y-2">
-          <h2 className="text-2xl sm:text-3xl font-bold text-theme-primary">Как это работает</h2>
-          <p className="text-theme-secondary">Три шага, чтобы начать пользоваться SharedSpace</p>
-        </div>
-        <div className="relative">
-          {/* Соединительная линия между шагами (только на десктопе) */}
-          <div className="hidden sm:block absolute top-7 left-[16.66%] right-[16.66%] border-t-2 border-dashed border-theme" />
-          <div className="grid sm:grid-cols-3 gap-8">
-            {STEPS.map(({ title, description }, index) => (
-              <div key={title} className="relative text-center space-y-3">
-                <div className="relative z-10 mx-auto w-14 h-14 flex items-center justify-center rounded-theme bg-brand text-theme-on-brand text-lg font-bold shadow-theme-card">
-                  {index + 1}
-                </div>
-                <h3 className="font-semibold text-theme-primary">{title}</h3>
-                <p className="text-sm text-theme-secondary leading-relaxed max-w-xs mx-auto">
-                  {description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
+      <section className="lp-wrap lp-block lp-reveal" id="faq">
+        <h2>Частые вопросы</h2>
+        {questions.map(([q, a]) => (
+          <details key={q}>
+            <summary>
+              {q}
+              <Plus size={19} />
+            </summary>
+            <p>{a}</p>
+          </details>
+        ))}
+        <Link className="lp-primary" to="/register">
+          Получить 5 ГБ бесплатно <ArrowRight />
+        </Link>
       </section>
-    </div>
+      {preview === 'video' && <VideoDialog close={() => setPreview(null)} />}
+      {typeof preview === 'number' && (
+        <PhotoViewer
+          photo={{
+            id: photos[preview].src,
+            url: photos[preview].src,
+            filename: photos[preview].alt,
+          }}
+          index={preview}
+          total={photos.length}
+          canNavigate
+          onStep={(offset) => setPreview((preview + offset + photos.length) % photos.length)}
+          onClose={() => setPreview(null)}
+        />
+      )}
+    </main>
   );
-};
-
-export default MainPage;
+}
