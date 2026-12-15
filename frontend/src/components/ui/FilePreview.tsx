@@ -7,6 +7,7 @@ import { FileIcon } from './FileIcon';
 
 interface FilePreviewProps {
   fileId: string;
+  tile?: boolean;
   videoSrc?: string;
   type: string;
   size?: number;
@@ -16,6 +17,7 @@ interface FilePreviewProps {
 
 export const FilePreview: React.FC<FilePreviewProps> = ({
   fileId,
+  tile,
   videoSrc,
   type,
   size = 20,
@@ -117,10 +119,10 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
             loading="lazy"
             decoding="async"
             draggable={false}
-            className="w-full h-full object-contain"
+            className={tile ? 'w-full h-full object-cover' : 'w-full h-full object-contain'}
             onError={() => setUrl(null)}
           />
-          {type === 'video' && (
+          {!tile && type === 'video' && (
             <span
               role="img"
               aria-label="Видео"
@@ -130,7 +132,7 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
             </span>
           )}
         </>
-      ) : videoSrc || source ? (
+      ) : tile ? null : videoSrc || source ? (
         <Play className="relative text-white drop-shadow" fill="currentColor" />
       ) : (
         <FileIcon type={type} size={size} className={className} />

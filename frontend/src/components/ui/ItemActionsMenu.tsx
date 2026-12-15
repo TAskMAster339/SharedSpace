@@ -30,6 +30,7 @@ export interface ItemActionsMenuProps {
   properties?: PropertiesTarget;
   documentId?: string;
   className?: string;
+  triggerImage?: string;
   iconSize?: number;
   contextAnchor?: React.RefObject<HTMLElement>;
   portalTarget?: HTMLElement | null;
@@ -93,6 +94,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
   properties,
   documentId,
   className,
+  triggerImage,
   iconSize = 18,
   contextAnchor,
   portalTarget,
@@ -279,7 +281,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
 
   return (
     <div className={cn('relative inline-flex', className)}>
-      {!contextAnchor && (
+      {(!contextAnchor || triggerImage) && (
         <button
           ref={triggerRef}
           data-explorer-item-menu
@@ -298,7 +300,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
             contextAnchor,
           )}
         >
-          <MoreVertical size={iconSize} />
+          {triggerImage ? <img alt="" src={triggerImage} /> : <MoreVertical size={iconSize} />}
         </button>
       )}
 

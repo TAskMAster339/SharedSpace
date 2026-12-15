@@ -1,4 +1,4 @@
-import { VideoPlayer } from '../components/VideoPlayer';
+import { VideoWatch } from '../components/VideoWatch';
 import { DirectoryContentsView } from '../components/ui/DirectoryContentsView';
 import { DirectorySortMenuItems } from '../components/ui/DirectorySort';
 import { useDirectoryStore } from '../store/directoryStore';
@@ -474,7 +474,9 @@ const SharedDirectoryPage: React.FC = () => {
     }
   };
 
-  const handleFileClick = (file: DirectoryShareLinkFile) => {
+  const continuation = useRef<string>();
+  const handleFileClick = (file: DirectoryShareLinkFile, play = false) => {
+    continuation.current = play ? file.id : undefined;
     setIframeError(false);
     setSearchParams({ ...(pathParam ? { path: pathParam } : {}), file: file.id });
   };
@@ -657,16 +659,38 @@ const SharedDirectoryPage: React.FC = () => {
   }
 
   if (previewFile) {
-    const adjacent = (offset: number) => {
-      const videos = allFiles.filter((item) => item.mime_type.startsWith('video/'));
-      const target = videos[videos.findIndex((item) => item.id === previewFile.id) + offset];
-      return target ? () => handleFileClick(target) : undefined;
-    };
     const previewType = determinePreviewType(previewFile.mime_type, previewFile.extension);
     const ext = previewFile.extension.replace(/^\./, '').toLowerCase();
     const canPreview = previewType !== 'unsupported' && !PROBLEMATIC_EXTENSIONS.has(ext);
     const fileIconType = resolveFileIconType(previewFile.mime_type, previewFile.extension);
 
+    if (previewType === 'video')
+      return (
+        <VideoWatch
+          id={previewFile.id}
+          title={previewFile.filename}
+          src={previewFile.url}
+          owner={data.owner_username}
+          playlist={data.name}
+          clips={allFiles.filter((item) => item.mime_type.startsWith('video/'))}
+          start={continuation.current === previewFile.id}
+          onSelect={(id) => {
+            const target = allFiles.find((item) => item.id === id);
+            if (target) handleFileClick(target, true);
+          }}
+          onBack={handleGoBack}
+          onDownload={() => handleDownload(previewFile.url, previewFile.filename)}
+          onShare="copy"
+          actions={
+            token && (
+              <CopyToStorageButton
+                source={{ share_token: token, file_id: previewFile.id }}
+                password={savedPassword}
+              />
+            )
+          }
+        />
+      );
     const renderPreview = () => {
       if (!canPreview || iframeError) {
         return (
@@ -696,17 +720,6 @@ const SharedDirectoryPage: React.FC = () => {
                 alt={previewFile.filename}
                 className="max-w-full max-h-[70vh] object-contain"
                 onError={() => setIframeError(true)}
-              />
-            </div>
-          );
-        case 'video':
-          return (
-            <div className="bg-theme-tertiary rounded-theme overflow-hidden">
-              <VideoPlayer
-                key={previewFile.url}
-                src={previewFile.url}
-                previous={adjacent(-1)}
-                next={adjacent(1)}
               />
             </div>
           );
@@ -1028,6 +1041,9 @@ const SharedDirectoryPage: React.FC = () => {
               data.purpose === 'audio' ? 'grid' : viewMode,
               data.purpose === 'audio' || viewMode === 'grid' ? (
                 <FolderGridItem
+                  videoDate={
+                    data.purpose === 'video' ? subdir.updated_at || subdir.created_at : undefined
+                  }
                   key={subdir.id}
                   id={subdir.id}
                   sizeBytes={subdir.size_bytes}
@@ -1072,6 +1088,7 @@ const SharedDirectoryPage: React.FC = () => {
                     data.purpose === 'audio' ? 'list' : viewMode,
                     data.purpose !== 'audio' && viewMode === 'grid' ? (
                       <FileGridItem
+                        videoDate={data.purpose === 'video' ? file.created_at : undefined}
                         videoSrc={iconType === 'video' ? file.url : undefined}
                         key={file.id}
                         id={file.id}
@@ -1161,6 +1178,7 @@ const SharedDirectoryPage: React.FC = () => {
                 <>
                   {allSubdirs.length > 0 && (
                     <ItemGroup
+                      videoLayout={data.purpose === 'video' ? 'folders' : undefined}
                       title={data.purpose === 'audio' ? 'Плейлисты' : 'Папки'}
                       viewMode={data.purpose === 'audio' ? 'grid' : viewMode}
                       hasMore={hasMoreDirs}
@@ -1172,9 +1190,10 @@ const SharedDirectoryPage: React.FC = () => {
                   )}
                   {data.purpose !== 'image' && allFiles.length > 0 && (
                     <ItemGroup
+                      videoLayout={data.purpose === 'video' ? 'clips' : undefined}
                       title={
                         data.purpose === 'video'
-                          ? 'Видео'
+                          ? 'Все добавленные видео'
                           : data.purpose === 'audio'
                             ? 'Треки'
                             : 'Файлы'

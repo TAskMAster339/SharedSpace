@@ -11,10 +11,10 @@ test('looks ahead across pages and keeps the previous video', async () => {
   const { result, rerender } = renderHook((id) => useVideoPlaylist('folder', id, 'token'), {
     initialProps: 'a',
   });
-  await waitFor(() => expect(result.current.next).toBe('b'));
+  await waitFor(() => expect(result.current[1]?.id).toBe('b'));
   expect(load).toHaveBeenCalledTimes(1);
   rerender('b');
-  await waitFor(() => expect(result.current).toEqual({ previous: 'a', next: 'c' }));
+  await waitFor(() => expect(result.current.map((c) => c.id)).toEqual(['a', 'b', 'c']));
   expect(load).toHaveBeenLastCalledWith(
     'token',
     'folder',

@@ -3,6 +3,8 @@ import { ViewMode } from './ViewToggle';
 
 interface ItemGroupProps {
   title: string;
+  videoLayout?: 'folders' | 'clips';
+  action?: React.ReactNode;
   viewMode: ViewMode;
   children: React.ReactNode;
   hasMore?: boolean;
@@ -13,6 +15,8 @@ interface ItemGroupProps {
 
 export const ItemGroup: React.FC<ItemGroupProps> = ({
   title,
+  videoLayout,
+  action,
   viewMode,
   children,
   hasMore,
@@ -23,23 +27,36 @@ export const ItemGroup: React.FC<ItemGroupProps> = ({
   return (
     <div
       className={
-        listHeader
-          ? 'directory-list bg-theme-secondary border border-theme rounded-theme shadow-theme-card'
-          : 'bg-theme-secondary border border-theme rounded-theme p-4 shadow-theme-card'
+        videoLayout
+          ? 'video-section'
+          : listHeader
+            ? 'directory-list bg-theme-secondary border border-theme rounded-theme shadow-theme-card'
+            : 'bg-theme-secondary border border-theme rounded-theme p-4 shadow-theme-card'
       }
     >
-      <h2
-        className={
-          listHeader
-            ? 'text-sm font-medium text-theme-secondary px-4 pt-4 pb-2'
-            : 'text-sm font-medium text-theme-secondary mb-3'
-        }
-      >
-        {title}
-      </h2>
+      <div className={videoLayout ? 'flex items-center justify-between gap-2 mb-4' : undefined}>
+        <h2
+          className={
+            videoLayout
+              ? 'text-base font-medium text-theme-secondary'
+              : listHeader
+                ? 'text-sm font-medium text-theme-secondary px-4 pt-4 pb-2'
+                : 'text-sm font-medium text-theme-secondary mb-3'
+          }
+        >
+          {title}
+        </h2>
+        {action}
+      </div>
       {listHeader}
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+        <div
+          className={
+            videoLayout
+              ? 'video-grid video-grid--' + videoLayout
+              : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2'
+          }
+        >
           {children}
         </div>
       ) : (

@@ -3,6 +3,8 @@ import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Maximize } from '
 
 interface VideoPlayerProps {
   src: string;
+  start?: boolean;
+  onEnded?: () => void;
   previous?: () => void;
   next?: () => void;
 }
@@ -15,7 +17,7 @@ export function videoTime(value: number) {
   if (seconds >= 3600) parts.unshift(String(Math.floor(seconds / 3600)));
   return parts.join(':');
 }
-export function VideoPlayer({ src, previous, next }: VideoPlayerProps) {
+export function VideoPlayer({ src, previous, next, start, onEnded }: VideoPlayerProps) {
   const video = useRef<HTMLVideoElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -97,6 +99,8 @@ export function VideoPlayer({ src, previous, next }: VideoPlayerProps) {
         <video
           aria-label="Видеозапись"
           ref={video}
+          autoPlay={start}
+          onEnded={onEnded}
           playsInline
           src={src}
           preload="metadata"

@@ -4,7 +4,7 @@ import { useDirectoryStore } from '../store/directoryStore';
 
 interface Playlist {
   directoryId: string;
-  ids: string[];
+  clips: { id: string; filename: string }[];
   cursor?: string;
 }
 
@@ -14,10 +14,10 @@ export function useVideoPlaylist(directoryId?: string, fileId?: string, token?: 
   );
   const [playlist, setPlaylist] = useState<Playlist>();
   const current = playlist?.directoryId === directoryId ? playlist : undefined;
-  const index = fileId ? (current?.ids.indexOf(fileId) ?? -1) : -1;
+  const index = fileId ? (current?.clips.findIndex((c) => c.id === fileId) ?? -1) : -1;
   useEffect(() => {
     if (!directoryId || !fileId || !token) return;
-    if (current && (!current.cursor || (index >= 0 && index + 1 < current.ids.length))) return;
+    if (current && (!current.cursor || (index >= 0 && index + 1 < current.clips.length))) return;
     const controller = new AbortController();
     getDirectoryContents(
       token,
@@ -31,14 +31,15 @@ export function useVideoPlaylist(directoryId?: string, fileId?: string, token?: 
     )
       .then((result) => {
         if (controller.signal.aborted) return;
-        const ids = new Set(current?.ids);
-        for (const file of result.files) if (file.mime_type.startsWith('video/')) ids.add(file.id);
-        setPlaylist({ directoryId, ids: [...ids], cursor: result.next_files_cursor });
+        const clips = new Map(current?.clips.map((c) => [c.id, c]));
+        for (const file of result.files)
+          if (file.mime_type.startsWith('video/')) clips.set(file.id, file);
+        setPlaylist({ directoryId, clips: [...clips.values()], cursor: result.next_files_cursor });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setPlaylist({ directoryId, ids: current?.ids ?? [] });
+        if (!controller.signal.aborted) setPlaylist({ directoryId, clips: current?.clips ?? [] });
       });
     return () => controller.abort();
   }, [directoryId, fileId, token, sort, current, index]);
-  return index < 0 ? {} : { previous: current?.ids[index - 1], next: current?.ids[index + 1] };
+  return current?.clips ?? [];
 }
