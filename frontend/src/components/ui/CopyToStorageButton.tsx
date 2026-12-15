@@ -31,7 +31,7 @@ export const CopyToStorageButton: React.FC<{
         body: JSON.stringify(source),
         ...(password ? { headers: { 'X-SharedLink-Password': encodeURIComponent(password) } } : {}),
       });
-      showToast(`«${result.name}» сохранён в корне личного хранилища`, 'success');
+      showToast(`Копия «${result.name}» сохранена в личном хранилище`, 'success');
       void useAuthStore.getState().refreshUser();
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Не удалось сохранить копию', 'error');
