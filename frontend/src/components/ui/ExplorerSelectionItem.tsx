@@ -3,6 +3,7 @@ import type { ViewMode } from './ViewToggle';
 
 export function ExplorerSelectionItem({
   itemKey,
+  searchMatch,
   selected,
   focused,
   viewMode,
@@ -12,6 +13,7 @@ export function ExplorerSelectionItem({
   onPointerDown,
 }: {
   itemKey: string;
+  searchMatch?: boolean;
   selected: boolean;
   focused: boolean;
   viewMode: ViewMode;
@@ -23,6 +25,7 @@ export function ExplorerSelectionItem({
   return (
     <div
       data-explorer-item={itemKey}
+      data-explorer-match={searchMatch || undefined}
       data-explorer-drop={dropId}
       data-drop-purpose={dropPurpose}
       onPointerDown={onPointerDown}

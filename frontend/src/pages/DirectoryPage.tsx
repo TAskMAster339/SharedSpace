@@ -1,3 +1,4 @@
+import { useDirectorySearch } from '../hooks/useDirectorySearch';
 import videoActions from '../assets/video/actions.svg';
 import nestedActions from '../assets/video/nested.svg';
 import videoBack from '../assets/video/back.svg';
@@ -904,6 +905,14 @@ const DirectoryPage: React.FC = () => {
   const entriesByKey = new Map(explorerItems.map((entry) => [explorerKey(entry), entry]));
   const explorerKeys = Array.from(entriesByKey.keys());
   const selection = useExplorerSelection(id ?? '', explorerKeys);
+  const matchKey = useDirectorySearch(
+    directoryInfo?.id === id ? location.pathname : '',
+    allFiles,
+    selection,
+    filesCursor,
+    loadMoreFiles,
+    isLoading || isSorting || isLoadingMoreFiles,
+  );
   const selectedItems = explorerItems.filter((item) => selection.selected.has(explorerKey(item)));
   const [selectionMenu, setSelectionMenu] = useState<MenuPoint>();
   const [batchModal, setBatchModal] = useState<'move' | 'trash'>();
@@ -1437,6 +1446,7 @@ const DirectoryPage: React.FC = () => {
       <ExplorerSelectionItem
         key={key}
         itemKey={key}
+        searchMatch={matchKey === key}
         selected={selection.selected.has(key)}
         focused={selection.focused === key}
         viewMode={mode}
