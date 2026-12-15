@@ -26,6 +26,7 @@ import { PhotoViewer } from '../components/ui/PhotoGallery';
 import SEOHead from '../components/SEOHead';
 import { useToastStore } from '../hooks/useToast';
 import { pauseTrack, toggleTrack, useAudioPlayback } from '../store/audioPlaybackStore';
+import { ConversionDemo, CollaborationDemo } from './LandingDemos';
 import './landing.css';
 
 const photos = [
@@ -41,7 +42,7 @@ const track = {
   publicPath: '/#features',
   collection: 'Демо SharedSpace',
 };
-const questions = [
+const questions: [string, React.ReactNode][] = [
   [
     'Сколько места я получу бесплатно?',
     'Для новых аккаунтов доступно 5 ГБ. В боковом меню хранилища видно, сколько места осталось.',
@@ -49,6 +50,21 @@ const questions = [
   [
     'Кто имеет доступ к моим файлам?',
     'Личные файлы видите вы. Публичную ссылку может открыть любой, кому её перешлют. В общей папке доступ зависит от прав участника.',
+  ],
+  [
+    'Кому принадлежат мои файлы?',
+    'Права на ваши материалы остаются у вас. SharedSpace на них не претендует.',
+  ],
+  [
+    'Где посмотреть исходный код SharedSpace?',
+    <>
+      Исходный код доступен на <a href="https://github.com/TAskMAster339/SharedSpace">GitHub</a>.
+      Проект распространяется по лицензии{' '}
+      <a href="https://github.com/TAskMAster339/SharedSpace/blob/main/LICENSE">
+        PolyForm Noncommercial 1.0.0
+      </a>
+      . Она разрешает использование в некоммерческих целях.
+    </>,
   ],
   [
     'Нужно ли получателю регистрироваться?',
@@ -440,7 +456,9 @@ export default function MainPage() {
           </button>
         </div>
       </section>
+      <ConversionDemo />
       <Sharing openAlbum={() => setPreview(0)} />
+      <CollaborationDemo />
       <section className="lp-wrap lp-block lp-reveal" id="how-it-works">
         <h2>Как начать</h2>
         <div className="lp-steps">

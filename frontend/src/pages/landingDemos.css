@@ -1,0 +1,372 @@
+.landing #faq details a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.demo-section {
+  min-height: calc(90svh - var(--app-header-height));
+  align-content: center;
+  grid-template-columns: 50% 44%;
+}
+.demo-intro {
+  grid-column: 2;
+  grid-row: 1;
+}
+.demo-intro p {
+  margin-block: 24px 30px;
+  font-size: clamp(17px, 1.45vw, 21px);
+}
+.demo-section .lp-window {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  box-shadow:
+    0 20px 70px #1961de1c,
+    0 6px 16px #132f5610;
+}
+.demo-options,
+.demo-options button,
+.demo-file,
+.demo-output,
+.demo-bar,
+.demo-bar button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.demo-options {
+  flex-wrap: wrap;
+}
+.demo-options button {
+  border: 1px solid var(--border);
+  padding: 11px 15px;
+  border-radius: var(--radius);
+  font-weight: 500;
+  transition: background 0.2s;
+}
+.demo-options button:hover,
+.demo-bar button:hover {
+  background: var(--bg-hover);
+}
+.demo-options button[aria-pressed='true'] {
+  color: white;
+  background: var(--blue);
+  border-color: transparent;
+}
+.demo-convert {
+  padding: clamp(20px, 3vw, 48px);
+}
+.demo-file {
+  gap: clamp(10px, 1.4vw, 24px);
+}
+.demo-file img {
+  width: 24%;
+  aspect-ratio: 1.12;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.demo-file small,
+.demo-file label,
+.demo-bar small {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.demo-file strong,
+.demo-file select {
+  display: block;
+  color: var(--text-primary);
+  font-size: clamp(16px, 1.35vw, 22px);
+  margin-top: 5px;
+}
+.demo-file select {
+  cursor: pointer;
+  background: var(--bg-tertiary);
+  font-weight: 600;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+}
+.demo-file svg {
+  margin-left: auto;
+  color: var(--brand);
+  flex: none;
+}
+.demo-path {
+  margin: 30px 0 18px;
+  height: 5px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--border);
+}
+.demo-path span {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: var(--brand);
+}
+.demo-path[data-phase='ready'] span {
+  transform: scaleX(0);
+}
+.demo-path[data-phase='busy'] span {
+  animation: demo-progress 1.2s ease-out both;
+}
+.demo-path[data-phase='done'] span {
+  background: var(--success);
+}
+.demo-output {
+  justify-content: center;
+  min-height: 26px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.demo-output svg {
+  color: var(--success);
+}
+.demo-convert .lp-primary {
+  margin-top: 22px;
+  width: 100%;
+  gap: 10px;
+  font-size: 16px;
+}
+.demo-convert button:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+.demo-office {
+  overflow: hidden;
+  --author: #175ad8;
+  --guest: #8740be;
+}
+.demo-bar {
+  padding: 16px 5%;
+  font-size: 16px;
+}
+.demo-bar > svg {
+  color: var(--brand);
+}
+.demo-bar span {
+  border-radius: 50%;
+  background: var(--author);
+  font-size: 13px;
+  font-weight: 600;
+  color: white;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+}
+.demo-bar span + span {
+  background: var(--guest);
+  margin-left: -14px;
+  box-shadow: 0 0 0 2px var(--bg-secondary);
+}
+.demo-bar button {
+  margin-left: auto;
+  color: var(--text-primary);
+  font-size: 14px;
+  padding: 8px;
+  border-radius: 8px;
+}
+.demo-canvas {
+  background: var(--wash);
+  padding: 5%;
+  border-block: 1px solid var(--border);
+  font-size: clamp(15px, 1.4vw, 21px);
+}
+.demo-doc,
+.demo-slide,
+.demo-sheet {
+  height: clamp(240px, 22vw, 330px);
+  width: 100%;
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-card);
+}
+.demo-doc,
+.demo-slide {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 0 8% 6%;
+  border-radius: 6px;
+}
+.demo-doc strong {
+  font-size: 1.45em;
+  letter-spacing: -0.04em;
+}
+.demo-sheet {
+  text-align: left;
+  table-layout: fixed;
+}
+.demo-sheet th,
+.demo-sheet td {
+  padding-left: 6%;
+  border: 1px solid var(--border);
+}
+.demo-sheet th {
+  background: var(--bg-tertiary);
+  height: 19%;
+}
+.demo-sheet td {
+  padding-bottom: 18px;
+}
+.demo-slide {
+  color: white;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 34px;
+  background-position: center;
+  background-size: cover;
+}
+.demo-slide strong {
+  font-size: 2em;
+}
+.demo-edit {
+  display: inline-block;
+  position: relative;
+  --pen: var(--author);
+  --wait: 0.25s;
+}
+.demo-edit.second {
+  --pen: var(--guest);
+  --wait: 1.45s;
+}
+.demo-edit > span {
+  display: block;
+  padding-inline: 3px;
+  background: color-mix(in srgb, var(--pen) 15%, transparent);
+  border-right: 2px solid var(--pen);
+}
+.demo-edit b {
+  position: absolute;
+  top: 100%;
+  left: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  color: white;
+  background: var(--pen);
+  padding: 3px 8px;
+  border-radius: 3px 8px 8px;
+  margin: 6px 0 0 8px;
+}
+.demo-edit svg {
+  position: absolute;
+  left: -13px;
+  top: -11px;
+  color: var(--pen);
+  stroke: white;
+}
+@keyframes demo-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes demo-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes demo-cursor {
+  from {
+    left: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lp-visible .demo-edit > span {
+    animation: demo-type 1.3s steps(12) var(--wait) backwards;
+  }
+  .lp-visible .demo-edit b {
+    animation: demo-cursor 1.3s steps(12) var(--wait) backwards;
+  }
+}
+@media (max-width: 900px) {
+  .demo-section {
+    grid-template-columns: 1fr;
+    padding-block: 60px;
+  }
+  .demo-intro,
+  .demo-section .lp-window {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+@media (max-width: 540px) {
+  .demo-office .demo-bar:last-child {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
+  .demo-office .demo-bar button {
+    margin-left: 0;
+  }
+  .demo-options {
+    gap: 5px;
+  }
+  .demo-options button {
+    padding: 10px 8px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .demo-options svg {
+    width: 15px;
+  }
+  .demo-file img {
+    width: 19%;
+    aspect-ratio: 0.8;
+  }
+  .demo-file small,
+  .demo-file label,
+  .demo-bar small {
+    font-size: 12px;
+  }
+  .demo-file select {
+    padding: 6px 2px;
+    font-size: 14px;
+  }
+  .demo-file svg {
+    width: 17px;
+  }
+  .demo-convert {
+    padding: 16px 12px;
+  }
+  .demo-canvas {
+    padding: 10px;
+    font-size: clamp(12px, 3.55vw, 16px);
+  }
+  .demo-doc,
+  .demo-slide {
+    padding-inline: 5%;
+  }
+  .demo-sheet th,
+  .demo-sheet td {
+    padding-left: 3%;
+  }
+  .demo-bar {
+    padding: 11px 12px;
+    font-size: 14px;
+  }
+  .demo-bar button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 5px;
+  }
+  .demo-edit b {
+    font-size: 10px;
+    margin-left: 3px;
+    padding-inline: 4px;
+  }
+  .demo-edit svg {
+    width: 14px;
+    left: -8px;
+  }
+}
+@media (max-width: 360px) {
+  .demo-options svg {
+    display: none;
+  }
+  .demo-file img {
+    display: none;
+  }
+}

@@ -47,10 +47,10 @@ test('recipient sees the public sample and role changes affect only the demo', a
   fireEvent.click(screen.getByText('Скопировать ссылку'));
   expect(await screen.findByText('Скопировано')).toBeInTheDocument();
   expect(writeText).toHaveBeenCalledWith(window.location.origin + '/#demo-album');
-  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Права Анны' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByText('По приглашению'));
   expect(screen.queryByRole('button', { name: 'Скопировано' })).not.toBeInTheDocument();
-  expect(screen.getByRole('combobox')).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Права Анны' })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Права Анны'), { target: { value: 'edit' } });
   expect(screen.getByText('Анна добавила Лес.jpg')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Права Анны'), { target: { value: 'view' } });
@@ -86,4 +86,51 @@ test('scroll cue opens gallery without animation when reduced motion is enabled'
   expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant' });
   window.matchMedia = previous;
   HTMLElement.prototype.scrollIntoView = previousScroll;
+});
+
+test('demo uses supported targets and cancels pending conversions when the format changes', async () => {
+  render(<MainPage />);
+  const format = screen.getByRole('combobox', { name: 'Формат' });
+  expect(format).toHaveValue('webp');
+  expect(screen.queryByRole('option', { name: 'MP3' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Конвертировать'));
+  expect(screen.getByText('Конвертировать')).toBeDisabled();
+  fireEvent.change(format, { target: { value: 'png' } });
+  expect(screen.getByText('Конвертировать')).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Видео' }));
+  expect(screen.getByRole('combobox', { name: 'Формат' })).toHaveValue('gif');
+  fireEvent.click(screen.getByText('Конвертировать'));
+  expect(await screen.findByText('Готово · Поход.gif', {}, { timeout: 3000 })).toBeInTheDocument();
+});
+test('audio demo shows the result immediately with reduced motion', () => {
+  const previous = window.matchMedia;
+  window.matchMedia = jest.fn().mockReturnValue({ matches: true });
+  try {
+    render(<MainPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Аудио' }));
+    fireEvent.click(screen.getByText('Конвертировать'));
+    expect(screen.getByText('Готово · Рассвет.mp3')).toBeInTheDocument();
+  } finally {
+    window.matchMedia = previous;
+  }
+});
+test('office demo switches between shared documents and replays edits', () => {
+  render(<MainPage />);
+  expect(screen.getByText('Маршрут.docx')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Таблица'));
+  expect(screen.getByRole('table')).toHaveTextContent('12 000 ₽');
+  fireEvent.click(screen.getByText('Слайды'));
+  fireEvent.click(screen.getByText('Повторить'));
+  expect(screen.getByText('Алтай.pptx')).toBeInTheDocument();
+  expect(screen.getByText('Слайды')).toHaveAttribute('aria-pressed', 'true');
+});
+test('FAQ explains ownership and links to the noncommercial license', () => {
+  render(<MainPage />);
+  fireEvent.click(screen.getByText('Кому принадлежат мои файлы?'));
+  expect(screen.getByText(/SharedSpace на них не претендует/)).toBeVisible();
+  fireEvent.click(screen.getByText('Где посмотреть исходный код SharedSpace?'));
+  expect(screen.getByRole('link', { name: 'PolyForm Noncommercial 1.0.0' })).toHaveAttribute(
+    'href',
+    'https://github.com/TAskMAster339/SharedSpace/blob/main/LICENSE',
+  );
 });
