@@ -65,23 +65,39 @@ function Choices({
 }
 
 function Converter({ sample }: { sample: (typeof samples)[number] }) {
+  const [source, setSource] = useState(sample.ext);
   const [format, setFormat] = useState(sample.target);
   const [phase, setPhase] = useState<'ready' | 'busy' | 'done'>('ready');
-  useEffect(() => {
-    if (phase !== 'busy') return;
-    const timer = setTimeout(() => setPhase('done'), 1200);
-    return () => clearTimeout(timer);
-  }, [phase]);
-  const done = phase === 'done';
   const busy = phase === 'busy';
+  const done = phase === 'done';
+  const complete = React.useCallback(() => {
+    const targets = ALLOWED_CONVERT_BY_EXTENSION[format];
+    setSource(format);
+    setFormat(targets.includes(source) ? source : targets[0]);
+    setPhase('done');
+  }, [source, format]);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(complete, 1200);
+    return () => clearTimeout(timer);
+  }, [busy, complete]);
   return (
     <div className="lp-window demo-convert">
       <div className="demo-file">
         <img src={sample.image} alt="" loading="lazy" />
-        <div>
-          <small>Исходный файл</small>
+        <div className="demo-filename" data-new={done} role="status" aria-atomic="true">
+          <small>
+            {done ? (
+              <>
+                <Check size={16} />
+                Новый файл
+              </>
+            ) : (
+              'Исходный файл'
+            )}
+          </small>
           <strong>
-            {sample.file}.{sample.ext}
+            {sample.file}.{source}
           </strong>
         </div>
         <ArrowRight aria-hidden="true" />
@@ -94,7 +110,7 @@ function Converter({ sample }: { sample: (typeof samples)[number] }) {
               setFormat(event.target.value);
             }}
           >
-            {ALLOWED_CONVERT_BY_EXTENSION[sample.ext].map((ext) => (
+            {ALLOWED_CONVERT_BY_EXTENSION[source].map((ext) => (
               <option key={ext} value={ext}>
                 {ext.toUpperCase()}
               </option>
@@ -105,17 +121,12 @@ function Converter({ sample }: { sample: (typeof samples)[number] }) {
       <div className="demo-path" data-phase={phase}>
         <span />
       </div>
-      <div role="status" className="demo-output">
-        {done ? (
-          <>
-            <Check size={19} />
-            Готово · {sample.file}.{format}
-          </>
-        ) : busy ? (
+      <div className="demo-output">
+        {busy ? (
           'Меняем формат…'
         ) : (
           <>
-            Пример · {sample.ext.toUpperCase()} → {format.toUpperCase()}
+            {done ? 'Далее' : 'Пример'} · {source.toUpperCase()} → {format.toUpperCase()}
           </>
         )}
       </div>
@@ -123,13 +134,13 @@ function Converter({ sample }: { sample: (typeof samples)[number] }) {
         className="lp-primary"
         disabled={busy}
         onClick={() =>
-          setPhase(
-            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'done' : 'busy',
-          )
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            ? complete()
+            : setPhase('busy')
         }
       >
-        {done ? <RefreshCw size={18} /> : <Repeat2 size={20} />}
-        {done ? 'Повторить пример' : 'Конвертировать'}
+        <Repeat2 size={20} />
+        Конвертировать
       </button>
     </div>
   );

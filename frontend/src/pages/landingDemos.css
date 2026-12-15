@@ -86,7 +86,7 @@
   border-radius: 8px;
   padding: 8px;
 }
-.demo-file svg {
+.demo-file > svg {
   margin-left: auto;
   color: var(--brand);
   flex: none;
@@ -119,8 +119,34 @@
   font-size: 16px;
   font-weight: 500;
 }
-.demo-output svg {
-  color: var(--success);
+.demo-filename small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.demo-filename[data-new='true'] {
+  position: relative;
+  isolation: isolate;
+}
+.demo-filename[data-new='true']::before {
+  content: '';
+  position: absolute;
+  inset: -7px -6px;
+  border-radius: 9px;
+  z-index: -1;
+  background: color-mix(in srgb, var(--success) 11%, transparent);
+}
+.demo-filename[data-new='true'] small {
+  color: #14733b;
+  font-weight: 600;
+}
+.dark .demo-filename[data-new='true'] small {
+  color: #65df98;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .demo-filename[data-new='true'] strong {
+    animation: lp-in 0.3s ease-out;
+  }
 }
 .demo-convert .lp-primary {
   margin-top: 22px;
@@ -325,7 +351,7 @@
     padding: 6px 2px;
     font-size: 14px;
   }
-  .demo-file svg {
+  .demo-file > svg {
     width: 17px;
   }
   .demo-convert {

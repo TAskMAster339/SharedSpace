@@ -100,7 +100,9 @@ test('demo uses supported targets and cancels pending conversions when the forma
   fireEvent.click(screen.getByRole('button', { name: 'Видео' }));
   expect(screen.getByRole('combobox', { name: 'Формат' })).toHaveValue('gif');
   fireEvent.click(screen.getByText('Конвертировать'));
-  expect(await screen.findByText('Готово · Поход.gif', {}, { timeout: 3000 })).toBeInTheDocument();
+  expect(await screen.findByText('Поход.gif', {}, { timeout: 3000 })).toBeInTheDocument();
+  expect(screen.getByText('Далее · GIF → MP4')).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'GIF' })).not.toBeInTheDocument();
 });
 test('audio demo shows the result immediately with reduced motion', () => {
   const previous = window.matchMedia;
@@ -109,7 +111,19 @@ test('audio demo shows the result immediately with reduced motion', () => {
     render(<MainPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Аудио' }));
     fireEvent.click(screen.getByText('Конвертировать'));
-    expect(screen.getByText('Готово · Рассвет.mp3')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Рассвет.mp3');
+    expect(screen.getByText('Далее · MP3 → WAV')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Фото' }));
+    fireEvent.click(screen.getByText('Конвертировать'));
+    expect(screen.getByText('Новый файл')).toBeVisible();
+    expect(screen.getByText('Озеро.webp')).toBeVisible();
+    expect(screen.getByText('Далее · WEBP → JPG')).toBeVisible();
+    const format = screen.getByRole('combobox', { name: 'Формат' });
+    fireEvent.change(format, { target: { value: 'gif' } });
+    expect(screen.getByText('Пример · WEBP → GIF')).toBeVisible();
+    fireEvent.click(screen.getByText('Конвертировать'));
+    expect(screen.getByText('Озеро.gif')).toBeVisible();
+    expect(format).toHaveValue('mp4');
   } finally {
     window.matchMedia = previous;
   }
