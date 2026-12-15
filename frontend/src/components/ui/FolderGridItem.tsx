@@ -1,4 +1,3 @@
-import folderIcon from '../../assets/video/folder.svg';
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Folder, Film, Images, ListMusic, AudioLines } from 'lucide-react';
@@ -117,11 +116,6 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
     >
       <Link
         to={to}
-        style={
-          !videoDate && videoCount !== undefined
-            ? { aspectRatio: '16 / 9', maxWidth: 'none' }
-            : undefined
-        }
         aria-label={name}
         draggable={!!onDragStart}
         onDragStart={(e) => onDragStart?.(e, id, name)}
@@ -149,7 +143,7 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
         {videoDate ? (
           <>
             <span className="flex w-full justify-between items-start gap-2">
-              <img alt="" src={folderIcon} />
+              <Film size={40} className="shrink-0 text-brand" />
               <span className="text-right text-xs text-theme-muted">
                 Последнее изменение: {new Date(videoDate).toLocaleDateString('ru-RU')}
               </span>
@@ -172,7 +166,11 @@ export const FolderGridItem: React.FC<FolderGridItemProps> = ({
         ) : (
           <FolderIcon size={64} strokeWidth={1.5} className="text-brand" />
         )}
-        <ItemStatusBadges grid shared={hasShareLinks} />
+        <ItemStatusBadges
+          grid
+          shared={hasShareLinks}
+          className={videoDate ? '!top-auto !left-auto bottom-4 right-4' : undefined}
+        />
       </Link>
       {!videoDate && (
         <GridItemCaption

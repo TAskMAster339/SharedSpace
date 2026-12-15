@@ -17,6 +17,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
   const location = useLocation();
   const openStorage = useStorageUsageStore((s) => s.open);
   const currentPath = location.pathname;
+  const rootId = useDirectoryStore((s) => s.personalStorageId);
   const musicDirectoryId = useDirectoryStore((s) => s.musicDirectoryId);
   const photoDirectoryId = useDirectoryStore((s) => s.photoDirectoryId);
   const videoDirectoryId = useDirectoryStore((s) => s.videoDirectoryId);
@@ -118,16 +119,44 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                     >
                       <ul className="min-h-0 overflow-hidden pl-7 pr-1 text-sm">
                         {[
-                          { path: item.path, label: 'Корень', Icon: FolderRoot },
-                          { path: musicPath, label: 'Музыка', Icon: AudioLines },
-                          { path: videoPath, label: 'Видео', Icon: Film },
-                          { path: photoPath, label: 'Картинки', Icon: Images },
-                        ].map(({ path, label, Icon }) =>
+                          {
+                            path: item.path,
+                            target: rootId,
+                            purpose: 'general',
+                            label: 'Корень',
+                            Icon: FolderRoot,
+                          },
+                          {
+                            path: musicPath,
+                            target: musicDirectoryId,
+                            purpose: 'audio',
+                            label: 'Музыка',
+                            Icon: AudioLines,
+                          },
+                          {
+                            path: videoPath,
+                            target: videoDirectoryId,
+                            purpose: 'video',
+                            label: 'Видео',
+                            Icon: Film,
+                          },
+                          {
+                            path: photoPath,
+                            target: photoDirectoryId,
+                            purpose: 'image',
+                            label: 'Картинки',
+                            Icon: Images,
+                          },
+                        ].map(({ path, label, Icon, target, purpose }) =>
                           path ? (
                             <li key={label}>
                               <Link
                                 draggable={false}
                                 to={path}
+                                data-explorer-drop={
+                                  currentPath !== path && target !== 'personal' ? target : undefined
+                                }
+                                data-drop-purpose={purpose}
                                 aria-current={currentPath === path ? 'page' : undefined}
                                 className={cn(
                                   'group flex min-h-9 items-center gap-2 rounded-theme px-3 hover:bg-theme-hover',

@@ -1,3 +1,4 @@
+import { VideoDock } from './components/VideoDock';
 import React, { lazy, Suspense, useEffect } from 'react';
 import SearchPage from './pages/SearchPage';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
@@ -75,6 +76,7 @@ const App: React.FC = () => {
   return (
     <Router>
       <AudioEngine />
+      <VideoDock />
       <Routes>
         <Route
           path="/"

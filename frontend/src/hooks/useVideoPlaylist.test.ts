@@ -22,3 +22,20 @@ test('looks ahead across pages and keeps the previous video', async () => {
     expect.any(AbortSignal),
   );
 });
+
+jest.mock('../api/favorites');
+test('the favorites queue includes video across folders and pages', async () => {
+  const { getFavorites } = jest.requireMock('../api/favorites');
+  getFavorites
+    .mockResolvedValueOnce({
+      favorites: [clip('x'), { id: 'audio', mime_type: 'audio/mp3' }],
+      next_cursor: 'next',
+    })
+    .mockResolvedValueOnce({ favorites: [clip('y')] });
+  const { result } = renderHook(() => useVideoPlaylist('favorites', 'x', 'token'));
+  await waitFor(() => expect(result.current.map((c) => c.id)).toEqual(['x', 'y']));
+  expect(getFavorites).toHaveBeenLastCalledWith(
+    'token',
+    expect.objectContaining({ purpose: 'video', cursor: 'next' }),
+  );
+});

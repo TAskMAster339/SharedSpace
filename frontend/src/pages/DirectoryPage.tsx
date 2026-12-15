@@ -894,6 +894,7 @@ const DirectoryPage: React.FC = () => {
       (file): ExplorerEntry => ({
         id: file.id,
         name: file.filename,
+        mime: file.mime_type,
         kind: 'file',
         size: file.size,
       }),
@@ -1263,6 +1264,7 @@ const DirectoryPage: React.FC = () => {
       />
     ) : (
       <FolderItem
+        isVideoFolder={folder.purpose === 'video'}
         dates={
           !isAudioDirectory && !isPhotoDirectory
             ? { createdAt: folder.created_at, updatedAt: folder.updated_at }
@@ -1576,11 +1578,12 @@ const DirectoryPage: React.FC = () => {
         <div className="video-library flex items-start justify-between gap-2 mb-5">
           <div className="min-w-0">
             <h1 className="flex items-center gap-2 text-xl sm:text-2xl font-semibold text-theme-primary">
+              {directoryInfo.is_video_root && <Film className="text-brand shrink-0" size={26} />}
               {!directoryInfo.is_video_root && (
                 <button
                   type="button"
                   className="shrink-0 p-1 rounded-theme hover:bg-theme-hover"
-                  aria-label="Назад к папкам"
+                  aria-label="Назад к плейлистам"
                   onClick={() =>
                     directoryInfo.parent_id && !isSharedRootDirectory
                       ? navigate('/directories/' + directoryInfo.parent_id)
@@ -1590,9 +1593,7 @@ const DirectoryPage: React.FC = () => {
                   <img className="light-icon" src={videoBack} alt="" />
                 </button>
               )}
-              <span className="truncate">
-                {directoryInfo.is_video_root ? 'Видеохранилище' : titleName}
-              </span>
+              <span className="truncate">{directoryInfo.is_video_root ? 'Видео' : titleName}</span>
             </h1>
             {directoryInfo.is_video_root && (
               <p className="mt-2 text-sm text-theme-muted">
@@ -1809,10 +1810,12 @@ const DirectoryPage: React.FC = () => {
       <div className="mt-3">
         {isVideoDirectory ? (
           <div data-explorer-background>
-            {(filteredSubdirectories.length > 0 || directoryInfo.is_video_root) && (
+            {(filteredSubdirectories.length > 0 ||
+              directoryInfo.is_video_root ||
+              perms?.create_folder) && (
               <ItemGroup
                 videoLayout="folders"
-                title="Папки"
+                title="Плейлисты"
                 action={
                   perms?.create_folder ? (
                     <button
@@ -1820,7 +1823,7 @@ const DirectoryPage: React.FC = () => {
                       onClick={() => setIsCreateFolderModalOpen(true)}
                       className="inline-flex items-center gap-2 text-brand hover:text-brand-hover font-medium"
                     >
-                      Создать папку
+                      Создать плейлист
                       <img alt="" src={videoPlus} />
                     </button>
                   ) : undefined
@@ -2057,7 +2060,7 @@ const DirectoryPage: React.FC = () => {
             <>
               {[
                 ['Выбрать всё', () => selection.replace(explorerKeys), !!explorerKeys.length],
-                ['Создать папку', () => setIsCreateFolderModalOpen(true), perms?.create_folder],
+                ['Создать плейлист', () => setIsCreateFolderModalOpen(true), perms?.create_folder],
                 [
                   'Поделиться',
                   () =>

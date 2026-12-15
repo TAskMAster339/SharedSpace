@@ -1,23 +1,28 @@
+import { VideoDock } from './VideoDock';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { VideoWatch } from './VideoWatch';
+jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
 jest.mock('./SEOHead', () => () => null);
 jest.mock('./ui/FilePreview', () => ({ FilePreview: () => null }));
 test('plays the next clip unless automatic advance is disabled', () => {
   const select = jest.fn();
   render(
-    <VideoWatch
-      id="a"
-      title="Первый"
-      owner="alex"
-      src="/a"
-      clips={[
-        { id: 'a', filename: 'Первый' },
-        { id: 'b', filename: 'Второй' },
-      ]}
-      onSelect={select}
-      onBack={jest.fn()}
-    />,
+    <>
+      <VideoDock />
+      <VideoWatch
+        id="a"
+        title="Первый"
+        owner="alex"
+        src="/a"
+        clips={[
+          { id: 'a', filename: 'Первый' },
+          { id: 'b', filename: 'Второй' },
+        ]}
+        onSelect={select}
+        onBack={jest.fn()}
+      />
+    </>,
   );
   const video = screen.getByLabelText('Видеозапись');
   fireEvent.ended(video);
@@ -28,4 +33,33 @@ test('plays the next clip unless automatic advance is disabled', () => {
   fireEvent.click(screen.getByText('Второй'));
   expect(select).toHaveBeenCalledTimes(2);
   expect(screen.queryByText('Скачать')).toBeNull();
+});
+
+test('keeps the player mounted when the page closes in mini mode', () => {
+  const media = window.matchMedia;
+  window.matchMedia = () =>
+    ({
+      matches: true,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }) as unknown as MediaQueryList;
+  const back = jest.fn();
+  const { rerender } = render(
+    <>
+      <VideoDock />
+      <VideoWatch id="a" title="Первый" owner="alex" src="/a" onBack={back} />
+    </>,
+  );
+  const video = screen.getByLabelText('Видеозапись');
+  fireEvent.click(screen.getByLabelText('Свернуть в мини-плеер'));
+  expect(back).toHaveBeenCalledTimes(1);
+  rerender(
+    <>
+      <VideoDock />
+    </>,
+  );
+  expect(screen.getByLabelText('Видеозапись')).toBe(video);
+  fireEvent.click(screen.getByLabelText('Закрыть мини-плеер'));
+  expect(screen.queryByLabelText('Видеозапись')).toBeNull();
+  window.matchMedia = media;
 });

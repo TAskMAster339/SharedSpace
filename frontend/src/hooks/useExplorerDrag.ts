@@ -31,7 +31,14 @@ export function useExplorerDrag() {
         .elementFromPoint(x, y)
         ?.closest<HTMLElement>('[data-explorer-drop]');
       const key = candidate?.dataset.explorerItem;
-      const next = key && !excluded.has(key) ? candidate : null;
+      const purpose = candidate?.dataset.dropPurpose;
+      const next = purpose
+        ? acceptsSidebarDrop(entries, purpose)
+          ? candidate
+          : null
+        : key && !excluded.has(key)
+          ? candidate
+          : null;
       if (target === next) return;
       target?.removeAttribute('data-explorer-drop-active');
       target = next;
@@ -111,4 +118,18 @@ export function useExplorerDrag() {
   }
 
   return { startDrag, preview };
+}
+
+export function acceptsSidebarDrop(entries: ExplorerEntry[], purpose: string) {
+  return (
+    entries.length > 0 &&
+    entries.every(
+      (item) =>
+        item.kind === 'file' &&
+        (purpose === 'general' ||
+          (purpose === 'image'
+            ? ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(item.mime || '')
+            : item.mime?.startsWith(purpose + '/'))),
+    )
+  );
 }

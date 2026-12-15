@@ -103,7 +103,13 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
             const t = event.currentTarget.duration;
             if (Number.isFinite(t)) setDuration(videoTime(t));
           }}
-          className={url ? 'hidden' : 'absolute inset-0 w-full h-full object-cover'}
+          className={
+            url
+              ? 'hidden'
+              : tile
+                ? 'absolute inset-0 w-full h-full object-cover'
+                : 'absolute inset-0 w-full h-full object-contain'
+          }
         />
       )}
       {duration && (

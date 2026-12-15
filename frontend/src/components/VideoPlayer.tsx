@@ -1,9 +1,26 @@
 import React, { useRef, useState } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Maximize } from 'lucide-react';
+import {
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  Maximize,
+  PictureInPicture2,
+  Expand,
+  X,
+  ChevronRight,
+} from 'lucide-react';
 
 interface VideoPlayerProps {
   src: string;
   start?: boolean;
+  automatic?: boolean;
+  onAutomatic?: (value: boolean) => void;
+  onMinimize?: () => void;
+  onRestore?: () => void;
+  onClose?: () => void;
   onEnded?: () => void;
   previous?: () => void;
   next?: () => void;
@@ -17,7 +34,18 @@ export function videoTime(value: number) {
   if (seconds >= 3600) parts.unshift(String(Math.floor(seconds / 3600)));
   return parts.join(':');
 }
-export function VideoPlayer({ src, previous, next, start, onEnded }: VideoPlayerProps) {
+export function VideoPlayer({
+  src,
+  previous,
+  next,
+  start,
+  onEnded,
+  automatic,
+  onAutomatic,
+  onMinimize,
+  onRestore,
+  onClose,
+}: VideoPlayerProps) {
   const video = useRef<HTMLVideoElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -81,10 +109,17 @@ export function VideoPlayer({ src, previous, next, start, onEnded }: VideoPlayer
   };
   if (failed)
     return (
-      <p role="alert" className="p-6 text-center text-theme-secondary">
-        Не удалось воспроизвести видео. Проверьте соединение или скачайте файл для просмотра в
-        другом плеере.
-      </p>
+      <div>
+        {onClose && (
+          <button className="p-3 text-white" onClick={onClose}>
+            Закрыть мини-плеер
+          </button>
+        )}
+        <p role="alert" className="p-6 text-center text-theme-secondary">
+          Не удалось воспроизвести видео. Проверьте соединение или скачайте файл для просмотра в
+          другом плеере.
+        </p>
+      </div>
     );
   return (
     <div
@@ -104,7 +139,7 @@ export function VideoPlayer({ src, previous, next, start, onEnded }: VideoPlayer
           playsInline
           src={src}
           preload="metadata"
-          className="max-h-[70vh] w-full object-contain"
+          className="aspect-video max-h-[70vh] w-full object-contain"
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onError={() => setFailed(true)}
@@ -196,6 +231,58 @@ export function VideoPlayer({ src, previous, next, start, onEnded }: VideoPlayer
               </option>
             ))}
           </select>
+          {onAutomatic && (
+            <button
+              type="button"
+              role="switch"
+              aria-label="Автопереход"
+              aria-checked={automatic}
+              title={automatic ? 'Отключить автопереход' : 'Включить автопереход'}
+              onClick={() => onAutomatic(!automatic)}
+            >
+              <span
+                className={
+                  'flex w-9 rounded-full p-0.5 ' + (automatic ? 'bg-brand' : 'bg-white/35')
+                }
+              >
+                <span
+                  className={
+                    'grid size-4 place-items-center rounded-full bg-white text-black transition-transform ' +
+                    (automatic ? 'translate-x-4' : '')
+                  }
+                >
+                  <ChevronRight size={14} />
+                </span>
+              </span>
+            </button>
+          )}
+          {onRestore ? (
+            <button
+              type="button"
+              title="Вернуться к видео"
+              aria-label="Вернуться к видео"
+              onClick={onRestore}
+            >
+              <Expand size={18} />
+            </button>
+          ) : (
+            onMinimize && (
+              <button
+                type="button"
+                className="hidden lg:block"
+                aria-label="Свернуть в мини-плеер"
+                title="Мини-плеер"
+                onClick={onMinimize}
+              >
+                <PictureInPicture2 size={18} />
+              </button>
+            )
+          )}
+          {onClose && (
+            <button type="button" aria-label="Закрыть мини-плеер" onClick={onClose}>
+              <X size={18} />
+            </button>
+          )}
           <button type="button" aria-label="Полный экран" onClick={fullscreen}>
             <Maximize size={18} />
           </button>

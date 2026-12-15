@@ -672,6 +672,22 @@ const SharedDirectoryPage: React.FC = () => {
           src={previewFile.url}
           owner={data.owner_username}
           playlist={data.name}
+          browse={
+            token && data.purpose === 'video'
+              ? {
+                  path: pathIds,
+                  share: token,
+                  password: savedPassword,
+                  select: (id, path) => {
+                    continuation.current = id;
+                    setSearchParams({
+                      ...(path.length ? { path: encodePath(path) } : {}),
+                      file: id,
+                    });
+                  },
+                }
+              : undefined
+          }
           clips={allFiles.filter((item) => item.mime_type.startsWith('video/'))}
           start={continuation.current === previewFile.id}
           onSelect={(id) => {
@@ -1058,6 +1074,7 @@ const SharedDirectoryPage: React.FC = () => {
                 />
               ) : (
                 <FolderItem
+                  isVideoFolder={data.purpose === 'video'}
                   dates={
                     subdir.created_at && subdir.updated_at
                       ? { createdAt: subdir.created_at, updatedAt: subdir.updated_at }
@@ -1179,7 +1196,9 @@ const SharedDirectoryPage: React.FC = () => {
                   {allSubdirs.length > 0 && (
                     <ItemGroup
                       videoLayout={data.purpose === 'video' ? 'folders' : undefined}
-                      title={data.purpose === 'audio' ? 'Плейлисты' : 'Папки'}
+                      title={
+                        data.purpose === 'audio' || data.purpose === 'video' ? 'Плейлисты' : 'Папки'
+                      }
                       viewMode={data.purpose === 'audio' ? 'grid' : viewMode}
                       hasMore={hasMoreDirs}
                       isLoadingMore={isLoadingMoreDirs}

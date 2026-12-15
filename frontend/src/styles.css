@@ -1046,3 +1046,10 @@
     grid-template-columns: minmax(0, 1fr) clamp(280px, 28%, 420px);
   }
 }
+
+nav [data-explorer-drop-active] {
+  background: var(--brand-light);
+  color: var(--brand);
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}

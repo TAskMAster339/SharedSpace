@@ -1,23 +1,20 @@
-import React, { useState } from 'react';
+import { PlaylistBrowser, BrowseSource } from './PlaylistBrowser';
+import React from 'react';
 import { ArrowLeft, Download, Share2, Star } from 'lucide-react';
-import { VideoPlayer } from './VideoPlayer';
+import { PlayerSlot, Clip } from './VideoDock';
 import { FilePreview } from './ui/FilePreview';
 import { Avatar } from './ui/Avatar';
 import { Button } from './ui/Button';
 import SEOHead from './SEOHead';
 import { useToastStore } from '../hooks/useToast';
 
-interface Clip {
-  id: string;
-  filename: string;
-  url?: string;
-}
 interface Props {
   id: string;
   title: string;
   owner: string;
   src?: string | null;
   playlist?: string;
+  browse?: BrowseSource;
   clips?: Clip[];
   onSelect?: (id: string) => void;
   onBack: () => void;
@@ -34,6 +31,7 @@ export function VideoWatch({
   owner,
   src,
   playlist,
+  browse,
   clips = [],
   onSelect,
   onBack,
@@ -44,15 +42,7 @@ export function VideoWatch({
   actions,
   start,
 }: Props) {
-  const [automatic, setAutomatic] = useState(
-    () => localStorage.getItem('video-autoplay') !== 'off',
-  );
-  const index = clips.findIndex((clip) => clip.id === id);
-  const adjacent = (offset: number) => {
-    const clip = index >= 0 ? clips[index + offset] : undefined;
-    return clip && onSelect ? () => onSelect(clip.id) : undefined;
-  };
-  const next = adjacent(1);
+  const index = clips.findIndex((c) => c.id === id);
   const copyLink = async () => {
     const toast = useToastStore.getState().showToast;
     try {
@@ -62,7 +52,7 @@ export function VideoWatch({
       toast('Не удалось скопировать ссылку', 'error');
     }
   };
-  const queue = clips.length > 1 && onSelect;
+  const queue = (clips.length > 1 || browse) && onSelect;
   return (
     <div className="video-watch min-w-0">
       <SEOHead title={title} description={'Видео · ' + owner} />
@@ -78,13 +68,13 @@ export function VideoWatch({
         <div className="min-w-0">
           <div className="overflow-hidden rounded-xl bg-black">
             {src ? (
-              <VideoPlayer
-                key={src}
+              <PlayerSlot
+                id={id}
                 src={src}
-                previous={adjacent(-1)}
-                next={next}
                 start={start}
-                onEnded={automatic ? next : undefined}
+                clips={clips}
+                onSelect={onSelect}
+                onBack={onBack}
               />
             ) : (
               <p role="alert" className="p-8 text-white">
@@ -129,20 +119,9 @@ export function VideoWatch({
         </div>
         {queue && (
           <aside aria-label="Очередь просмотра" className="min-w-0">
+            {browse && <PlaylistBrowser key={browse.path.join()} source={browse} />}
             <div className="mb-3 flex flex-wrap justify-between items-center gap-2">
               <h2 className="font-semibold text-theme-primary">В очереди</h2>
-              <label className="flex items-center gap-2 text-sm text-theme-secondary cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-brand"
-                  checked={automatic}
-                  onChange={(event) => {
-                    setAutomatic(event.target.checked);
-                    localStorage.setItem('video-autoplay', event.target.checked ? 'on' : 'off');
-                  }}
-                />
-                Автопереход
-              </label>
             </div>
             <ol className="space-y-2 lg:max-h-[75vh] overflow-y-auto">
               {clips.map((clip, i) => (

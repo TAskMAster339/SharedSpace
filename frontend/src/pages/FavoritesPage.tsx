@@ -41,6 +41,7 @@ const FavoritesPage: React.FC = () => {
 
   const trackPath = (file: FavoriteFile) => {
     const path = `/files/${file.id}`;
+    if (file.mime_type.startsWith('video/')) return path + '?playlist=favorites';
     if (purpose !== 'audio') return path;
     return `${path}?${new URLSearchParams({
       playlist: 'favorites',

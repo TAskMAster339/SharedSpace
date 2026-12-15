@@ -151,12 +151,16 @@ const FileViewPage: React.FC = () => {
   const [expandedPhotoId, setExpandedPhotoId] = useState<string>();
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [directory, setDirectory] = useState<Directory | null>(null);
+  const [revision, refreshQueue] = useState(0);
   const clips = useVideoPlaylist(
-    directory?.purpose === 'video' && file?.directory_id === directory.id
-      ? directory.id
-      : undefined,
+    isFavoritesPlaylist && file?.mime_type.startsWith('video/')
+      ? 'favorites'
+      : directory?.purpose === 'video' && file?.directory_id === directory.id
+        ? directory.id
+        : undefined,
     id,
     accessToken,
+    revision,
   );
   const [ownerUsername, setOwnerUsername] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -315,6 +319,7 @@ const FileViewPage: React.FC = () => {
 
       // Используем fetch для получения файла с правильным именем
       const response = await fetch(content.url);
+      if (!response.ok) throw new Error();
       const blob = await response.blob();
 
       const link = document.createElement('a');
@@ -322,6 +327,7 @@ const FileViewPage: React.FC = () => {
       link.download = file.filename;
       document.body.appendChild(link);
       link.click();
+      showToast('Скачивание началось', 'success');
       document.body.removeChild(link);
 
       setTimeout(() => URL.revokeObjectURL(link.href), 100);
@@ -331,20 +337,25 @@ const FileViewPage: React.FC = () => {
         const content = await getFileContentUrl(accessToken, id);
         window.open(content.url, '_blank');
       } catch (e) {
-        console.error('Ошибка при fallback скачивании:', e);
+        showToast('Не удалось скачать файл', 'error');
       }
     }
-  }, [accessToken, id, file]);
+  }, [accessToken, id, file, showToast]);
 
   const handleToggleFavorite = useCallback(() => {
     if (file) {
-      toggleFavorite(file.id);
+      void toggleFavorite(file.id)
+        .then((added) => {
+          showToast(added ? 'Добавлено в избранное' : 'Удалено из избранного', 'success');
+          refreshQueue((v) => v + 1);
+        })
+        .catch(() => showToast('Не удалось изменить избранное', 'error'));
     }
-  }, [file, toggleFavorite]);
+  }, [file, toggleFavorite, showToast]);
 
   const handleGoBack = useCallback(() => {
     if (isFavoritesPlaylist) {
-      navigate('/favorites?tab=music');
+      navigate(previewType === 'video' ? '/favorites?tab=video' : '/favorites?tab=music');
       return;
     }
     if (directory) {
@@ -357,7 +368,7 @@ const FileViewPage: React.FC = () => {
     } else {
       navigate(-1);
     }
-  }, [directory, isFavoritesPlaylist, navigate]);
+  }, [directory, isFavoritesPlaylist, navigate, previewType]);
 
   const handleDeleteFile = useCallback(async () => {
     if (!accessToken || !id) return;
@@ -716,11 +727,23 @@ const FileViewPage: React.FC = () => {
           title={file.filename}
           src={fileUrl}
           owner={file.owner_id === user?.id ? user.username : getOwnerDisplayName()}
-          playlist={directory?.name}
+          playlist={isFavoritesPlaylist ? 'Избранное' : directory?.name}
+          browse={
+            !isFavoritesPlaylist && directory?.purpose === 'video'
+              ? {
+                  path: [directory.id],
+                  select: (target) =>
+                    navigate('/files/' + target, { replace: true, state: { playVideo: target } }),
+                }
+              : undefined
+          }
           clips={clips}
           start={location.state?.playVideo === file.id}
           onSelect={(target) =>
-            navigate('/files/' + target, { replace: true, state: { playVideo: target } })
+            navigate('/files/' + target + (isFavoritesPlaylist ? '?playlist=favorites' : ''), {
+              replace: true,
+              state: { playVideo: target },
+            })
           }
           onBack={handleGoBack}
           onDownload={perms?.download ? downloadFile : undefined}

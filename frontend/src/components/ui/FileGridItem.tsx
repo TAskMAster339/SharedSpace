@@ -71,11 +71,6 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
     >
       <Link
         to={to}
-        style={
-          !videoDate && type === 'video'
-            ? { aspectRatio: '16 / 9', maxWidth: 'none', padding: 0 }
-            : undefined
-        }
         aria-label={name}
         draggable={!!onDragStart}
         onDragStart={(e) => onDragStart?.(e, id, name)}

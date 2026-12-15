@@ -42,7 +42,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       <input
         {...inputProps}
         ref={input}
-        type="text"
+        type="search"
+        name="q"
+        autoComplete="off"
+        data-1p-ignore=""
+        data-lpignore="true"
+        data-bwignore=""
         placeholder={shortcut ? '' : placeholder}
         title={inputProps?.title ?? placeholder}
         value={value}
