@@ -1,12 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, UserPlus, Trash2, Users, Pencil, Music2, Image } from 'lucide-react';
+import {
+  ArrowLeft,
+  UserPlus,
+  Trash2,
+  Users,
+  Pencil,
+  Music2,
+  Film,
+  Image,
+  ArrowRight,
+  Plus,
+} from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import {
   getSharedWithMeStats,
   getMembers,
   createSharedMusicDirectory,
   createSharedPhotoDirectory,
+  createSharedVideoDirectory,
   inviteToDirectory,
   changeMemberRole,
   removeMember,
@@ -43,11 +55,11 @@ const SharedSettingsPage: React.FC = () => {
   const showToast = useToastStore((s) => s.showToast);
 
   const [sharedDirId, setSharedDirId] = useState<string | null>(null);
+  const [videoDirectoryId, setVideoDirectoryId] = useState<string>();
+  const [creating, setCreating] = useState<string>();
   const [musicDirectoryId, setMusicDirectoryId] = useState<string>();
-  const [creatingMusic, setCreatingMusic] = useState(false);
   const [photoDirectoryId, setPhotoDirectoryId] = useState<string>();
-  const [creatingPhoto, setCreatingPhoto] = useState(false);
-  const [isPhotoFolder, setIsPhotoFolder] = useState(false);
+  const [isMediaFolder, setIsMediaFolder] = useState(false);
   const [dirName, setDirName] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const [currentUserRole, setCurrentUserRole] = useState<SharingRole | null>(null);
@@ -72,7 +84,7 @@ const SharedSettingsPage: React.FC = () => {
   // Идёт смена роли / удаление участника
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
 
-  const canManage = currentUserRole === 'admin';
+  const canManage = currentUserRole === 'admin' || currentUser?.id === ownerId;
 
   const load = useCallback(async () => {
     if (!accessToken || !directoryId) return;
@@ -91,7 +103,8 @@ const SharedSettingsPage: React.FC = () => {
       setDirName(sd.name);
       setMusicDirectoryId(sd.music_directory_id);
       setPhotoDirectoryId(sd.photo_directory_id);
-      setIsPhotoFolder(sd.purpose === 'image');
+      setIsMediaFolder(!!sd.purpose && sd.purpose !== 'general');
+      setVideoDirectoryId(sd.video_directory_id);
       setOwnerId(sd.owner_id);
       setCurrentUserRole(sd.role as SharingRole);
 
@@ -108,38 +121,42 @@ const SharedSettingsPage: React.FC = () => {
     load();
   }, [load]);
 
-  const handleCreateMusic = async () => {
-    if (!accessToken || !sharedDirId || creatingMusic) return;
-    setCreatingMusic(true);
+  const media = [
+    {
+      name: 'Музыка',
+      Icon: Music2,
+      id: musicDirectoryId,
+      create: createSharedMusicDirectory,
+      save: setMusicDirectoryId,
+    },
+    {
+      name: 'Видео',
+      Icon: Film,
+      id: videoDirectoryId,
+      create: createSharedVideoDirectory,
+      save: setVideoDirectoryId,
+    },
+    {
+      name: 'Картинки',
+      Icon: Image,
+      id: photoDirectoryId,
+      create: createSharedPhotoDirectory,
+      save: setPhotoDirectoryId,
+    },
+  ];
+  async function createFolder(item: (typeof media)[number]) {
+    if (!accessToken || !sharedDirId || creating) return;
+    setCreating(item.name);
     try {
-      const folder = await createSharedMusicDirectory(accessToken, sharedDirId);
-      setMusicDirectoryId(folder.id);
+      const folder = await item.create(accessToken, sharedDirId);
+      item.save(folder.id);
+      showToast('Создана папка «' + folder.name + '»', 'success');
     } catch (err) {
-      showToast(
-        err instanceof ApiError ? err.message : 'Не удалось создать папку с музыкой',
-        'error',
-      );
+      showToast(err instanceof ApiError ? err.message : 'Не удалось создать папку', 'error');
     } finally {
-      setCreatingMusic(false);
+      setCreating(undefined);
     }
-  };
-
-  const handleCreatePhoto = async () => {
-    if (!accessToken || !sharedDirId || creatingPhoto) return;
-    setCreatingPhoto(true);
-    try {
-      const folder = await createSharedPhotoDirectory(accessToken, sharedDirId);
-      setPhotoDirectoryId(folder.id);
-    } catch (err) {
-      showToast(
-        err instanceof ApiError ? err.message : 'Не удалось создать папку «Картинки»',
-        'error',
-      );
-    } finally {
-      setCreatingPhoto(false);
-    }
-  };
-
+  }
   const handleInvite = async () => {
     if (!accessToken || !sharedDirId || !inviteUsername.trim()) return;
 
@@ -303,59 +320,45 @@ const SharedSettingsPage: React.FC = () => {
         </Card>
       )}
 
-      {!isPhotoFolder && (musicDirectoryId || canManage) && (
+      {!isMediaFolder && (canManage || media.some((item) => item.id)) && (
         <Card>
           <CardHeader>
-            <CardTitle>Музыка</CardTitle>
+            <CardTitle>Медиапапки</CardTitle>
           </CardHeader>
-          {musicDirectoryId ? (
-            <Link
-              to={`/directories/${musicDirectoryId}`}
-              className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"
-            >
-              <Music2 size={18} />
-              Открыть папку с музыкой
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={handleCreateMusic}
-              disabled={creatingMusic}
-              className="inline-flex items-center gap-2 rounded-theme bg-brand px-4 py-2 text-sm font-medium text-theme-on-brand hover:bg-brand-hover disabled:opacity-50"
-            >
-              <Music2 size={18} />
-              {creatingMusic ? 'Создаём папку…' : 'Создать папку «Музыка»'}
-            </button>
-          )}
+          <ul className="divide-y divide-[var(--border)]">
+            {media.map(
+              (item) =>
+                (item.id || canManage) && (
+                  <li key={item.name} className="flex items-center gap-2 py-2 text-sm last:pb-0">
+                    <item.Icon className="text-brand" size={20} />
+                    <span className="mr-auto font-medium">{item.name}</span>
+                    {item.id ? (
+                      <Link
+                        aria-label={'Открыть папку «' + item.name + '»'}
+                        to={'/directories/' + item.id}
+                        className="inline-flex items-center gap-1 py-2 text-brand hover:underline"
+                      >
+                        Открыть
+                        <ArrowRight size={16} />
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!!creating}
+                        onClick={() => void createFolder(item)}
+                        aria-label={'Создать папку «' + item.name + '»'}
+                        className="inline-flex items-center gap-1 rounded-theme px-2 py-2 text-brand hover:bg-theme-hover disabled:opacity-50"
+                      >
+                        <Plus size={16} />
+                        {creating === item.name ? 'Создаём…' : 'Создать'}
+                      </button>
+                    )}
+                  </li>
+                ),
+            )}
+          </ul>
         </Card>
       )}
-      {!isPhotoFolder && (photoDirectoryId || canManage) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Картинки</CardTitle>
-          </CardHeader>
-          {photoDirectoryId ? (
-            <Link
-              to={`/directories/${photoDirectoryId}`}
-              className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"
-            >
-              <Image size={18} />
-              Открыть папку «Картинки»
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={handleCreatePhoto}
-              disabled={creatingPhoto}
-              className="inline-flex items-center gap-2 rounded-theme bg-brand px-4 py-2 text-sm font-medium text-theme-on-brand hover:bg-brand-hover disabled:opacity-50"
-            >
-              <Image size={18} />
-              {creatingPhoto ? 'Создаём папку…' : 'Создать папку «Картинки»'}
-            </button>
-          )}
-        </Card>
-      )}
-
       <Card>
         <CardHeader>
           <CardTitle>Участники</CardTitle>

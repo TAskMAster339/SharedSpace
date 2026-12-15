@@ -76,6 +76,7 @@ func (s *Service) GetSharedWithMeStats(ctx context.Context, userID string) ([]Sh
 			MemberCount:      r.MemberCount,
 			MusicDirectoryID: r.MusicDirectoryID,
 			PhotoDirectoryID: r.PhotoDirectoryID,
+			VideoDirectoryID: r.VideoDirectoryID,
 			Purpose:          r.Purpose,
 			FileCount:        r.FileCount,
 			CreatedAt:        r.CreatedAt,
@@ -424,6 +425,11 @@ func (s *Service) CreatePhotoDirectory(ctx context.Context, userID, sharedID str
 	return s.createMediaDirectory(ctx, userID, sharedID, s.repo.CreatePhotoDirectory,
 		"только владелец или администратор может создать папку картинок",
 		"ошибка создания папки картинок")
+}
+func (s *Service) CreateVideoDirectory(ctx context.Context, userID, sharedID string) (MusicDirectoryResponse, error) {
+	return s.createMediaDirectory(ctx, userID, sharedID, s.repo.CreateVideoDirectory,
+		"только владелец или администратор может создать видеопапку",
+		"ошибка создания видеопапки")
 }
 
 func (s *Service) createMediaDirectory(

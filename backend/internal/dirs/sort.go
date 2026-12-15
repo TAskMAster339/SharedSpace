@@ -89,7 +89,7 @@ func (r *Repository) FindSortedDirectories(ctx context.Context, db dbTX, parent 
 	if limit == 0 {
 		limit = 20
 	}
-	sql := `SELECT id,name,owner_id,parent_id,type,purpose,(is_music_root OR is_shared_music_root),(is_photo_root OR is_shared_photo_root), is_video_root,files_count,size_bytes,created_at,updated_at,` + column + ` FROM directories WHERE parent_id=$1 AND deleted_at IS NULL` + tail + fmt.Sprintf(" LIMIT $%d", len(args)+1)
+	sql := `SELECT id,name,owner_id,parent_id,type,purpose,(is_music_root OR is_shared_music_root),(is_photo_root OR is_shared_photo_root), (is_video_root OR is_shared_video_root),files_count,size_bytes,created_at,updated_at,` + column + ` FROM directories WHERE parent_id=$1 AND deleted_at IS NULL` + tail + fmt.Sprintf(" LIMIT $%d", len(args)+1)
 	rows, err := db.Query(ctx, sql, append(args, limit+1)...)
 	if err != nil {
 		return nil, false, "", err

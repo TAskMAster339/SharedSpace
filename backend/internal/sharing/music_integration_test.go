@@ -159,6 +159,37 @@ func TestSharedMusicPostgres(t *testing.T) {
 	if err != nil || len(dirs) != 1 || dirs[0].PhotoDirectoryID == nil || *dirs[0].PhotoDirectoryID != photoFolder.ID {
 		t.Fatalf("photo folder stats = %+v, %v", dirs, err)
 	}
+	for _, user := range []string{editor, outsider} {
+		if _, err := service.CreateVideoDirectory(ctx, user, shared); err == nil {
+			t.Fatal("unauthorized video creation")
+		}
+	}
+	exec("INSERT INTO directories (id,name,owner_id,parent_id) VALUES ($1,'Видео',$2,$3)", uuid.NewString(), owner, parent)
+	videoFolder, err := service.CreateVideoDirectory(ctx, manager, shared)
+	if err != nil || videoFolder.Name != "Видео (2)" {
+		t.Fatalf("shared video: %+v %v", videoFolder, err)
+	}
+	if again, err := service.CreateVideoDirectory(ctx, owner, shared); err != nil || again != videoFolder {
+		t.Fatalf("repeat: %+v %v", again, err)
+	}
+	dirs, err = service.GetSharedWithMeStats(ctx, editor)
+	if err != nil || len(dirs) != 1 || dirs[0].VideoDirectoryID == nil || *dirs[0].VideoDirectoryID != videoFolder.ID {
+		t.Fatalf("shared video stats: %+v %v", dirs, err)
+	}
+	secondParent, secondShare := uuid.NewString(), uuid.NewString()
+	exec("INSERT INTO directories (id,name,owner_id,parent_id) VALUES ($1,'Другой раздел',$2,$3)", secondParent, owner, root)
+	exec("INSERT INTO shared_directories (id,directory_id,owner_id) VALUES ($1,$2,$3)", secondShare, secondParent, owner)
+	results := make(chan result, 2)
+	for range 2 {
+		go func() {
+			folder, err := service.CreateVideoDirectory(ctx, owner, secondShare)
+			results <- result{folder, err}
+		}()
+	}
+	first, second = <-results, <-results
+	if first.err != nil || second.err != nil || first.folder != second.folder || first.folder.ID == videoFolder.ID || first.folder.Name != "Видео" {
+		t.Fatalf("concurrent video result: %+v %+v", first, second)
+	}
 	nestedShared := uuid.NewString()
 	exec("INSERT INTO shared_directories (id, directory_id, owner_id) VALUES ($1,$2,$3)", nestedShared, photoFolder.ID, owner)
 	if _, err := service.CreateMusicDirectory(ctx, owner, nestedShared); err == nil {
@@ -183,6 +214,11 @@ func TestSharedMusicPostgres(t *testing.T) {
 	}
 	clip := uuid.NewString()
 	exec(insertFile, clip, "clip.mp4", "mp4", "video/mp4", videoRoot, owner)
+	sharedDown, err := os.ReadFile(filepath.Join(migrations, "023_shared_video.down.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(string(sharedDown))
 	videoDown, err := os.ReadFile(filepath.Join(migrations, "022_video_directories.down.sql"))
 	if err != nil {
 		t.Fatal(err)
@@ -208,7 +244,7 @@ func TestSharedMusicPostgres(t *testing.T) {
 	}
 	exec(string(down))
 	var count int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM directories WHERE parent_id = $1", parent).Scan(&count); err != nil || count != 3 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM directories WHERE parent_id = $1", parent).Scan(&count); err != nil || count != 5 {
 		t.Fatalf("folders after migration down: %d, %v", count, err)
 	}
 }
