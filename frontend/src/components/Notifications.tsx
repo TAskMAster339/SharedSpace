@@ -1,3 +1,4 @@
+import { signalDirectoryChange } from '../hooks/useLiveDirectory';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Bell, Check, CheckCheck, FileText, Users, Settings, ShieldCheck, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -82,6 +83,7 @@ export function NotificationStream() {
     const connect = () => {
       const url = new URL(API_BASE_URL + '/notifications/stream', window.location.href);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      url.searchParams.set('files', '1');
       socket = new WebSocket(url);
       socket.onopen = () => socket.send(token);
       socket.onmessage = ({ data }) => {
@@ -89,6 +91,11 @@ export function NotificationStream() {
         const [kind, id] = String(data).split(':');
         if (kind === 'ping') return;
         delay = 1000;
+        if (kind === 'files' || kind === 'access') {
+          signalDirectoryChange(id || undefined);
+          return;
+        }
+        if (kind === 'sync') signalDirectoryChange();
         if (id) ids.add(Number(id));
         if (['invite', 'invitations', 'sync', 'removed', 'role', 'accepted'].includes(kind))
           window.dispatchEvent(new Event('invitations'));

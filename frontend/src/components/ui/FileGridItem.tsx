@@ -12,6 +12,7 @@ import { FileIconType } from '../../utils/fileType';
 import { canEditOfficeFile } from '../../utils/officeFormats';
 
 interface FileGridItemProps {
+  previewVersion?: string;
   id: string;
   name: string;
   size: string;
@@ -37,6 +38,7 @@ interface FileGridItemProps {
 }
 
 export const FileGridItem: React.FC<FileGridItemProps> = ({
+  previewVersion,
   id,
   name,
   size,
@@ -97,6 +99,7 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
           />
         ) : (
           <FilePreview
+            key={previewVersion}
             tile={!!videoDate}
             videoSrc={videoSrc}
             fileId={id}
