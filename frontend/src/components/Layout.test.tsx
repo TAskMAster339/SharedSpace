@@ -30,7 +30,7 @@ jest.mock('../hooks/useAuth', () => ({
   useAuth: () => ({ isAuthenticated: true, user: { username: 'fixture' } }),
 }));
 jest.mock('../hooks/useTheme', () => ({
-  useTheme: () => ({ theme: 'light', toggleTheme: jest.fn() }),
+  useTheme: () => ({ theme: 'light', mode: 'light', setChoice: jest.fn() }),
 }));
 jest.mock('../hooks/useSidebarMenu', () => ({
   isSidebarItemActive: () => true,

@@ -1,22 +1,27 @@
 import React from 'react';
 import { MoonStar, Sun, Monitor } from 'lucide-react';
 import { useTheme, ThemeChoice } from '../../hooks/useTheme';
+
+const themes = {
+  system: { icon: Monitor, name: 'Системная', next: 'light' },
+  light: { icon: Sun, name: 'Светлая', next: 'dark' },
+  dark: { icon: MoonStar, name: 'Тёмная', next: 'system' },
+} as const;
+
 export function ThemePicker({ onSelect }: { onSelect?: (mode: ThemeChoice) => void }) {
   const { mode, setChoice } = useTheme();
-  const Icon = mode === 'light' ? Sun : mode === 'dark' ? MoonStar : Monitor;
+  const { icon: Icon, name, next } = themes[mode];
+  const label = name + ' тема. Переключить на «' + themes[next].name + '»';
+
   return (
-    <label className="relative grid size-9 shrink-0 place-items-center rounded-theme text-theme-secondary hover:bg-theme-hover focus-within:ring-2 focus-within:ring-brand">
+    <button
+      type="button"
+      className="grid size-9 shrink-0 place-items-center rounded-theme text-theme-secondary hover:bg-theme-hover focus-visible:ring-2 focus-visible:ring-brand"
+      title={label}
+      aria-label={label}
+      onClick={() => (onSelect ?? setChoice)(next)}
+    >
       <Icon size={20} aria-hidden="true" />
-      <select
-        aria-label="Тема оформления"
-        className="absolute inset-0 size-full cursor-pointer opacity-0"
-        value={mode}
-        onChange={(e) => (onSelect ?? setChoice)(e.target.value as ThemeChoice)}
-      >
-        <option value="system">Системная</option>
-        <option value="light">Светлая</option>
-        <option value="dark">Тёмная</option>
-      </select>
-    </label>
+    </button>
   );
 }

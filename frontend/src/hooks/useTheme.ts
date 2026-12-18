@@ -39,7 +39,6 @@ export function useTheme() {
     mode,
     theme,
     setChoice,
-    toggleTheme: () => setChoice(theme === 'dark' ? 'light' : 'dark'),
   };
 }
 
