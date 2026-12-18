@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Moon, Sun, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, X } from 'lucide-react';
 import { Header } from '../components/Header';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { OfficeFrame, OfficeFrameHandle } from '../components/ui/OfficeFrame';
 import SEOHead from '../components/SEOHead';
-import { useTheme } from '../hooks/useTheme';
+import { ThemePicker } from '../components/ui/ThemePicker';
+import { useTheme, resolveTheme, ThemeChoice } from '../hooks/useTheme';
 import { useAuthStore } from '../store/authStore';
 import { canEditOfficeFile } from '../utils/officeFormats';
 
@@ -14,7 +15,9 @@ const DocumentEditorPage: React.FC = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const token = useAuthStore((state) => state.accessToken);
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setChoice, mode } = useTheme();
+  const requested = useRef<ThemeChoice>(mode);
+  const [editorTheme, setEditorTheme] = useState(theme);
   const frame = useRef<OfficeFrameHandle>(null);
   const changed = useRef(false);
   const afterClose = useRef<(() => void) | null>(null);
@@ -23,13 +26,12 @@ const DocumentEditorPage: React.FC = () => {
   const [resuming, setResuming] = useState(false);
   const [title, setTitle] = useState('');
   const filePath = `/files/${id}`;
-  const themeLabel = theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему';
-
   function reopenInTheme() {
     changed.current = false;
     setWaitingForTheme(false);
     setResuming(true);
-    toggleTheme();
+    setEditorTheme(resolveTheme(requested.current));
+    setChoice(requested.current);
   }
 
   function requestThemeChange() {
@@ -59,7 +61,14 @@ const DocumentEditorPage: React.FC = () => {
     leaveEditor(() => navigate(filePath));
   }
 
-  function toggleEditorTheme() {
+  function toggleEditorTheme(choice?: ThemeChoice) {
+    if (choice) {
+      requested.current = choice;
+      if (resolveTheme(choice) === editorTheme) {
+        setChoice(choice);
+        return;
+      }
+    }
     if (waitingForTheme) {
       if (frame.current?.cancelDeferredClose()) {
         afterClose.current = null;
@@ -93,23 +102,17 @@ const DocumentEditorPage: React.FC = () => {
               <span className="hidden sm:inline">К файлу</span>
             </Link>
           ),
-          themeButton: (
+          themeButton: waitingForTheme ? (
             <Button
               type="button"
               variant="secondary"
-              aria-label={waitingForTheme ? 'Отменить смену темы' : themeLabel}
-              title={waitingForTheme ? 'Отменить смену темы' : themeLabel}
-              className="grid size-9 shrink-0 place-items-center p-0 sm:size-11"
-              onClick={toggleEditorTheme}
+              aria-label="Отменить смену темы"
+              onClick={() => toggleEditorTheme()}
             >
-              {waitingForTheme ? (
-                <X size={18} aria-hidden="true" />
-              ) : theme === 'dark' ? (
-                <Sun size={18} aria-hidden="true" />
-              ) : (
-                <Moon size={18} aria-hidden="true" />
-              )}
+              <X size={18} />
             </Button>
+          ) : (
+            <ThemePicker onSelect={toggleEditorTheme} />
           ),
           actions: (
             <>
@@ -145,7 +148,7 @@ const DocumentEditorPage: React.FC = () => {
             fileId={id}
             token={token}
             mode="edit"
-            theme={theme}
+            theme={editorTheme}
             waitForSave={resuming}
             onTitle={setTitle}
             onChanged={() => {

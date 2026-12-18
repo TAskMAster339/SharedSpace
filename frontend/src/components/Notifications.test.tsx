@@ -1,0 +1,68 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NotificationBell } from './Notifications';
+import { apiRequest } from '../api/client';
+import { acceptInvitation } from '../api/sharing';
+
+jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
+jest.mock('../api/client', () => ({ apiRequest: jest.fn() }));
+jest.mock('../api/sharing', () => ({ acceptInvitation: jest.fn() }));
+jest.mock('../store/authStore', () => ({ useAuthStore: () => 'token' }));
+
+test('opening keeps invitations unread and accepts them through the sharing API', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  const api = apiRequest as jest.Mock;
+  const item = {
+    id: 7,
+    kind: 'invite',
+    title: 'Приглашение',
+    detail: 'Тестовая папка',
+    invitation: 'inv',
+    seen: false,
+    created: new Date().toISOString(),
+  };
+  api.mockResolvedValue({ items: [item], unread: 1, next: 0 });
+  render(<NotificationBell />);
+  fireEvent.click(screen.getByRole('button', { name: /Уведомления/ }));
+  await screen.findByText('Тестовая папка');
+  expect(api).toHaveBeenCalledTimes(1);
+  api.mockResolvedValue({
+    items: [{ ...item, seen: true, invitation: undefined, detail: 'Вы приняли приглашение' }],
+    unread: 0,
+    next: 0,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Принять' }));
+  expect(acceptInvitation).toHaveBeenCalledWith('token', 'inv');
+  await screen.findByText('Вы приняли приглашение');
+  expect(screen.queryByRole('button', { name: 'Принять' })).toBeNull();
+});
+test('mark all uses the latest displayed id', async () => {
+  const api = apiRequest as jest.Mock;
+  api.mockResolvedValue({
+    items: [
+      {
+        id: 12,
+        kind: 'login',
+        title: 'Вход',
+        detail: 'Успешно',
+        seen: false,
+        created: new Date().toISOString(),
+      },
+    ],
+    unread: 1,
+    next: 0,
+  });
+  render(<NotificationBell />);
+  fireEvent.click(screen.getByRole('button', { name: /Уведомления/ }));
+  await screen.findByText('Успешно');
+  fireEvent.click(screen.getByRole('button', { name: 'Прочитать все' }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/notifications/read', {
+      method: 'POST',
+      token: 'token',
+      body: '{"through":12}',
+    }),
+  );
+});

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { preventModalContextMenu } from '../components/ui/preventModalContextMenu';
 import { Users, Plus, X, Check, UserPlus, Pencil } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
@@ -54,7 +54,7 @@ const SharedDirListPage: React.FC = () => {
   const [createError, setCreateError] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
-  const loadDirectories = async (token: string) => {
+  const loadDirectories = useCallback(async (token: string) => {
     setIsLoading(true);
     setError('');
     try {
@@ -74,13 +74,18 @@ const SharedDirListPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!accessToken) return;
     loadDirectories(accessToken);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessToken]);
+    const reload = () => {
+      void loadDirectories(accessToken);
+      void useSharedDirectoriesStore.getState().loadSharedDirectories(accessToken, true);
+    };
+    window.addEventListener('invitations', reload);
+    return () => window.removeEventListener('invitations', reload);
+  }, [accessToken, loadDirectories]);
 
   const [contextMenuDir, setContextMenuDir] = useState<{
     id: string;

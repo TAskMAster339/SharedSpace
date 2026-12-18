@@ -1,3 +1,5 @@
+import { NotificationSettings } from '../components/NotificationSettings';
+import { Bell, ChevronLeft } from 'lucide-react';
 import React, { useState } from 'react';
 import {
   User,
@@ -13,7 +15,7 @@ import {
   EyeOff,
   ShieldAlert,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToastStore } from '../hooks/useToast';
 import { ApiError } from '../api/client';
@@ -101,7 +103,23 @@ const InfoRow: React.FC<InfoRowProps> = ({ icon, label, value }) => (
   </div>
 );
 
+const sections = [
+  ['profile', 'Личные данные', User],
+  ['security', 'Безопасность', Lock],
+  ['notifications', 'Уведомления', Bell],
+] as const;
 const ProfileSettingsPage: React.FC = () => {
+  const { hash } = useLocation();
+  const [section, setSection] = useState(() => window.location.hash.slice(1));
+  React.useEffect(() => {
+    setSection(hash.slice(1));
+    const update = () => setSection(window.location.hash.slice(1));
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, [hash]);
+  const selected = sections.find(([key]) => key === section)?.[0];
+  const current = selected ?? 'profile';
+
   const { user, isActivated, updateProfile, changePassword, deleteAccount, resendVerification } =
     useAuth();
   const navigate = useNavigate();
@@ -284,220 +302,273 @@ const ProfileSettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto space-y-5 [overflow-wrap:anywhere]">
+    <div className="w-full max-w-5xl mx-auto space-y-5 [overflow-wrap:anywhere]">
       <SEOHead
         title={user?.username ? `Настройки — ${user.username}` : 'Настройки профиля'}
         description="Редактирование личных данных, смена пароля и управление аккаунтом."
       />
-      {!isActivated && (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-theme border border-warning/30 bg-warning/10 p-4">
-          <ShieldAlert size={20} className="text-warning shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-theme-primary">Email не подтверждён</p>
-            <p className="text-xs text-theme-secondary mt-0.5">
-              Подтвердите адрес {user.email}, чтобы получить доступ ко всем функциям.
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={handleResendVerification}
-            disabled={isResending}
-            className="shrink-0"
-          >
-            {isResending ? 'Отправка...' : 'Отправить письмо'}
-          </Button>
-        </div>
-      )}
-      <Card className="relative overflow-hidden p-0">
-        <div className="h-20 sm:h-24 bg-gradient-to-r from-brand to-brand-dark" />
-        <div className="px-4 sm:px-6 pb-5 sm:pb-6 -mt-10 sm:-mt-12 flex flex-col sm:flex-row sm:items-end gap-4">
-          <Avatar
-            username={user.username}
-            fallbackClassName="text-3xl"
-            className="w-20 h-20 sm:w-24 sm:h-24 border-4 border-theme-secondary shadow-theme-card"
-          />
-          <div className="min-w-0 flex-1">
-            <h1 className="text-lg sm:text-xl font-semibold text-theme-primary truncate">
-              {user.first_name || user.second_name
-                ? `${user.first_name ?? ''} ${user.second_name ?? ''}`.trim()
-                : user.username}
-            </h1>
-            <p className="text-sm text-theme-secondary truncate">@{user.username}</p>
-          </div>
-          {!isEditing && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={startEditing}
-              className="flex items-center gap-1.5 self-start sm:self-auto"
+      <h1 className="text-2xl font-semibold">Настройки</h1>
+      <div className="grid items-start gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+        <nav
+          aria-label="Разделы настроек"
+          className={cn('space-y-1', selected && 'hidden md:block')}
+        >
+          {sections.map(([key, label, Icon]) => (
+            <a
+              key={key}
+              href={'#' + key}
+              aria-current={current === key ? 'page' : undefined}
+              className={cn(
+                'flex items-center gap-3 rounded-theme px-3 py-3 font-medium hover:bg-theme-hover',
+                current === key ? 'bg-brand/10 text-brand' : 'text-theme-secondary',
+              )}
             >
-              <Pencil size={14} /> Редактировать
-            </Button>
-          )}
-        </div>
-      </Card>
+              <Icon size={18} />
+              {label}
+            </a>
+          ))}
+        </nav>
+        <div className={cn('min-w-0 space-y-5', !selected && 'hidden md:block')}>
+          <a
+            href="#sections"
+            className="flex items-center gap-1 text-sm text-theme-secondary md:hidden"
+          >
+            <ChevronLeft size={16} />К разделам
+          </a>
+          {current === 'notifications' && <NotificationSettings />}
+          {current === 'profile' && (
+            <>
+              {!isActivated && (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-theme border border-warning/30 bg-warning/10 p-4">
+                  <ShieldAlert size={20} className="text-warning shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-theme-primary">Email не подтверждён</p>
+                    <p className="text-xs text-theme-secondary mt-0.5">
+                      Подтвердите адрес {user.email}, чтобы получить доступ ко всем функциям.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleResendVerification}
+                    disabled={isResending}
+                    className="shrink-0"
+                  >
+                    {isResending ? 'Отправка...' : 'Отправить письмо'}
+                  </Button>
+                </div>
+              )}
+              <Card className="relative overflow-hidden p-0">
+                <div className="p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+                  <Avatar
+                    username={user.username}
+                    fallbackClassName="text-3xl"
+                    className="size-16 border-4 border-theme-secondary shadow-theme-card"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-lg sm:text-xl font-semibold text-theme-primary truncate">
+                      {user.first_name || user.second_name
+                        ? `${user.first_name ?? ''} ${user.second_name ?? ''}`.trim()
+                        : user.username}
+                    </h2>
+                    <p className="text-sm text-theme-secondary truncate">@{user.username}</p>
+                    {isActivated && (
+                      <p className="text-xs text-theme-secondary">Почта подтверждена</p>
+                    )}
+                  </div>
+                  {!isEditing && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={startEditing}
+                      className="flex items-center gap-1.5 self-start sm:self-auto"
+                    >
+                      <Pencil size={14} /> Редактировать
+                    </Button>
+                  )}
+                </div>
+              </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Личные данные</CardTitle>
-        </CardHeader>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Личные данные</CardTitle>
+                </CardHeader>
 
-        {!isEditing ? (
-          <div>
-            <InfoRow icon={<User size={16} />} label="Имя" value={user.first_name ?? ''} />
-            <InfoRow icon={<User size={16} />} label="Фамилия" value={user.second_name ?? ''} />
-            <InfoRow icon={<AtSign size={16} />} label="Имя пользователя" value={user.username} />
-            <InfoRow icon={<Mail size={16} />} label="Email" value={user.email} />
-          </div>
-        ) : (
-          <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4" noValidate>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field
-                label="Имя"
-                icon={<User size={16} />}
-                value={firstName}
-                onChange={setFirstName}
-              />
-              <Field
-                label="Фамилия"
-                icon={<User size={16} />}
-                value={lastName}
-                onChange={setLastName}
-              />
-            </div>
+                {!isEditing ? (
+                  <div>
+                    <InfoRow icon={<User size={16} />} label="Имя" value={user.first_name ?? ''} />
+                    <InfoRow
+                      icon={<User size={16} />}
+                      label="Фамилия"
+                      value={user.second_name ?? ''}
+                    />
+                    <InfoRow
+                      icon={<AtSign size={16} />}
+                      label="Имя пользователя"
+                      value={user.username}
+                    />
+                    <InfoRow icon={<Mail size={16} />} label="Email" value={user.email} />
+                  </div>
+                ) : (
+                  <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4" noValidate>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field
+                        label="Имя"
+                        icon={<User size={16} />}
+                        value={firstName}
+                        onChange={setFirstName}
+                      />
+                      <Field
+                        label="Фамилия"
+                        icon={<User size={16} />}
+                        value={lastName}
+                        onChange={setLastName}
+                      />
+                    </div>
 
-            <Field
-              label="Имя пользователя"
-              icon={<AtSign size={16} />}
-              value={username}
-              onChange={setUsername}
-              error={profileErrors.username}
-            />
+                    <Field
+                      label="Имя пользователя"
+                      icon={<AtSign size={16} />}
+                      value={username}
+                      onChange={setUsername}
+                      error={profileErrors.username}
+                    />
 
-            {/* Email — неизменяемый идентификатор. Показываем как InfoRow,
+                    {/* Email — неизменяемый идентификатор. Показываем как InfoRow,
                 чтобы пользователь видел свой адрес, но не мог его редактировать. */}
-            <InfoRow icon={<Mail size={16} />} label="Email" value={user.email} />
-            <p className="-mt-2 pl-1 text-xs text-theme-muted">
-              Email является вашим идентификатором и не может быть изменён.
-            </p>
+                    <InfoRow icon={<Mail size={16} />} label="Email" value={user.email} />
+                    <p className="-mt-2 pl-1 text-xs text-theme-muted">
+                      Email является вашим идентификатором и не может быть изменён.
+                    </p>
 
-            {profileFormError && <p className="text-danger text-sm">{profileFormError}</p>}
+                    {profileFormError && <p className="text-danger text-sm">{profileFormError}</p>}
 
-            <div className="flex flex-col sm:flex-row gap-3 mt-1">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={cancelEditing}
-                disabled={isSavingProfile}
-                className="flex-1 flex items-center justify-center gap-1.5"
-              >
-                <X size={16} /> Отмена
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSavingProfile}
-                className="flex-1 flex items-center justify-center gap-1.5"
-              >
-                <Check size={16} /> {isSavingProfile ? 'Сохранение...' : 'Сохранить'}
-              </Button>
-            </div>
-          </form>
-        )}
-      </Card>
-
-      <Card>
-        <CardHeader className="flex-wrap gap-2">
-          <CardTitle>Безопасность</CardTitle>
-          {!isChangingPassword && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={startChangingPassword}
-              className="flex items-center gap-1.5"
-            >
-              <KeyRound size={14} /> Изменить пароль
-            </Button>
+                    <div className="flex flex-col sm:flex-row gap-3 mt-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={cancelEditing}
+                        disabled={isSavingProfile}
+                        className="flex-1 flex items-center justify-center gap-1.5"
+                      >
+                        <X size={16} /> Отмена
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={isSavingProfile}
+                        className="flex-1 flex items-center justify-center gap-1.5"
+                      >
+                        <Check size={16} /> {isSavingProfile ? 'Сохранение...' : 'Сохранить'}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </Card>
+            </>
           )}
-        </CardHeader>
+          {current === 'security' && (
+            <>
+              <Card>
+                <CardHeader className="flex-wrap gap-2">
+                  <CardTitle>Безопасность</CardTitle>
+                  {!isChangingPassword && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={startChangingPassword}
+                      className="flex items-center gap-1.5"
+                    >
+                      <KeyRound size={14} /> Изменить пароль
+                    </Button>
+                  )}
+                </CardHeader>
 
-        {!isChangingPassword ? (
-          <InfoRow icon={<Lock size={16} />} label="Пароль" value={passwordSuccess || '••••••••'} />
-        ) : (
-          <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4" noValidate>
-            <Field
-              label="Текущий пароль"
-              icon={<Lock size={16} />}
-              type="password"
-              value={oldPassword}
-              onChange={setOldPassword}
-              error={passwordErrors.oldPassword}
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field
-                label="Новый пароль"
-                icon={<Lock size={16} />}
-                type="password"
-                value={newPassword}
-                onChange={setNewPassword}
-                error={passwordErrors.newPassword}
-              />
-              <Field
-                label="Повторите новый пароль"
-                icon={<Lock size={16} />}
-                type="password"
-                value={confirmNewPassword}
-                onChange={setConfirmNewPassword}
-                error={passwordErrors.confirmNewPassword}
-              />
-            </div>
+                {!isChangingPassword ? (
+                  <InfoRow
+                    icon={<Lock size={16} />}
+                    label="Пароль"
+                    value={passwordSuccess || '••••••••'}
+                  />
+                ) : (
+                  <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4" noValidate>
+                    <Field
+                      label="Текущий пароль"
+                      icon={<Lock size={16} />}
+                      type="password"
+                      value={oldPassword}
+                      onChange={setOldPassword}
+                      error={passwordErrors.oldPassword}
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field
+                        label="Новый пароль"
+                        icon={<Lock size={16} />}
+                        type="password"
+                        value={newPassword}
+                        onChange={setNewPassword}
+                        error={passwordErrors.newPassword}
+                      />
+                      <Field
+                        label="Повторите новый пароль"
+                        icon={<Lock size={16} />}
+                        type="password"
+                        value={confirmNewPassword}
+                        onChange={setConfirmNewPassword}
+                        error={passwordErrors.confirmNewPassword}
+                      />
+                    </div>
 
-            {passwordFormError && <p className="text-danger text-sm">{passwordFormError}</p>}
+                    {passwordFormError && (
+                      <p className="text-danger text-sm">{passwordFormError}</p>
+                    )}
 
-            <div className="flex flex-col sm:flex-row gap-3 mt-1">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={cancelChangingPassword}
-                disabled={isSavingPassword}
-                className="flex-1 flex items-center justify-center gap-1.5"
-              >
-                <X size={16} /> Отмена
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSavingPassword}
-                className="flex-1 flex items-center justify-center gap-1.5"
-              >
-                <Check size={16} /> {isSavingPassword ? 'Сохранение...' : 'Изменить пароль'}
-              </Button>
-            </div>
-          </form>
-        )}
-      </Card>
+                    <div className="flex flex-col sm:flex-row gap-3 mt-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={cancelChangingPassword}
+                        disabled={isSavingPassword}
+                        className="flex-1 flex items-center justify-center gap-1.5"
+                      >
+                        <X size={16} /> Отмена
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={isSavingPassword}
+                        className="flex-1 flex items-center justify-center gap-1.5"
+                      >
+                        <Check size={16} /> {isSavingPassword ? 'Сохранение...' : 'Изменить пароль'}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </Card>
 
-      <Card>
-        <CardHeader className="flex-wrap gap-2">
-          <CardTitle className="text-danger">Удаление аккаунта</CardTitle>
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={openDeleteModal}
-            className="flex items-center gap-1.5"
-          >
-            <Trash2 size={14} /> Удалить аккаунт
-          </Button>
-        </CardHeader>
-        <div className="border border-danger/20 rounded-theme p-4 bg-danger-light/10 mx-4 sm:mx-6 mb-5 sm:mb-6">
-          <p className="text-sm text-theme-secondary">
-            Удаление аккаунта приведёт к безвозвратному удалению всех ваших файлов, директорий и
-            данных.
-            <br />
-            Это действие нельзя отменить.
-          </p>
+              <Card>
+                <CardHeader className="flex-wrap gap-2">
+                  <CardTitle className="text-danger">Удаление аккаунта</CardTitle>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={openDeleteModal}
+                    className="flex items-center gap-1.5"
+                  >
+                    <Trash2 size={14} /> Удалить аккаунт
+                  </Button>
+                </CardHeader>
+                <div className="border border-danger/20 rounded-theme p-4 bg-danger-light/10 mx-4 sm:mx-6 mb-5 sm:mb-6">
+                  <p className="text-sm text-theme-secondary">
+                    Удаление аккаунта приведёт к безвозвратному удалению всех ваших файлов,
+                    директорий и данных.
+                    <br />
+                    Это действие нельзя отменить.
+                  </p>
+                </div>
+              </Card>
+            </>
+          )}
         </div>
-      </Card>
-
+      </div>
       <ConfirmModal
         isOpen={isDeleteModalOpen}
         onClose={closeDeleteModal}
