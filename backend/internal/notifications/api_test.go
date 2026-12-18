@@ -169,8 +169,8 @@ func TestStreamKeepsAccountsSeparate(t *testing.T) {
 	s := Service{auth: tokens{}, origin: "https://example.test", clients: map[string]map[chan string]bool{}}
 	server := httptest.NewServer(middleware.Logger(http.HandlerFunc(s.stream)))
 	defer server.Close()
-	dial := func(id string) *websocket.Conn {
-		ws, err := websocket.Dial("ws"+strings.TrimPrefix(server.URL, "http"), "", s.origin)
+	dial := func(id, query string) *websocket.Conn {
+		ws, err := websocket.Dial("ws"+strings.TrimPrefix(server.URL, "http")+query, "", s.origin)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -184,10 +184,16 @@ func TestStreamKeepsAccountsSeparate(t *testing.T) {
 		}
 		return ws
 	}
-	a := dial("a")
+	a := dial("a", "")
 	defer a.Close()
-	b := dial("b")
+	b := dial("b", "?files=1")
 	defer b.Close()
+	s.broadcast("a", "files:personal")
+	s.broadcast("b", "files:personal")
+	var change string
+	if err := websocket.Message.Receive(b, &change); err != nil || change != "files:personal" {
+		t.Fatal(change, err)
+	}
 	s.broadcast("a", "invite:1")
 	s.broadcast("b", "read:")
 	for ws, want := range map[*websocket.Conn]string{a: "invite:1", b: "read:"} {

@@ -17,7 +17,7 @@ func (s *Service) listen(ctx context.Context) {
 	for ctx.Err() == nil {
 		conn, err := s.db.Acquire(ctx)
 		if err == nil {
-			_, err = conn.Exec(ctx, "LISTEN inbox")
+			_, err = conn.Exec(ctx, "LISTEN inbox; LISTEN directory_sync")
 			if err == nil {
 				s.broadcast("", "sync:")
 			}
@@ -38,17 +38,21 @@ func (s *Service) listen(ctx context.Context) {
 func (s *Service) broadcast(uid, data string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for id, clients := range s.clients {
-		if uid != "" && uid != id {
-			continue
-		}
-		for ch := range clients {
-			select {
-			case ch <- data:
-			default:
-				close(ch)
-				delete(clients, ch)
-			}
+	if uid != "" {
+		sendSignal(s.clients[uid], data)
+		return
+	}
+	for _, clients := range s.clients {
+		sendSignal(clients, data)
+	}
+}
+func sendSignal(clients map[chan string]bool, data string) {
+	for ch := range clients {
+		select {
+		case ch <- data:
+		default:
+			close(ch)
+			delete(clients, ch)
 		}
 	}
 }
@@ -91,14 +95,17 @@ func (s *Service) connect(ws *websocket.Conn) {
 	go func() { defer close(done); var extra string; websocket.Message.Receive(ws, &extra) }()
 	tick := time.NewTicker(25 * time.Second)
 	defer tick.Stop()
+	liveFiles := ws.Request().URL.Query().Get("files") == "1"
 	data := "sync:"
 	for {
 		if _, err := s.auth.ParseAccessToken(token); err != nil {
 			return
 		}
-		ws.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		if websocket.Message.Send(ws, data) != nil {
-			return
+		if liveFiles || !(strings.HasPrefix(data, "files:") || data == "access:") {
+			ws.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			if websocket.Message.Send(ws, data) != nil {
+				return
+			}
 		}
 		select {
 		case <-done:
