@@ -199,6 +199,11 @@ func (s *DocumentService) RestoreVersion(ctx context.Context, id, user, username
 	if err := s.publishVersion(ctx, tx, file, version.Key, version.Size, []string{username}); err != nil {
 		return err
 	}
+	if user != file.OwnerID {
+		if _, err := tx.Exec(ctx, "SELECT notify_user($1,'edit',$2,$3)", file.OwnerID, user, id); err != nil {
+			return err
+		}
+	}
 	return tx.Commit(ctx)
 }
 

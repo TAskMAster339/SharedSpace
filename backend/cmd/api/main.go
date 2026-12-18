@@ -16,6 +16,7 @@ import (
 	"sharedspace/internal/jobqueue"
 	"sharedspace/internal/mailer"
 	"sharedspace/internal/mylinks"
+	"sharedspace/internal/notifications"
 	"sharedspace/internal/search"
 	"sharedspace/internal/server"
 	"sharedspace/internal/sharelinks"
@@ -46,6 +47,8 @@ func main() {
 		log.Fatalf("database: %v", err)
 	}
 	defer pool.Close()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 
 	migrationsDir := "migrations"
 	if _, err := os.Stat(migrationsDir); err == nil {
@@ -140,7 +143,7 @@ func main() {
 	documentHandler := files.NewDocumentHandler(documentService, authService)
 
 	adminHandler := admin.NewHandler(admin.NewService(pool, filesService))
-	router := server.NewRouter(authHandler, authService, usersHandler, dirsHandler, filesHandler, sharingHandler, favoritesHandler, trashHandler, shareLinksHandler, mylinksHandler, documentHandler, adminHandler, search.NewHandler(search.NewService(search.NewRepository(pool), accessChecker)))
+	router := server.NewRouter(authHandler, authService, usersHandler, dirsHandler, filesHandler, sharingHandler, favoritesHandler, trashHandler, shareLinksHandler, mylinksHandler, documentHandler, adminHandler, notifications.New(ctx, pool, authService, accessChecker, mailSvc, cfg.AppURL), search.NewHandler(search.NewService(search.NewRepository(pool), accessChecker)))
 
 	if err := server.New(cfg.Port, router).Run(); err != nil {
 		log.Fatalf("server: %v", err)

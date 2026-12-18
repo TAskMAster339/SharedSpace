@@ -231,7 +231,7 @@ func (s *DocumentService) publishDocument(ctx context.Context, initial documentS
 		}
 		return tx.Commit(ctx)
 	}
-	names, err := s.documentContributors(ctx, tx, session)
+	names, actor, err := s.documentContributors(ctx, tx, session, file.OwnerID)
 	if err != nil {
 		return err
 	}
@@ -245,17 +245,22 @@ func (s *DocumentService) publishDocument(ctx context.Context, initial documentS
 	if err := s.publishVersion(ctx, tx, file, *session.PendingKey, *session.PendingSize, names); err != nil {
 		return err
 	}
+	if actor != "" {
+		if _, err := tx.Exec(ctx, "SELECT notify_user($1,'edit',$2,$3)", file.OwnerID, actor, file.ID); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE document_edit_sessions SET closed_at = now(), pending_key = NULL, pending_size = NULL WHERE key = $1`, session.Key); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
 }
 
-func (s *DocumentService) documentContributors(ctx context.Context, tx pgx.Tx, session documentSession) ([]string, error) {
+func (s *DocumentService) documentContributors(ctx context.Context, tx pgx.Tx, session documentSession, owner string) ([]string, string, error) {
 	rows, err := tx.Query(ctx, `SELECT user_id, username FROM document_edit_members
 		WHERE session_key = $1 AND participated ORDER BY username, user_id`, session.Key)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	type contributor struct{ id, name string }
 	users, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (contributor, error) {
@@ -264,17 +269,21 @@ func (s *DocumentService) documentContributors(ctx context.Context, tx pgx.Tx, s
 		return user, err
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
+	actor := ""
 	names := make([]string, 0, len(users))
 	for _, user := range users {
 		allowed, err := documentAllowed(ctx, tx, user.id, session.DirectoryID, access.ActionEditContent)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if allowed {
+			if user.id != owner {
+				actor = user.id
+			}
 			names = append(names, user.name)
 		}
 	}
-	return names, nil
+	return names, actor, nil
 }
