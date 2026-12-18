@@ -208,6 +208,11 @@ func (s *Service) Login(ctx context.Context, req LoginRequest, meta loginMeta) (
 		return LoginResponse{}, err
 	}
 
+	if s.db != nil {
+		if _, err := s.db.Exec(ctx, "SELECT notify_user($1,'login',NULL,NULL)", user.ID); err != nil {
+			log.Printf("login notification: %v", err)
+		}
+	}
 	return LoginResponse{
 		User: UserResponse{
 			ID:              user.ID,

@@ -37,7 +37,7 @@ jest.mock('../hooks/useAuth', () => ({
   }),
 }));
 jest.mock('../hooks/useTheme', () => ({
-  useTheme: () => ({ theme: 'light', toggleTheme: jest.fn() }),
+  useTheme: () => ({ theme: 'light', mode: 'light', setChoice: jest.fn() }),
 }));
 jest.mock('../store/authStore', () => ({
   useAuthStore: (selector: (state: { accessToken: string }) => unknown) =>

@@ -1,38 +1,47 @@
-import { useState, useEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 
 type Theme = 'light' | 'dark';
-
-export const useTheme = () => {
-  const [theme, setTheme] = useState<Theme>(() => {
-    const savedTheme = localStorage.getItem('theme') as Theme;
-    if (savedTheme) return savedTheme;
-
-    // Проверка системной темы
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    return 'light';
-  });
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('theme', theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+export type ThemeChoice = Theme | 'system';
+const query = '(prefers-color-scheme: dark)';
+function choice(): ThemeChoice {
+  const saved = localStorage.getItem('theme');
+  return saved === 'light' || saved === 'dark' ? saved : 'system';
+}
+function subscribe(notify: () => void) {
+  const media = window.matchMedia?.(query);
+  media?.addEventListener?.('change', notify);
+  window.addEventListener('storage', notify);
+  window.addEventListener('themechange', notify);
+  return () => {
+    media?.removeEventListener?.('change', notify);
+    window.removeEventListener('storage', notify);
+    window.removeEventListener('themechange', notify);
   };
+}
+export function resolveTheme(mode: ThemeChoice): Theme {
+  return mode === 'system' ? (dark() ? 'dark' : 'light') : mode;
+}
+function dark() {
+  return window.matchMedia?.(query).matches ?? false;
+}
+function setChoice(value: ThemeChoice) {
+  localStorage.setItem('theme', value);
+  window.dispatchEvent(new Event('themechange'));
+}
+export function useTheme() {
+  const mode = useSyncExternalStore(subscribe, choice);
+  const systemDark = useSyncExternalStore(subscribe, dark);
+  const theme = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
+  return {
+    mode,
+    theme,
+    setChoice,
+  };
+}
 
-  return { theme, toggleTheme };
-};
-
-// Header applies the theme to the root element. Embedded previews subscribe
-// to that same source so they also update when the Header changes it.
 function subscribeToRootTheme(notify: () => void) {
   const observer = new MutationObserver(notify);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });

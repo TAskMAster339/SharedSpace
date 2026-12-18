@@ -7,6 +7,7 @@ export type { ToastVariant };
 
 export interface ToastItem {
   id: string;
+  title?: string;
   message: string;
   variant: ToastVariant;
   actionLabel?: string;
@@ -135,8 +136,10 @@ export const ToastContainer: React.FC = () => {
   const content = (
     <>
       <div className="sr-only" role="status" aria-relevant="additions">
-        {toasts.map(({ id, message }) => (
-          <span key={id}>{message}</span>
+        {toasts.map(({ id, title, message }) => (
+          <span key={id}>
+            {title} {message}
+          </span>
         ))}
       </div>
       <div
@@ -150,6 +153,7 @@ export const ToastContainer: React.FC = () => {
         {toasts.map((toast) => (
           <div className="pointer-events-auto shrink-0" key={toast.id}>
             <Toast
+              title={toast.title}
               message={toast.message}
               variant={toast.variant}
               onClose={() => onRemove(toast.id)}

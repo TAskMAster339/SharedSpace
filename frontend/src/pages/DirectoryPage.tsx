@@ -1,3 +1,4 @@
+import { useLiveDirectory, readDirectoryWindow } from '../hooks/useLiveDirectory';
 import { useDirectorySearch } from '../hooks/useDirectorySearch';
 import videoActions from '../assets/video/actions.svg';
 import nestedActions from '../assets/video/nested.svg';
@@ -917,6 +918,92 @@ const DirectoryPage: React.FC = () => {
   const [selectionMenu, setSelectionMenu] = useState<MenuPoint>();
   const [batchModal, setBatchModal] = useState<'move' | 'trash'>();
   const [batchBusy, setBatchBusy] = useState(false);
+  const liveCounts = useRef({ files: 0, folders: 0 });
+  liveCounts.current = { files: allFiles.length, folders: allSubdirectories.length };
+  useLiveDirectory(
+    sortDirectoryId,
+    accessToken,
+    directoryInfo?.id === sortDirectoryId
+      ? (directoryInfo?.shared_directory_id ?? 'personal')
+      : undefined,
+    async (signal) => {
+      const dir = sortDirectoryId;
+      if (!dir || !accessToken || actualId !== dir) return true;
+      if (isLoading || isSorting || moreRequests.current.size || batchBusy) return false;
+      const version = loadVersion.current;
+      const counts = liveCounts.current;
+      const stale = () =>
+        signal.aborted || currentDirectory.current !== dir || version !== loadVersion.current;
+      try {
+        const [info, contents] = await Promise.all([
+          getDirectoryById(accessToken, dir, signal),
+          readDirectoryWindow(
+            accessToken,
+            dir,
+            sortParams,
+            PAGE_LIMIT,
+            counts.files,
+            counts.folders,
+            signal,
+            [
+              ...Array.from(selection.selected),
+              ...(renameState ? [renameState.type + ':' + renameState.id] : []),
+            ],
+          ),
+        ]);
+        if (stale()) return signal.aborted;
+        if (
+          moreRequests.current.size ||
+          counts.files !== liveCounts.current.files ||
+          counts.folders !== liveCounts.current.folders
+        )
+          return false;
+        setDirectoryInfo(info);
+        setDirectoryContents(contents);
+        setAllFiles(contents.files);
+        setAllSubdirectories(contents.subdirectories);
+        setFilesCursor(contents.next_files_cursor);
+        setDirsCursor(contents.next_dirs_cursor);
+        setHasMoreFiles(!!contents.next_files_cursor);
+        setHasMoreDirs(!!contents.next_dirs_cursor);
+        setError(null);
+        const keys = new Set([
+          ...contents.files.map((f) => 'file:' + f.id),
+          ...contents.subdirectories.map((d) => 'directory:' + d.id),
+        ]);
+        selection.setSelected((old) =>
+          Array.from(old).every((k) => keys.has(k))
+            ? old
+            : new Set(Array.from(old).filter((k) => keys.has(k))),
+        );
+        setRenameState((old) =>
+          old && info.permissions?.rename !== false && keys.has(old.type + ':' + old.id)
+            ? old
+            : null,
+        );
+        if (info.permissions?.upload === false) setIsUploadModalOpen(false);
+        if (info.permissions?.create_folder === false) setIsCreateFolderModalOpen(false);
+        if (info.permissions?.delete === false)
+          setBatchModal((old) => (old === 'trash' ? undefined : old));
+        void loadBreadcrumbs(dir);
+        return true;
+      } catch (err) {
+        if (stale()) return signal.aborted;
+        if (!(err instanceof ApiError) || ![403, 404].includes(err.status)) throw err;
+        ++loadVersion.current;
+        ++breadcrumbLoadIdRef.current;
+        moreRequests.current.forEach((request) => request.abort());
+        setDirectoryContents(null);
+        setDirectoryInfo(null);
+        setAllFiles([]);
+        setAllSubdirectories([]);
+        setBreadcrumbs([]);
+        setTargetDirectoryId(null);
+        navigate('/directories', { replace: true });
+        return true;
+      }
+    },
+  );
   const archiveController = useRef<AbortController | undefined>(undefined);
   const activeScope = useRef(0);
 
@@ -1346,6 +1433,7 @@ const DirectoryPage: React.FC = () => {
         videoDate={isVideoDirectory ? file.dates.createdAt : undefined}
         showProperties
         key={file.id}
+        previewVersion={file.dates.updatedAt}
         id={file.id}
         name={file.name}
         coverUrl={file.coverUrl ?? (isAudioDirectory ? directoryContents.cover_url : undefined)}
@@ -1388,6 +1476,7 @@ const DirectoryPage: React.FC = () => {
         dates={!isAudioDirectory && !isPhotoDirectory ? file.dates : undefined}
         showProperties
         key={file.id}
+        previewVersion={file.dates.updatedAt}
         id={file.id}
         name={file.name}
         coverUrl={file.coverUrl ?? (isAudioDirectory ? directoryContents.cover_url : undefined)}

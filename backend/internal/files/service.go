@@ -469,6 +469,11 @@ func (s *Service) Update(ctx context.Context, userID, fileID string, req UpdateF
 		}
 	}
 
+	if file.OwnerID != userID && file.Filename != updated.Filename {
+		if _, err := tx.Exec(ctx, "SELECT notify_user($1,'rename',$2,$3)", file.OwnerID, userID, fileID); err != nil {
+			return FileMetadataResponse{}, err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return FileMetadataResponse{}, apperror.WrapInternal("сохранение перемещения файла", err)
 	}
@@ -577,6 +582,11 @@ func (s *Service) SoftDelete(ctx context.Context, userID, fileID string) error {
 		return apperror.WrapInternal("деактивация ссылок файла", err)
 	}
 
+	if file.OwnerID != userID {
+		if _, err := tx.Exec(ctx, "SELECT notify_user($1,'delete',$2,$3)", file.OwnerID, userID, fileID); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return apperror.WrapInternal("сохранение изменения корзины", err)
 	}
@@ -643,6 +653,11 @@ func (s *Service) PermanentDelete(ctx context.Context, userID, fileID string) er
 
 	if err := s.storage.Delete(ctx, file.ObjectKey); err != nil {
 		return apperror.WrapInternal("удаление объекта из хранилища", err)
+	}
+	if file.OwnerID != userID && file.DeletedAt == nil {
+		if _, err := tx.Exec(ctx, "SELECT notify_user($1,'delete',$2,$3)", file.OwnerID, userID, fileID); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return apperror.WrapInternal("сохранение удаления", err)

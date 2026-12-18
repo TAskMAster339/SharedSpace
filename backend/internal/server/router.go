@@ -14,6 +14,7 @@ import (
 	"sharedspace/internal/files"
 	"sharedspace/internal/middleware"
 	"sharedspace/internal/mylinks"
+	"sharedspace/internal/notifications"
 	"sharedspace/internal/search"
 	"sharedspace/internal/sharelinks"
 	"sharedspace/internal/sharing"
@@ -34,7 +35,7 @@ func healthHandler(w http.ResponseWriter, _ *http.Request) {
 // NewRouter wires every HTTP route. The rateLimiter applies to the public
 // auth endpoints that are vulnerable to abuse (forgot-password,
 // resend-verification). Pass nil to disable rate limiting.
-func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHandler *users.Handler, dirsHandler *dirs.Handler, filesHandler *files.Handler, sharingHandler *sharing.Handler, favoritesHandler *favorites.Handler, trashHandler *trash.Handler, shareLinksHandler *sharelinks.Handler, mylinksHandler *mylinks.Handler, documentHandler *files.DocumentHandler, adminHandler *admin.Handler, searchHandlers ...*search.Handler) http.Handler {
+func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHandler *users.Handler, dirsHandler *dirs.Handler, filesHandler *files.Handler, sharingHandler *sharing.Handler, favoritesHandler *favorites.Handler, trashHandler *trash.Handler, shareLinksHandler *sharelinks.Handler, mylinksHandler *mylinks.Handler, documentHandler *files.DocumentHandler, adminHandler *admin.Handler, inbox *notifications.Service, searchHandlers ...*search.Handler) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.Recover)
@@ -50,6 +51,9 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 	publicAuthLimiter := middleware.NewRateLimiter(3, time.Minute)
 
 	r.Route("/api/v1", func(r chi.Router) {
+		if inbox != nil {
+			inbox.Mount(r)
+		}
 		if documentHandler != nil {
 			r.Get("/office/source", middleware.AppError(documentHandler.Source))
 			r.Get("/office/preview-source", middleware.AppError(documentHandler.PreviewSource))

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Download, FileText, Moon, Pencil, Sun } from 'lucide-react';
+import { ArrowLeft, Download, FileText, Pencil } from 'lucide-react';
 import { getDocumentHistory } from '../../api/documents';
-import { useTheme } from '../../hooks/useTheme';
+import { ThemePicker } from './ThemePicker';
 import { Button } from './Button';
 
 export interface MobileReaderLayoutProps {
@@ -25,7 +25,6 @@ export function MobileReaderLayout({
   privateFile,
   children,
 }: React.PropsWithChildren<MobileReaderLayoutProps>) {
-  const { theme, toggleTheme } = useTheme();
   const [canEdit, setCanEdit] = useState(false);
   const id = privateFile?.id;
   const token = privateFile?.token;
@@ -61,19 +60,7 @@ export function MobileReaderLayout({
         >
           {filename}
         </h1>
-        <Button
-          type="button"
-          variant="secondary"
-          aria-label="Переключить тему"
-          className={iconButton}
-          onClick={toggleTheme}
-        >
-          {theme === 'dark' ? (
-            <Sun size={18} aria-hidden="true" />
-          ) : (
-            <Moon size={18} aria-hidden="true" />
-          )}
-        </Button>
+        <ThemePicker />
         {canEdit && id && (
           <Link
             to={`/files/${id}/edit`}

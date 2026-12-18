@@ -5,6 +5,7 @@ import { cn } from '../../utils/cn';
 export type ToastVariant = 'success' | 'error' | 'info' | 'undo' | 'favorite' | 'move' | 'pending';
 
 interface ToastProps {
+  title?: string;
   message: string;
   variant?: ToastVariant;
   onClose: () => void;
@@ -13,6 +14,7 @@ interface ToastProps {
 }
 
 export const Toast: React.FC<ToastProps> = ({
+  title,
   message,
   variant = 'success',
   onClose,
@@ -107,6 +109,7 @@ export const Toast: React.FC<ToastProps> = ({
       />
       <Icon aria-hidden="true" size={20} className={cn('shrink-0', style.iconColor)} />
       <p className="text-sm text-theme-primary flex-1 min-w-0 [overflow-wrap:anywhere]">
+        {title && <strong className="block">{title}</strong>}
         {message}
       </p>
       {actionLabel && onAction && (

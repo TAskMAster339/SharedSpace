@@ -1,4 +1,5 @@
 /// <reference types="jest" />
+import { ApiError } from '../api/client';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -484,4 +485,35 @@ test('dragging an unselected file preserves the other selection and moves only t
   } finally {
     document.elementFromPoint = original;
   }
+});
+
+test.each(['grid', 'list'])(
+  'live changes preserve selection and coalesce bursts in %s',
+  async (mode) => {
+    localStorage.setItem('directoryViewMode', mode);
+    render(<DirectoryPage />);
+    const link = await screen.findByRole('link', { name: /Тестовая папка/ });
+    fireEvent.click(link, { detail: 1, ctrlKey: true });
+    const request = getDirectoryContents as jest.Mock;
+    request.mockClear();
+    request.mockResolvedValue({
+      ...root,
+      subdirectories: [{ ...child, name: 'Новое имя' }],
+      files: [],
+    });
+    for (let i = 0; i < 8; i++)
+      fireEvent(window, new CustomEvent('directory-sync', { detail: 'personal' }));
+    await screen.findByRole('link', { name: /Новое имя/ });
+    expect(screen.getByText('Выбрано: 1')).toBeVisible();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+  },
+);
+test('revoked access removes visible contents and leaves the directory', async () => {
+  render(<DirectoryPage />);
+  await screen.findByText('Тестовая папка');
+  (getDirectoryById as jest.Mock).mockRejectedValueOnce(new ApiError('Нет доступа', 403));
+  fireEvent(window, new CustomEvent('directory-sync'));
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/directories', { replace: true }));
+  expect(screen.queryByText('Тестовая папка')).toBeNull();
 });

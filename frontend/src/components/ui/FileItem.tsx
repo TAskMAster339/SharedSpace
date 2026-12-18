@@ -11,6 +11,7 @@ import { FileIconType } from '../../utils/fileType';
 import { canEditOfficeFile } from '../../utils/officeFormats';
 
 interface FileItemProps {
+  previewVersion?: string;
   id: string;
   name: string;
   date: string;
@@ -39,6 +40,7 @@ interface FileItemProps {
 }
 
 export const FileItem: React.FC<FileItemProps> = ({
+  previewVersion,
   id,
   name,
   date,
@@ -117,6 +119,7 @@ export const FileItem: React.FC<FileItemProps> = ({
               />
             ) : (
               <FilePreview
+                key={previewVersion}
                 fileId={id}
                 type={type}
                 size={20}

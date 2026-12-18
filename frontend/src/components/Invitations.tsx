@@ -42,6 +42,9 @@ const Invitations: React.FC<{ onAccepted: () => void }> = ({ onAccepted }) => {
 
   useEffect(() => {
     loadInvitations();
+    const reload = () => void loadInvitations();
+    window.addEventListener('invitations', reload);
+    return () => window.removeEventListener('invitations', reload);
   }, [loadInvitations]);
 
   const loadMore = useCallback(() => {

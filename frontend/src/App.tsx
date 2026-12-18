@@ -1,3 +1,5 @@
+import { NotificationStream } from './components/Notifications';
+import { useTheme } from './hooks/useTheme';
 import { VideoDock } from './components/VideoDock';
 import React, { lazy, Suspense, useEffect } from 'react';
 import SearchPage from './pages/SearchPage';
@@ -40,6 +42,7 @@ import './styles.css';
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
 
 const App: React.FC = () => {
+  useTheme();
   const started = React.useRef(false);
   const hydrate = useAuthStore((state) => state.hydrate);
   const isHydrating = useAuthStore((state) => state.isHydrating);
@@ -220,6 +223,7 @@ const App: React.FC = () => {
           пока пользователь не подтвердит почту (по ссылке из письма) или не
           выйдет из аккаунта. */}
       <EmailVerificationModal />
+      <NotificationStream />
       <ToastContainer />
     </Router>
   );

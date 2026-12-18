@@ -5,7 +5,6 @@ import {
   ShieldCheck,
   LogOut,
   ChevronDown,
-  MoonStar,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -14,11 +13,12 @@ import {
 import { adminGet } from '../api/admin';
 import { useAuthStore } from '../store/authStore';
 import { useAuth } from '../hooks/useAuth';
-import { useTheme } from '../hooks/useTheme';
+import { ThemePicker } from './ui/ThemePicker';
 import { UserSearch } from './UserSearch';
 import { Avatar } from './ui/Avatar';
 import { cn } from '../utils/cn';
 
+import { NotificationBell } from './Notifications';
 import { BrandLink } from './BrandLink';
 
 interface WorkspaceHeader {
@@ -35,20 +35,6 @@ interface HeaderProps {
     collapsed: boolean;
     onToggle: () => void;
   };
-}
-
-function HeaderThemeButton() {
-  const { theme, toggleTheme } = useTheme();
-  return (
-    <button
-      type="button"
-      onClick={toggleTheme}
-      className="shrink-0 rounded-theme p-2 transition-colors hover:bg-theme-hover"
-      aria-label="Переключить тему"
-    >
-      <MoonStar size={20} className={theme === 'dark' ? 'text-brand' : 'text-theme-secondary'} />
-    </button>
-  );
 }
 
 export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
@@ -280,8 +266,9 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
               )}
             </button>
 
-            {workspace?.themeButton ?? <HeaderThemeButton />}
+            {workspace?.themeButton ?? <ThemePicker />}
             {workspace?.actions}
+            <NotificationBell leave={workspace?.leave} />
 
             <div className="relative" ref={profileRef}>
               <button
@@ -379,7 +366,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
         </>
       ) : (
         <div className="flex items-center gap-1 sm:gap-4 shrink-0">
-          <HeaderThemeButton />
+          <ThemePicker />
           <Link
             draggable={false}
             to="/login"
