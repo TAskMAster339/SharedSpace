@@ -1,3 +1,4 @@
+import { TogetherButton } from '../components/Together';
 import { ItemActionsMenu } from '../components/ui/ItemActionsMenu';
 import { useVideoPlaylist } from '../hooks/useVideoPlaylist';
 import { VideoWatch } from '../components/VideoWatch';
@@ -500,13 +501,13 @@ const FileViewPage: React.FC = () => {
             ? directory.name
             : undefined;
         const session =
-          fileUrl && directory?.purpose === 'audio'
+          fileUrl && directory
             ? {
                 id: file.id,
                 name: file.filename,
                 cover: file.cover_url,
                 src: fileUrl,
-                directoryId: directory?.purpose === 'audio' ? directory.id : undefined,
+                directoryId: directory.id,
                 collection,
                 favoriteCursor: isFavoritesPlaylist
                   ? (searchParams.get('cursor') ?? undefined)
@@ -514,26 +515,31 @@ const FileViewPage: React.FC = () => {
               }
             : undefined;
         return (
-          <AudioPreview
-            key={file.id}
-            name={file.filename}
-            cover={file.cover_url}
-            collection={collection}
-            session={session}
-            favoriteFileId={file.id}
-            localSrc={!session ? (fileUrl ?? undefined) : undefined}
-            onExpand={
-              session
-                ? () => {
-                    if (useAudioPlayback.getState().track?.id !== session.id)
-                      playTrack(session, false, false);
-                    navigate('/player', {
-                      state: { returnPath: location.pathname + location.search },
-                    });
-                  }
-                : undefined
-            }
-          />
+          <>
+            {directory?.shared_directory_id && (
+              <TogetherButton audio dir={directory.id} file={file.id} />
+            )}
+            <AudioPreview
+              key={file.id}
+              name={file.filename}
+              cover={file.cover_url}
+              collection={collection}
+              session={session}
+              favoriteFileId={file.id}
+              localSrc={!session ? (fileUrl ?? undefined) : undefined}
+              onExpand={
+                session
+                  ? () => {
+                      if (useAudioPlayback.getState().track?.id !== session.id)
+                        playTrack(session, false, false);
+                      navigate('/player', {
+                        state: { returnPath: location.pathname + location.search },
+                      });
+                    }
+                  : undefined
+              }
+            />
+          </>
         );
       }
 

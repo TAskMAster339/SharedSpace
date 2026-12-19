@@ -1,3 +1,4 @@
+import { Together } from './components/Together';
 import { DeviceEngine } from './components/Devices';
 import { NotificationStream } from './components/Notifications';
 import { useTheme } from './hooks/useTheme';
@@ -80,6 +81,7 @@ const App: React.FC = () => {
   return (
     <Router>
       <AudioEngine />
+      <Together />
       <DeviceEngine />
       <VideoDock />
       <Routes>

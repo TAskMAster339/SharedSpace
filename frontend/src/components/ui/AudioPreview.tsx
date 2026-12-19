@@ -1,3 +1,4 @@
+import { TogetherButton } from '../Together';
 import { TrackFavoriteButton } from './TrackFavoriteButton';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Maximize2, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
@@ -170,6 +171,11 @@ export function AudioPreview({
               {favoriteFileId && (
                 <div className="absolute bottom-0 right-0 rounded-theme bg-theme-secondary">
                   <TrackFavoriteButton fileId={favoriteFileId} />
+                </div>
+              )}
+              {session && !session.publicPath && (
+                <div className="absolute bottom-0 left-0 rounded-theme bg-theme-secondary">
+                  <TogetherButton audio file={session.id} />
                 </div>
               )}
               {onCollapse && (

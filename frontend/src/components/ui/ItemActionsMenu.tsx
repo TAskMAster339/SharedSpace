@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Trash2,
   Move,
+  Users,
   Share2,
   Download,
   Image,
@@ -23,6 +24,7 @@ export interface ItemActionsMenuProps {
   onRename?: () => void;
   onDelete?: () => void;
   onMove?: () => void;
+  together?: { label: string; run: () => void };
   onShare?: () => void;
   onDownload?: () => void;
   onConvert?: () => void;
@@ -87,6 +89,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
   onRename,
   onDelete,
   onMove,
+  together,
   onShare,
   onDownload,
   onConvert,
@@ -140,6 +143,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
     onRename ||
     onDelete ||
     onMove ||
+    together ||
     onShare ||
     onDownload ||
     onConvert ||
@@ -211,6 +215,17 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
             className="group-hover:text-brand transition-colors"
           />
           Обложка
+        </button>
+      )}
+      {together && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={(e) => handleSelect(e, together.run)}
+          className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
+        >
+          <Users size={18} />
+          {together.label}
         </button>
       )}
       {onShare && (

@@ -1,3 +1,4 @@
+import { invitePath } from './Together';
 import { signalDirectoryChange } from '../hooks/useLiveDirectory';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Bell, Check, CheckCheck, FileText, Users, Settings, ShieldCheck, X } from 'lucide-react';
@@ -58,7 +59,8 @@ export function NotificationStream() {
             n.path && !window.location.pathname.endsWith('/edit') ? 'Открыть' : undefined,
             () => {
               void mark(token, { id: n.id });
-              navigate(n.path);
+              if (n.kind === 'session') invitePath(n.path);
+              else navigate(n.path);
             },
           );
           store.updateToast(id, { title: n.title });
@@ -325,6 +327,31 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
                             <span className="font-semibold">{n.title}</span>
                             <span className="mt-1 block text-theme-secondary">{n.detail}</span>
                           </button>
+                          {n.kind === 'session' && n.path && (
+                            <div className="mt-2 flex gap-1">
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  dialog.current?.close();
+                                  if (token) void mark(token, { id: n.id });
+                                  invitePath(n.path);
+                                }}
+                              >
+                                Присоединиться
+                              </Button>
+                              {!n.seen && (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    if (token) void mark(token, { id: n.id });
+                                  }}
+                                >
+                                  Отклонить
+                                </Button>
+                              )}
+                            </div>
+                          )}
                           {n.invitation && (
                             <div className="mt-3 flex flex-wrap gap-2">
                               {['Принять', 'Отклонить'].map((label, j) => (

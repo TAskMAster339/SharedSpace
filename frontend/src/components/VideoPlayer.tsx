@@ -1,3 +1,4 @@
+import { TogetherButton } from './Together';
 import { useProgress } from '../hooks/useProgress';
 import React, { useRef, useState } from 'react';
 import {
@@ -314,6 +315,7 @@ export function VideoPlayer({
               <X size={18} />
             </button>
           )}
+          {fileId && !onRestore && <TogetherButton file={fileId} />}
           <button type="button" aria-label="Полный экран" onClick={fullscreen}>
             <Maximize size={18} />
           </button>
