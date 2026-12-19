@@ -101,7 +101,7 @@ func (s *Service) connect(ws *websocket.Conn) {
 		if _, err := s.auth.ParseAccessToken(token); err != nil {
 			return
 		}
-		if liveFiles || !(strings.HasPrefix(data, "files:") || data == "access:") {
+		if (data != "media:" || ws.Request().URL.Query().Get("media") == "1") && (liveFiles || !(strings.HasPrefix(data, "files:") || data == "access:")) {
 			ws.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			if websocket.Message.Send(ws, data) != nil {
 				return
@@ -124,7 +124,7 @@ func (s *Service) worker(ctx context.Context) {
 	next := time.Time{}
 	for ctx.Err() == nil {
 		if time.Now().After(next) {
-			if _, err := s.db.Exec(ctx, "DELETE FROM notifications WHERE created_at<now()-interval '30 days'"); err != nil {
+			if _, err := s.db.Exec(ctx, "DELETE FROM notifications WHERE created_at<now()-interval '30 days'; DELETE FROM media_rooms WHERE expires<now(); DELETE FROM media_devices WHERE expires<now(); DELETE FROM media_commands WHERE created<now()-interval '1 day'"); err != nil {
 				log.Printf("notification cleanup: %v", err)
 			}
 			next = time.Now().Add(time.Hour)

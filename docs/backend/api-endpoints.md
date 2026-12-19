@@ -330,3 +330,23 @@ curl -fsS -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/notific
 | `access:` или `sync:` | Заново проверить текущую папку независимо от её типа |
 
 Кадры не содержат имён, путей и содержимого файлов. Клиент перечитывает метаданные, список и путь через действующий REST API. При 403 или 404 скрывает содержимое и переходит к списку общих директорий. Сигналы не записываются в историю уведомлений и работают независимо от настроек рассылки.
+
+## Синхронизация плееров
+
+Активированный пользователь отправляет JSON на `POST /api/v1/media`. Подписка на `/api/v1/notifications/stream?files=1&media=1` добавляет сигнал `media:`. После сигнала и переподключения клиент запрашивает актуальное состояние. Файлы загружаются обычным HTTP-запросом.
+
+```bash
+curl -fsS http://localhost:8080/api/v1/media -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d "{\"Action\":\"progress\",\"File\":\"$VIDEO_ID\"}"
+```
+
+Для доступного видео без истории ожидается HTTP 200 и `{"Position":0,"Revision":0}`. Команда `save` принимает эти поля и UUID файла. Позиция задаётся в секундах. Несовпадение версии даёт 409.
+
+| Action | Параметры и результат |
+|---|---|
+| heartbeat, devices, disconnect | Device (UUID браузера), состояние плеера. Возвращают List и Pending для своего аккаунта. Устройство исчезает после disconnect или через 30 секунд без heartbeat. |
+| command, ack | Device, ID команды, Target получателя и Command (play, pause, next, previous, volume, seek, prepare, start). Получатель подтверждает ID командой ack с Command ok или error. Срок доставки 10 секунд. |
+| inspect, create | Directory. Для создания нужны Device, File и Audio. Invite содержит UUID участников. Ответ включает Files, Members, Room и Now в миллисекундах Unix. |
+| join, pulse, leave, end, invite, control, playback | Directory, Room и Device. Ведущий отправляет Invite или меняет Control. Для playback нужны Revision, Playing, File и Position. Без связи с ведущим сеанс истекает через 60 секунд. |
+
+При утрате членства запрос возвращает 403. Публичный токен не предоставляет доступ к сеансу. Приглашения используют настройку session, по умолчанию включены в приложении и выключены для почты.

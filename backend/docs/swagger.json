@@ -3397,6 +3397,56 @@
                 }
             }
         },
+        "/api/v1/media": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "media"
+                ],
+                "summary": "Прогресс видео, устройства и совместные сеансы",
+                "parameters": [
+                    {
+                        "description": "Команда плеера",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_media.Request"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/notifications": {
             "get": {
                 "security": [
@@ -6203,6 +6253,80 @@
                 },
                 "updated_at": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_media.Request": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "audio": {
+                    "type": "boolean"
+                },
+                "command": {
+                    "type": "string"
+                },
+                "control": {
+                    "type": "boolean"
+                },
+                "device": {
+                    "type": "string"
+                },
+                "directory": {
+                    "type": "string"
+                },
+                "favoriteCursor": {
+                    "type": "string"
+                },
+                "file": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "invite": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "order": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "playing": {
+                    "type": "boolean"
+                },
+                "position": {
+                    "type": "number",
+                    "format": "float64"
+                },
+                "repeat": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer",
+                    "format": "int64"
+                },
+                "room": {
+                    "type": "string"
+                },
+                "shuffle": {
+                    "type": "boolean"
+                },
+                "target": {
+                    "type": "string"
+                },
+                "volume": {
+                    "type": "number",
+                    "format": "float64"
                 }
             }
         },
