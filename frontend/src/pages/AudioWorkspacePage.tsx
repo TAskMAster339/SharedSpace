@@ -15,7 +15,11 @@ export default function AudioWorkspacePage() {
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented)
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('dialog[open]')
+      )
         navigate(returnPath, { replace: true });
     };
     window.addEventListener('keydown', handleEscape);

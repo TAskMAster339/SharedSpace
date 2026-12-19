@@ -52,14 +52,29 @@ test('participant cannot seek with keyboard or slider but can mute video', () =>
   expect(screen.getByLabelText('Позиция видео')).toBeDisabled();
   expect(screen.getByLabelText('Выключить звук')).toBeEnabled();
 });
-test('audio sessions use the existing player and preserve local volume', () => {
-  const room = session(true, true);
-  const track = { id: 'f', directoryId: 'd', src: '/audio', name: 'Music' };
-  useAudioPlayback.setState({ track, duration: 120 });
-  render(<AudioPreview session={track} name={track.name} onExpand={() => {}} />);
-  fireEvent.click(screen.getByLabelText('Воспроизвести'));
-  expect(room.play).toHaveBeenCalledWith(true);
-  fireEvent.change(screen.getByLabelText('Позиция воспроизведения'), { target: { value: '12' } });
-  expect(room.play).toHaveBeenCalledWith(false, 12);
-  expect(screen.getByLabelText('Участники сеанса')).toHaveTextContent('2');
-});
+test.each([false, true])(
+  'audio sessions use the transport controls (fullscreen %s)',
+  (fullScreen) => {
+    const room = session(true, true);
+    const track = { id: 'f', directoryId: 'd', src: '/audio', name: 'Music' };
+    useAudioPlayback.setState({ track, duration: 120 });
+    render(
+      <AudioPreview
+        session={track}
+        name={track.name}
+        fullScreen={fullScreen}
+        onCollapse={jest.fn()}
+        onExpand={fullScreen ? undefined : jest.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Воспроизвести'));
+    expect(room.play).toHaveBeenCalledWith(true);
+    fireEvent.change(screen.getByLabelText('Позиция воспроизведения'), { target: { value: '12' } });
+    expect(room.play).toHaveBeenCalledWith(false, 12);
+    expect(screen.getByRole('group', { name: 'Управление воспроизведением' })).toContainElement(
+      screen.getByLabelText('Участники сеанса'),
+    );
+    expect(screen.queryByLabelText('Устройства воспроизведения')).toBeNull();
+    expect(screen.getByLabelText('Участники сеанса')).toHaveTextContent('2');
+  },
+);
