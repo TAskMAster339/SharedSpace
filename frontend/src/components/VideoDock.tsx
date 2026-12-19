@@ -1,3 +1,4 @@
+import { getDirectoryContents } from '../api/directories';
 import React, { useLayoutEffect, useRef, useState, useEffect } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { create } from 'zustand';
@@ -114,30 +115,61 @@ export function VideoDock() {
     media.addEventListener('change', resize);
     return () => media.removeEventListener('change', resize);
   }, [mini]);
-  const miniFile = mini && path.startsWith('/files/') ? session?.id : undefined;
+  const miniFile = path.startsWith('/files/') ? session?.id : undefined;
   useEffect(() => {
     if (!miniFile || !token) return;
     const controller = new AbortController();
     const check = () => {
-      void getFileMetadata(token, miniFile).catch((error) => {
-        if (
-          !controller.signal.aborted &&
-          error instanceof ApiError &&
-          [401, 403, 404].includes(error.status)
-        ) {
-          close();
-          useToastStore.getState().showToast('Доступ к видео закрыт', 'error');
-        }
-      });
+      void getFileMetadata(token, miniFile, controller.signal)
+        .then(async (file) => {
+          const current = useDock.getState();
+          if (
+            !current.mini ||
+            current.session?.id !== miniFile ||
+            current.path.includes('playlist=favorites') ||
+            controller.signal.aborted
+          )
+            return;
+          const clips: Clip[] = [];
+          let cursor: string | undefined;
+          do {
+            const page = await getDirectoryContents(
+              token,
+              file.directory_id,
+              { files_limit: 100, files_cursor: cursor },
+              controller.signal,
+            );
+            clips.push(...page.files.filter((f) => f.mime_type.startsWith('video/')));
+            cursor = page.next_files_cursor;
+          } while (cursor && !controller.signal.aborted);
+          if (!controller.signal.aborted && useDock.getState() === current)
+            useDock.setState({ session: { ...current.session, clips } });
+        })
+        .catch((error) => {
+          if (
+            !controller.signal.aborted &&
+            error instanceof ApiError &&
+            [401, 403, 404].includes(error.status)
+          ) {
+            const video = host.querySelector('video');
+            video?.pause();
+            video?.removeAttribute('src');
+            video?.load();
+            close();
+            useToastStore.getState().showToast('Доступ к видео закрыт', 'error');
+          }
+        });
     };
+    window.addEventListener('directory-sync', check);
     window.addEventListener('focus', check);
     const interval = window.setInterval(check, 60000);
     return () => {
       controller.abort();
+      window.removeEventListener('directory-sync', check);
       window.removeEventListener('focus', check);
       window.clearInterval(interval);
     };
-  }, [miniFile, token]);
+  }, [miniFile, token, host]);
   useLayoutEffect(() => {
     const parent = mini ? dock.current : slot;
     if (!parent) {
@@ -203,6 +235,7 @@ export function VideoDock() {
       {createPortal(
         <VideoPlayer
           key={id}
+          fileId={miniFile}
           src={src}
           start={start}
           previous={step(-1)}

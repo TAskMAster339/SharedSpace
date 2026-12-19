@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { ApiError } from '../api/client';
 import { getDirectoryContents } from '../api/directories';
 import { getFavorites } from '../api/favorites';
-import { getFileContentUrl } from '../api/files';
+import { getFileMetadata, getFileContentUrl } from '../api/files';
 import { useToastStore } from '../hooks/useToast';
 import { shuffleTracks, trackCandidates } from './audioQueue';
 import { useAuthStore } from './authStore';
@@ -457,7 +457,17 @@ async function resolveAdjacent(
     entries = favorites.map(favoriteTrack);
   } else if (track.directoryId && accessToken) {
     const directory = await getDirectoryContents(accessToken, track.directoryId);
-    entries = directory.files
+    const files = [...directory.files];
+    let cursor = directory.next_files_cursor;
+    while (cursor && revision === request) {
+      const page = await getDirectoryContents(accessToken, track.directoryId, {
+        files_cursor: cursor,
+        files_limit: 100,
+      });
+      files.push(...page.files);
+      cursor = page.next_files_cursor;
+    }
+    entries = files
       .filter((entry) => entry.mime_type.startsWith('audio/'))
       .map((entry) => ({
         id: entry.id,
@@ -517,4 +527,123 @@ async function resolveAdjacent(
       }
     }
   }
+}
+
+export function queueOrder() {
+  return [...shuffleOrder];
+}
+export function restoreOrder(order: string[], modes?: { Shuffle: boolean; Repeat: string }) {
+  if (modes) {
+    const repeat = modes.Repeat === 'track' || modes.Repeat === 'playlist' ? modes.Repeat : 'off';
+    useAudioPlayback.setState({ shuffle: modes.Shuffle, repeat });
+    if (player) player.loop = repeat === 'track';
+    savePlaybackSettings();
+  }
+  shuffleOrder = order.filter((id) => typeof id === 'string');
+}
+export function rememberAudio(user: string) {
+  const key = 'sharedspace-queue:' + user;
+  let closed = false;
+  let last = '';
+  const save = () => {
+    const { track, position } = useAudioPlayback.getState();
+    if (!track || track.publicPath || useAuthStore.getState().user?.id !== user) return;
+    const value = JSON.stringify({
+      id: track.id,
+      position: Math.floor(position),
+      favoriteCursor: track.favoriteCursor,
+      order: shuffleOrder,
+    });
+    if (value !== last) {
+      try {
+        localStorage.setItem(key, value);
+        last = value;
+      } catch {
+        return;
+      }
+    }
+  };
+  const unsubscribe = useAudioPlayback.subscribe((next, prev) => {
+    if (
+      prev.track &&
+      !prev.track.publicPath &&
+      !next.track &&
+      useAuthStore.getState().user?.id === user
+    ) {
+      try {
+        localStorage.removeItem(key);
+        last = '';
+      } catch {
+        return;
+      }
+    }
+    save();
+  });
+  let seq = 0;
+  async function sync(initial = false) {
+    const current = useAudioPlayback.getState().track;
+    const token = useAuthStore.getState().accessToken;
+    if (!token || current?.publicPath || (!current && !initial)) return;
+    const request = ++seq;
+    const active = () =>
+      !closed &&
+      request === seq &&
+      current === useAudioPlayback.getState().track &&
+      useAuthStore.getState().user?.id === user;
+    try {
+      const saved = current ?? JSON.parse(localStorage.getItem(key) ?? 'null');
+      if (!saved || typeof saved.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(saved.id)) return;
+      const file = await getFileMetadata(token, saved.id);
+      if (!active()) return;
+      if (!file.mime_type.startsWith('audio/')) {
+        stopTrack();
+        return;
+      }
+      if (current) {
+        invalidateTransition();
+        useAudioPlayback.setState({
+          track: {
+            ...current,
+            name: file.filename,
+            directoryId: file.directory_id,
+            cover: file.cover_url,
+          },
+        });
+        scheduleNextTrackPreparation();
+        return;
+      }
+      const { url } = await getFileContentUrl(token, file.id);
+      if (!active() || !player) return;
+      restoreOrder(Array.isArray(saved.order) ? saved.order : []);
+      playTrack(
+        {
+          id: file.id,
+          name: file.filename,
+          directoryId: file.directory_id,
+          cover: file.cover_url,
+          src: url,
+          favoriteCursor:
+            typeof saved.favoriteCursor === 'string' ? saved.favoriteCursor : undefined,
+        },
+        true,
+        false,
+      );
+      if (Number.isFinite(saved.position) && saved.position > 0) seekTrack(saved.position);
+    } catch (e) {
+      if (active() && e instanceof ApiError && [403, 404].includes(e.status)) {
+        stopTrack();
+        localStorage.removeItem(key);
+      }
+    }
+  }
+  const refresh = () => void sync(!useAudioPlayback.getState().track);
+  void sync(true);
+  window.addEventListener('directory-sync', refresh);
+  window.addEventListener('pagehide', save);
+  return () => {
+    closed = true;
+    unsubscribe();
+    window.removeEventListener('directory-sync', refresh);
+    window.removeEventListener('pagehide', save);
+  };
 }

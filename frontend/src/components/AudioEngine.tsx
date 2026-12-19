@@ -4,6 +4,7 @@ import {
   advanceTrack,
   bindAudioPlayer,
   loadPlaybackSettings,
+  rememberAudio,
   trackPlaying,
   recoverTrack,
   pauseTrack,
@@ -26,6 +27,7 @@ export function AudioEngine() {
   useEffect(() => {
     stopTrack();
     loadPlaybackSettings();
+    if (userId) return rememberAudio(userId);
   }, [userId]);
 
   useEffect(() => {
@@ -93,6 +95,7 @@ export function AudioEngine() {
 
   return (
     <audio
+      data-personal-audio=""
       ref={bindAudioPlayer}
       preload="auto"
       onPlay={() => {

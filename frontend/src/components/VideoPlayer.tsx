@@ -1,3 +1,4 @@
+import { useProgress } from '../hooks/useProgress';
 import React, { useRef, useState } from 'react';
 import {
   Play,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 
 interface VideoPlayerProps {
+  fileId?: string;
   src: string;
   start?: boolean;
   automatic?: boolean;
@@ -35,6 +37,7 @@ export function videoTime(value: number) {
   return parts.join(':');
 }
 export function VideoPlayer({
+  fileId,
   src,
   previous,
   next,
@@ -47,6 +50,7 @@ export function VideoPlayer({
   onClose,
 }: VideoPlayerProps) {
   const video = useRef<HTMLVideoElement>(null);
+  const resume = useProgress(video, fileId);
   const container = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -132,9 +136,26 @@ export function VideoPlayer({
       className="flex flex-col bg-black text-white focus-visible:outline-brand [&:fullscreen_video]:max-h-[calc(100dvh-7rem)]"
     >
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
+        {resume > 0 && (
+          <div className="absolute z-10 flex flex-wrap justify-center gap-3 rounded-xl bg-black/80 p-3 text-sm">
+            <button
+              type="button"
+              onClick={() => {
+                if (video.current) video.current.currentTime = resume;
+                toggle();
+              }}
+            >
+              Продолжить с {videoTime(resume)}
+            </button>
+            <button type="button" onClick={toggle}>
+              С начала
+            </button>
+          </div>
+        )}
         <video
           aria-label="Видеозапись"
           ref={video}
+          data-file={fileId}
           autoPlay={start}
           onEnded={onEnded}
           playsInline
