@@ -1,3 +1,4 @@
+import { useSessionPlayer } from '../store/sessionPlayer';
 import { getDirectoryContents } from '../api/directories';
 import React, { useLayoutEffect, useRef, useState, useEffect } from 'react';
 import { createPortal, flushSync } from 'react-dom';
@@ -115,6 +116,24 @@ export function VideoDock() {
     media.addEventListener('change', resize);
     return () => media.removeEventListener('change', resize);
   }, [mini]);
+  const group = useSessionPlayer((s) => s.current);
+  const sharedFile = group && !group.audio ? group.file : undefined;
+  useEffect(() => {
+    if (!mini || !sharedFile || !token || !session || sharedFile === session.id) return;
+    const controller = new AbortController();
+    void getFileContentUrl(token, sharedFile, controller.signal)
+      .then(({ url }) => {
+        if (!controller.signal.aborted)
+          useDock.setState({
+            session: { ...session, id: sharedFile, src: url, start: false },
+            path: '/files/' + sharedFile,
+          });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) close();
+      });
+    return () => controller.abort();
+  }, [sharedFile, mini, token, session]);
   const miniFile = path.startsWith('/files/') ? session?.id : undefined;
   useEffect(() => {
     if (!miniFile || !token) return;

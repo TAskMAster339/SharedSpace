@@ -1,3 +1,5 @@
+import { useSessionPlayer } from '../store/sessionPlayer';
+import { TogetherButton } from './Together';
 import { TrackFavoriteButton } from './ui/TrackFavoriteButton';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -248,6 +250,8 @@ function useMiniPlayback() {
 }
 
 function Transport() {
+  const group = useSessionPlayer((s) => s.current);
+  const locked = group && (!group.control || group.busy);
   const track = useAudioPlayback((state) => state.track);
   const playing = useAudioPlayback((state) => state.playing);
   const loadingNext = useAudioPlayback((state) => state.loadingNext);
@@ -258,7 +262,7 @@ function Transport() {
       <button
         type="button"
         className={control}
-        disabled={!canAdvance}
+        disabled={!canAdvance || locked}
         aria-label="Предыдущий трек"
         onClick={() => void advanceTrack(-1)}
       >
@@ -267,6 +271,7 @@ function Transport() {
       <button
         type="button"
         className="inline-grid size-10 shrink-0 place-items-center rounded-theme bg-brand text-theme-on-brand hover:bg-brand-hover motion-safe:transition-transform motion-safe:active:scale-95"
+        disabled={locked && !group?.blocked}
         aria-label={playing ? 'Пауза' : 'Воспроизвести'}
         onClick={() => toggleTrack()}
       >
@@ -275,7 +280,7 @@ function Transport() {
       <button
         type="button"
         className={control}
-        disabled={!canAdvance}
+        disabled={!canAdvance || locked}
         aria-label="Следующий трек"
         onClick={() => void advanceTrack(1)}
       >
@@ -374,6 +379,7 @@ function TrackLink() {
 }
 
 function DesktopPlaybackProgress() {
+  const group = useSessionPlayer((s) => s.current);
   const duration = useAudioPlayback((state) => state.duration);
   const position = useAudioPlayback((state) => state.position);
   const [scrubbing, setScrubbing] = useState(false);
@@ -409,7 +415,7 @@ function DesktopPlaybackProgress() {
         value={Math.min(position, duration)}
         aria-label="Позиция воспроизведения"
         aria-valuetext={`${elapsed} из ${total}`}
-        disabled={!duration}
+        disabled={!duration || (!!group && !group.control)}
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0 || !duration) return;
           event.preventDefault();
@@ -469,6 +475,8 @@ function StopButton({
   onStop = stopTrack,
   disabled = false,
 }: { onStop?: () => void; disabled?: boolean } = {}) {
+  const group = useSessionPlayer((s) => s.current);
+  if (group?.audio) return <TogetherButton audio file={group.file} />;
   return (
     <button
       type="button"
@@ -484,6 +492,7 @@ function StopButton({
 }
 
 export function DesktopAudioMiniPlayer() {
+  const group = useSessionPlayer((s) => s.current);
   const { show, compact, track } = useMiniPlayback();
   const location = useLocation();
   const panel = useRef<HTMLElement>(null);
@@ -557,7 +566,7 @@ export function DesktopAudioMiniPlayer() {
           <div className="flex items-center justify-end [grid-area:actions]">
             {!compact && (
               <>
-                <PlaybackModes hasPlaylist={hasPlaylist} />
+                {!group && <PlaybackModes hasPlaylist={hasPlaylist} />}
                 <PlaybackVolume floating />
                 <Link
                   to="/player"

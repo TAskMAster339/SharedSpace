@@ -1,3 +1,4 @@
+import { audioSession } from '../store/sessionPlayer';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -36,6 +37,7 @@ export function AudioEngine() {
     const priorPath = priorTrack?.publicPath;
     if (
       track &&
+      !audioSession() &&
       priorTrack &&
       priorTrack.id !== track.id &&
       (priorPath ? pathname + search === priorPath : pathname === `/files/${priorTrack.id}`)

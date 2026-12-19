@@ -63,7 +63,13 @@ export function NotificationStream() {
               else navigate(n.path);
             },
           );
-          store.updateToast(id, { title: n.title });
+          store.updateToast(id, {
+            title: n.title,
+            sessionId:
+              n.kind === 'session' && n.path
+                ? (new URL(n.path, window.location.origin).searchParams.get('session') ?? undefined)
+                : undefined,
+          });
         }
         ids.clear();
       })

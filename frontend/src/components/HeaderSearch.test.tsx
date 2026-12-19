@@ -167,3 +167,10 @@ test('workspace keeps search and footer clearance for the mobile player', () => 
   expect(screen.getByRole('contentinfo')).not.toHaveClass('guest-frame');
   expect(screen.queryByRole('link', { name: 'Регистрация' })).not.toBeInTheDocument();
 });
+
+test('devices are available through the account menu without another header action', () => {
+  render(<Header />);
+  expect(screen.queryByLabelText('Устройства воспроизведения')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Меню аккаунта'));
+  expect(screen.getByLabelText('Устройства воспроизведения')).toHaveTextContent('Устройства');
+});

@@ -1,3 +1,5 @@
+import { useFileSession } from '../../store/sessionPlayer';
+import { DeviceButton } from '../DeviceButton';
 import { TogetherButton } from '../Together';
 import { TrackFavoriteButton } from './TrackFavoriteButton';
 import React, { useEffect, useRef, useState } from 'react';
@@ -80,6 +82,9 @@ export function AudioPreview({
     setHidden(false);
     timer.current = window.setTimeout(() => setHidden(true), 3000);
   }, []);
+  const group = useFileSession(session?.publicPath ? undefined : session?.id);
+  const locked = !!group && (!group.control || group.busy);
+  const index = group?.queue.findIndex((f) => f.id === session?.id) ?? -1;
   const playback = useAudioPlayback();
   const active =
     !!session &&
@@ -121,6 +126,8 @@ export function AudioPreview({
     >
       {(onExpand || (favoriteFileId && !fullScreen)) && (
         <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+          {session && !session.publicPath && !group && <DeviceButton />}
+          {session && !session.publicPath && <TogetherButton audio file={session.id} />}
           {favoriteFileId && (
             <div className="rounded-theme bg-theme-secondary">
               <TrackFavoriteButton fileId={favoriteFileId} />
@@ -174,7 +181,8 @@ export function AudioPreview({
                 </div>
               )}
               {session && !session.publicPath && (
-                <div className="absolute bottom-0 left-0 rounded-theme bg-theme-secondary">
+                <div className="absolute bottom-0 left-0 flex items-center rounded-theme bg-theme-secondary">
+                  {!group && <DeviceButton />}
                   <TogetherButton audio file={session.id} />
                 </div>
               )}
@@ -220,7 +228,7 @@ export function AudioPreview({
               step={0.1}
               value={position}
               aria-label="Позиция воспроизведения"
-              disabled={!duration}
+              disabled={!duration || locked}
               onChange={(event) => seekTrack(event.currentTarget.valueAsNumber)}
             />
             <span>{formatPlaybackTime(duration)}</span>
@@ -231,7 +239,13 @@ export function AudioPreview({
                 type="button"
                 className={cn(control, '[grid-area:previous]')}
                 aria-label="Предыдущий трек"
-                disabled={!active || !canAdvance || playback.loadingNext}
+                disabled={
+                  !active ||
+                  !canAdvance ||
+                  playback.loadingNext ||
+                  locked ||
+                  (!!group && index <= 0)
+                }
                 onClick={() => void advanceTrack(-1)}
               >
                 <SkipBack size={21} />
@@ -240,7 +254,7 @@ export function AudioPreview({
                 type="button"
                 className="inline-grid size-12 md:size-14 shrink-0 [grid-area:play] place-items-center rounded-theme bg-brand text-theme-on-brand transition-colors hover:bg-brand-hover disabled:opacity-40 motion-safe:transition motion-safe:active:scale-95"
                 aria-label={playing ? 'Пауза' : 'Воспроизвести'}
-                disabled={!session}
+                disabled={!session || (locked && !group?.blocked)}
                 onClick={() => toggleTrack(session)}
               >
                 {playing ? (
@@ -253,14 +267,26 @@ export function AudioPreview({
                 type="button"
                 className={cn(control, '[grid-area:next]')}
                 aria-label="Следующий трек"
-                disabled={!active || !canAdvance || playback.loadingNext}
+                disabled={
+                  !active ||
+                  !canAdvance ||
+                  playback.loadingNext ||
+                  locked ||
+                  (!!group && index >= group.queue.length - 1)
+                }
                 onClick={() => void advanceTrack(1)}
               >
                 <SkipForward size={21} />
               </button>
             </div>
             <div className="audio-preview-modes justify-self-start [grid-area:modes]">
-              <PlaybackModes hasPlaylist={canAdvance} />
+              {group ? (
+                <span className="text-xs text-theme-secondary">
+                  {group.control ? 'Вместе' : 'Слушатель'}
+                </span>
+              ) : (
+                <PlaybackModes hasPlaylist={canAdvance} />
+              )}
             </div>
             <div className="hidden justify-self-end md:block [grid-area:volume]">
               <PlaybackVolume />

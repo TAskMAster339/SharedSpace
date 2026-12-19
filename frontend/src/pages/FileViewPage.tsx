@@ -1,4 +1,4 @@
-import { TogetherButton } from '../components/Together';
+import { useFileSession } from '../store/sessionPlayer';
 import { ItemActionsMenu } from '../components/ui/ItemActionsMenu';
 import { useVideoPlaylist } from '../hooks/useVideoPlaylist';
 import { VideoWatch } from '../components/VideoWatch';
@@ -153,6 +153,7 @@ const FileViewPage: React.FC = () => {
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [directory, setDirectory] = useState<Directory | null>(null);
   const [revision, refreshQueue] = useState(0);
+  const group = useFileSession(id);
   const clips = useVideoPlaylist(
     isFavoritesPlaylist && file?.mime_type.startsWith('video/')
       ? 'favorites'
@@ -516,9 +517,6 @@ const FileViewPage: React.FC = () => {
             : undefined;
         return (
           <>
-            {directory?.shared_directory_id && (
-              <TogetherButton audio dir={directory.id} file={file.id} />
-            )}
             <AudioPreview
               key={file.id}
               name={file.filename}
@@ -735,7 +733,7 @@ const FileViewPage: React.FC = () => {
           owner={file.owner_id === user?.id ? user.username : getOwnerDisplayName()}
           playlist={isFavoritesPlaylist ? 'Избранное' : directory?.name}
           browse={
-            !isFavoritesPlaylist && directory?.purpose === 'video'
+            !group && !isFavoritesPlaylist && directory?.purpose === 'video'
               ? {
                   path: [directory.id],
                   select: (target) =>
@@ -743,13 +741,21 @@ const FileViewPage: React.FC = () => {
                 }
               : undefined
           }
-          clips={clips}
-          start={location.state?.playVideo === file.id}
-          onSelect={(target) =>
-            navigate('/files/' + target + (isFavoritesPlaylist ? '?playlist=favorites' : ''), {
-              replace: true,
-              state: { playVideo: target },
-            })
+          clips={group?.queue ?? clips}
+          start={!group && location.state?.playVideo === file.id}
+          onSelect={
+            group
+              ? group.control
+                ? (target) => group.play(true, 0, target)
+                : undefined
+              : (target) =>
+                  navigate(
+                    '/files/' + target + (isFavoritesPlaylist ? '?playlist=favorites' : ''),
+                    {
+                      replace: true,
+                      state: { playVideo: target },
+                    },
+                  )
           }
           onBack={handleGoBack}
           onDownload={perms?.download ? downloadFile : undefined}

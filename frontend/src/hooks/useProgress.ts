@@ -8,6 +8,7 @@ export function useProgress(ref: React.RefObject<HTMLVideoElement | null>, File?
   useEffect(() => {
     const el = ref.current,
       user = useAuthStore.getState().user?.id;
+    setResume(0);
     if (!el || !File || !user) return;
     let active = true,
       revision = -1,

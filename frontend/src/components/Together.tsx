@@ -6,7 +6,8 @@ import { ApiError } from '../api/client';
 import { getFileContentUrl, getFileMetadata } from '../api/files';
 import { getDirectoryById } from '../api/directories';
 import { useAuthStore } from '../store/authStore';
-import { useAudioPlayback, pauseTrack } from '../store/audioPlaybackStore';
+import { useSessionPlayer, useFileSession } from '../store/sessionPlayer';
+import { useAudioPlayback, suspendQueue, loadGroupTrack } from '../store/audioPlaybackStore';
 import { useToastStore } from '../hooks/useToast';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
@@ -38,6 +39,10 @@ function toast(message: string) {
 }
 function open(selection: Selection) {
   const current = panel.getState().selection;
+  if (current?.Room && selection.Room === current.Room && useSessionPlayer.getState().current) {
+    useSessionPlayer.getState().current?.returnToFile?.();
+    return;
+  }
   if (current?.Room && current.Directory !== selection.Directory) {
     toast('Сначала выйдите из текущего сеанса');
     return;
@@ -74,12 +79,14 @@ export function TogetherButton({
   audio?: boolean;
   dir?: string;
 }) {
+  const current = useFileSession(file);
+  const inRoom = !!current;
   const token = useAuthStore((s) => s.accessToken);
   const [shared, setShared] = useState<string>();
   useEffect(() => {
     let live = true;
     setShared(undefined);
-    if (token && !dir)
+    if (token && !dir && !inRoom)
       void getFileMetadata(token, file)
         .then((f) => getDirectoryById(token, f.directory_id))
         .then((d) => {
@@ -89,7 +96,20 @@ export function TogetherButton({
     return () => {
       live = false;
     };
-  }, [file, token, dir]);
+  }, [file, token, dir, inRoom]);
+  if (current)
+    return (
+      <button
+        type="button"
+        className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-theme bg-brand/15 px-2 text-sm font-medium hover:bg-brand/25"
+        aria-label="Участники сеанса"
+        title="Участники сеанса"
+        onClick={current.participants}
+      >
+        <Users size={18} />
+        {current.count}
+      </button>
+    );
   if (!dir && !shared) return null;
   const action = togetherAction(dir || shared!, file, audio);
   return (
@@ -150,7 +170,8 @@ export function SessionBanner({ directory }: { directory: string }) {
     </div>
   );
 }
-export function Together() {
+type Navigation = { navigate: (path: string, options?: { replace?: boolean }) => void };
+export function Together({ navigate }: Navigation) {
   const selection = panel((s) => s.selection);
   const user = useAuthStore((s) => s.user?.id);
   useEffect(
@@ -160,13 +181,17 @@ export function Together() {
     [user],
   );
   return user && selection ? (
-    <Session key={selection.Directory} selection={selection} user={user} />
+    <Session navigate={navigate} key={selection.Directory} selection={selection} user={user} />
   ) : null;
 }
 export function positionAt(r: Pick<Room, 'Position' | 'Updated' | 'Playing'>, now: number) {
   return r.Position + (r.Playing ? Math.max(0, now - r.Updated) / 1000 : 0);
 }
-function Session({ selection, user }: { selection: Selection; user: string }) {
+function Session({
+  selection,
+  user,
+  navigate,
+}: Navigation & { selection: Selection; user: string }) {
   const { Directory, File, Position = 0 } = selection;
   const mini = panel((s) => s.mini);
   const [view, setView] = useState<View>();
@@ -176,10 +201,21 @@ function Session({ selection, user }: { selection: Selection; user: string }) {
   const [busy, setBusy] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [blocked, setBlocked] = useState(false);
-  const [time, setTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [volume, setVolume] = useState(0.6);
+  const restore = useRef<() => void>();
+  const route = useRef(navigate);
+  route.current = navigate;
+  const previousFile = useRef('');
   const player = useRef<HTMLMediaElement | null>(null);
+
+  useEffect(
+    () => () => {
+      if (!restore.current) return;
+      player.current?.pause();
+      useSessionPlayer.setState({ current: undefined });
+      restore.current();
+    },
+    [],
+  );
   const token = useAuthStore((s) => s.accessToken);
   const room = view?.Room;
   const host = room?.Host === user;
@@ -218,12 +254,15 @@ function Session({ selection, user }: { selection: Selection; user: string }) {
           return;
         }
         if (action === 'create' || action === 'join') {
-          pauseTrack();
+          restore.current ??= suspendQueue();
           document.querySelectorAll<HTMLMediaElement>('video,audio').forEach((el) => {
             if (!el.paused) el.pause();
           });
           joined.current = result.Room!.ID;
-          panel.setState({ selection: { Directory, Room: joined.current } });
+          const notices = useToastStore.getState();
+          for (const notice of notices.toasts)
+            if (notice.sessionId === joined.current) notices.removeToast(notice.id);
+          panel.setState({ selection: { Directory, Room: joined.current }, mini: true });
         }
         if (
           joined.current &&
@@ -286,71 +325,146 @@ function Session({ selection, user }: { selection: Selection; user: string }) {
   }, [send, busy]);
   const id = joined.current ? room?.File : undefined;
   const audio = room?.Audio;
+  const participants = () => panel.setState({ mini: false });
+  const activeRoom = joined.current && room ? room : undefined;
+  const queue = React.useMemo(
+    () =>
+      view?.Files.filter((f) => f.Audio === audio).map((f) => ({ id: f.ID, filename: f.Name })) ??
+      [],
+    [view, audio],
+  );
+  const returnToFile = useCallback(() => {
+    if (!id) return participants();
+    if (audio && window.location.pathname === '/player') return;
+    if (window.location.pathname !== '/files/' + id)
+      route.current('/files/' + id, {
+        replace:
+          !!previousFile.current && window.location.pathname === '/files/' + previousFile.current,
+      });
+  }, [audio, id]);
+
+  React.useLayoutEffect(() => {
+    if (!activeRoom) return;
+    if (!id) {
+      player.current?.pause();
+      player.current = null;
+      participants();
+      useSessionPlayer.setState({ current: undefined });
+      return;
+    }
+    const play = (
+      playing: boolean,
+      position = player.current?.currentTime ?? positionAt(activeRoom, Date.now() + offset.current),
+      file = id,
+    ) => {
+      if (!control || busy || !queue.some((f) => f.id === file)) return;
+      void send('playback', {
+        Playing: playing,
+        Position: position,
+        File: file,
+        Revision: activeRoom.Revision,
+      });
+    };
+    const unlock = () => {
+      void player.current
+        ?.play()
+        .then(() => setBlocked(false))
+        .catch(() => toast('Разрешите воспроизведение в браузере'));
+    };
+    useSessionPlayer.setState({
+      current: {
+        file: id,
+        audio: !!audio,
+        playing: activeRoom.Playing,
+        count: Object.keys(activeRoom.Joined).length,
+        control: !!control,
+        busy,
+        blocked,
+        play,
+        participants,
+        returnToFile,
+        unlock,
+        queue,
+        step: (direction) => {
+          const next = queue[queue.findIndex((f) => f.id === id) + direction];
+          if (next) play(true, 0, next.id);
+        },
+      },
+    });
+  }, [activeRoom, audio, id, control, busy, blocked, send, queue, returnToFile]);
   useEffect(() => {
     if (!id || !token) return;
-    setTime(0);
-    setDuration(0);
-    setBlocked(false);
+    const old = previousFile.current;
+    const path = window.location.pathname;
+    if (!old || path === '/files/' + old) returnToFile();
+    previousFile.current = id;
     let live = true;
-    const el = document.createElement(audio ? 'audio' : 'video');
-    if (el instanceof HTMLVideoElement) el.playsInline = true;
-    el.className = 'w-full max-h-[45vh] rounded-xl bg-black';
-    player.current = el;
-    el.ontimeupdate = () => setTime(el.currentTime);
-    el.ondurationchange = () => setDuration(Number.isFinite(el.duration) ? el.duration : 0);
-    void getFileContentUrl(token, id)
-      .then(({ url }) => {
-        if (live) el.src = url;
-      })
-      .catch(() => {
-        if (live) {
-          toast('Файл недоступен');
-          close();
-        }
-      });
+    setBlocked(false);
+    if (audio) {
+      void Promise.all([getFileMetadata(token, id), getFileContentUrl(token, id)])
+        .then(([file, { url }]) => {
+          if (live)
+            loadGroupTrack({
+              id,
+              src: url,
+              name: file.filename,
+              cover: file.cover_url,
+              directoryId: Directory,
+              collection: view?.Folder,
+            });
+        })
+        .catch(() => {
+          if (live) {
+            toast('Файл недоступен');
+            close();
+          }
+        });
+    }
     return () => {
       live = false;
+      player.current?.pause();
       player.current = null;
-      el.remove();
-      el.pause();
-      el.removeAttribute('src');
-      el.load();
     };
-  }, [id, token, audio]);
-  const holder = useRef<HTMLDivElement>(null);
+  }, [id, token, audio, Directory, returnToFile, view?.Folder]);
   useEffect(() => {
-    const el = player.current;
-    if (!el) return;
-    el.volume = volume;
-    if (holder.current && el.parentElement !== holder.current) holder.current.appendChild(el);
-  }, [id, mini, volume, token, audio]);
-  useEffect(() => {
-    const el = player.current;
-    if (!el || !room || !id) return;
+    if (!activeRoom || !id) return;
+    let pending = false;
     const sync = () => {
+      const el = audio
+        ? useAudioPlayback.getState().track?.id === id
+          ? document.querySelector<HTMLAudioElement>('audio[data-personal-audio]')
+          : null
+        : document.querySelector<HTMLVideoElement>('video[data-file="' + id + '"]');
+      if (!el) return;
+      player.current = el;
       if (!el.readyState) return;
-      const target = positionAt(room, Date.now() + offset.current);
-      if (el.duration && target >= el.duration) {
-        if (host && !busy && room.Playing) {
-          const list = view!.Files.filter((f) => f.Audio === room.Audio);
-          const next = list[list.findIndex((f) => f.ID === id) + 1];
-          void send('playback', {
-            Revision: room.Revision,
-            File: next?.ID ?? id,
-            Playing: !!next,
-            Position: 0,
-          });
+      const target = positionAt(activeRoom, Date.now() + offset.current);
+      if (el.duration && target >= el.duration && activeRoom.Playing) {
+        if (host && !busy) {
+          const next = queue[queue.findIndex((f) => f.id === id) + 1];
+          useSessionPlayer.getState().current?.play(!!next, 0, next?.id ?? id);
         }
         return;
       }
-      if (Math.abs(el.currentTime - target) > (room.Playing ? 0.65 : 0.1)) el.currentTime = target;
-      if (!room.Playing) el.pause();
-      else if (el.paused && !blocked) void el.play().catch(() => setBlocked(true));
+      if (Math.abs(el.currentTime - target) > (activeRoom.Playing ? 0.65 : 0.1))
+        el.currentTime = target;
+      if (!activeRoom.Playing) el.pause();
+      else if (el.paused && !blocked && !pending) {
+        pending = true;
+        void el
+          .play()
+          .catch((e) => {
+            if (player.current === el && e.name === 'NotAllowedError') setBlocked(true);
+          })
+          .finally(() => {
+            pending = false;
+          });
+      }
     };
     sync();
-    const timer = window.setInterval(sync, 500);
+    const timer = window.setInterval(sync, 350);
     return () => window.clearInterval(timer);
-  }, [room, id, host, view, send, busy, blocked, token]);
+  }, [activeRoom, id, audio, host, busy, queue, blocked]);
   const clip = view?.Files.find((f) => f.ID === (room?.File || File));
   const candidates =
     view?.Members.filter(
@@ -360,27 +474,36 @@ function Session({ selection, user }: { selection: Selection; user: string }) {
   const stamp = (seconds: number) =>
     Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
   const label = clip?.Audio ? 'Слушать вместе' : 'Смотреть вместе';
-  const command = (Playing: boolean, Position: number, File = id) =>
-    void send('playback', { Playing, Position, File, Revision: room?.Revision });
   const leave = () => {
     if (joined.current) panel.setState({ mini: true });
     else close();
   };
-  if (mini && room)
+  const inPlayer =
+    window.location.pathname === '/files/' + id ||
+    (audio && window.location.pathname === '/player');
+  if (selection.Room && !view) return null;
+  if (mini && room) {
+    if (
+      (id && inPlayer) ||
+      (audio && id) ||
+      document.querySelector('[data-mini-video] video[data-file="' + id + '"]')
+    )
+      return null;
     return (
       <Button
         className="fixed bottom-24 right-4 z-40 flex items-center gap-2 shadow-lg"
-        onClick={() => panel.setState({ mini: false })}
+        onClick={returnToFile}
       >
         <Users size={18} />
-        Сеанс · {Object.keys(room.Joined).length}
+        Вернуться к сеансу · {Object.keys(room.Joined).length}
       </Button>
     );
+  }
   return (
     <Modal
       native
       isOpen
-      title={room ? 'Совместный сеанс' : label}
+      title={room ? 'Участники сеанса' : label}
       onClose={leave}
       maxWidth="lg"
       className="max-sm:mb-0 max-sm:w-full max-sm:rounded-b-none"
@@ -400,69 +523,31 @@ function Session({ selection, user }: { selection: Selection; user: string }) {
               <>
                 {room ? (
                   <>
-                    <div ref={holder} />
-                    {blocked && (
-                      <Button
-                        onClick={() => {
-                          void player.current
-                            ?.play()
-                            .then(() => setBlocked(false))
-                            .catch(() => toast('Нажмите ещё раз для запуска'));
-                        }}
+                    {control && queue.length > 0 && (
+                      <select
+                        aria-label="Очередь сеанса"
+                        className="w-full rounded-theme border border-theme bg-theme-secondary p-2"
+                        value={id || ''}
+                        disabled={busy}
+                        onChange={(event) =>
+                          void send('playback', {
+                            Playing: true,
+                            Position: 0,
+                            File: event.target.value,
+                            Revision: room.Revision,
+                          })
+                        }
                       >
-                        Включить воспроизведение
-                      </Button>
-                    )}
-                    <div className="flex items-center gap-3">
-                      <Button
-                        size="sm"
-                        disabled={!control || busy || !id}
-                        onClick={() => command(!room.Playing, time)}
-                      >
-                        {room.Playing ? 'Пауза' : 'Играть'}
-                      </Button>
-                      <input
-                        className="min-w-0 flex-1 accent-brand"
-                        aria-label="Позиция"
-                        aria-valuetext={stamp(time)}
-                        type="range"
-                        min={0}
-                        max={duration}
-                        value={Math.min(time, duration)}
-                        disabled={!control || busy}
-                        onChange={(e) => command(room.Playing, +e.target.value)}
-                      />
-                    </div>
-                    <p className="text-xs tabular-nums text-theme-secondary">
-                      {stamp(time)} / {stamp(duration)}
-                    </p>
-                    <label className="flex gap-2">
-                      Громкость
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step=".01"
-                        value={volume}
-                        onChange={(e) => setVolume(+e.target.value)}
-                      />
-                    </label>
-                    <select
-                      aria-label="Очередь"
-                      className="w-full rounded-theme border border-theme bg-theme-secondary p-2"
-                      disabled={!control || busy}
-                      value={id || ''}
-                      onChange={(e) => command(true, 0, e.target.value)}
-                    >
-                      <option disabled value="">
-                        Выберите файл
-                      </option>
-                      {view.Files.filter((f) => f.Audio === room.Audio).map((f) => (
-                        <option key={f.ID} value={f.ID}>
-                          {f.Name}
+                        <option disabled value="">
+                          Выберите файл
                         </option>
-                      ))}
-                    </select>
+                        {queue.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.filename}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <p className="break-words text-theme-secondary">
                       {view.Members.filter((p) => room.Joined[p.ID])
                         .map((p) => p.Name + (room.Host === p.ID ? ' (ведущий)' : ''))
@@ -563,8 +648,14 @@ function Session({ selection, user }: { selection: Selection; user: string }) {
                 )}
                 {room && (
                   <div className="flex justify-between">
-                    <Button variant="secondary" onClick={leave}>
-                      Свернуть
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        leave();
+                        returnToFile();
+                      }}
+                    >
+                      К плееру
                     </Button>
                     <Button
                       disabled={busy}

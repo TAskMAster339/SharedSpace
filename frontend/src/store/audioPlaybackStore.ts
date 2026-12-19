@@ -1,3 +1,4 @@
+import { audioSession } from './sessionPlayer';
 import { create } from 'zustand';
 import { ApiError } from '../api/client';
 import { getDirectoryContents } from '../api/directories';
@@ -60,6 +61,29 @@ export const useAudioPlayback = create<PlaybackState>(() => ({
 }));
 
 let player: HTMLAudioElement | null = null;
+let suspended = false;
+export function suspendQueue() {
+  const user = useAuthStore.getState().user?.id;
+  suspended = true;
+  clearAudio();
+  if (player) player.loop = false;
+  return () => {
+    clearAudio();
+    suspended = false;
+    if (player) player.loop = useAudioPlayback.getState().repeat === 'track';
+    if (user === useAuthStore.getState().user?.id)
+      window.dispatchEvent(new Event('directory-sync'));
+  };
+}
+export function loadGroupTrack(track: PlaybackTrack) {
+  if (!suspended || !player) return;
+  player.pause();
+  player.loop = false;
+  invalidateTransition();
+  useAudioPlayback.setState({ track, position: 0, duration: 0, playing: false });
+  player.src = track.src;
+}
+
 let revision = 0;
 let shuffleOrder: string[] = [];
 const mobilePlayback =
@@ -120,6 +144,8 @@ function reportPlaybackError() {
 }
 
 export function resumeTrack() {
+  const shared = audioSession();
+  if (shared) return shared.blocked ? shared.unlock() : shared.play(true);
   if (!player || !useAudioPlayback.getState().track) return;
   intentToPlay = true;
   const request = revision;
@@ -145,6 +171,10 @@ export function resumeTrack() {
 }
 
 export function playTrack(track: PlaybackTrack, preserveOrder = false, autoplay = true) {
+  if (suspended) {
+    audioSession()?.participants();
+    return;
+  }
   if (!preserveOrder) shuffleOrder = [];
   if (!player) return;
   const current = useAudioPlayback.getState();
@@ -168,6 +198,17 @@ export function playTrack(track: PlaybackTrack, preserveOrder = false, autoplay 
 }
 
 export function toggleTrack(track?: PlaybackTrack) {
+  const shared = audioSession();
+  if (shared) {
+    if (track && track.id !== shared.file) {
+      if (shared.queue.some((f) => f.id === track.id)) shared.play(true, 0, track.id);
+      else shared.participants();
+      return;
+    }
+    if (shared.blocked) return shared.unlock();
+    return shared.play(!shared.playing);
+  }
+
   if (!player) return;
   const active = useAudioPlayback.getState().track;
   if (track && (track.id !== active?.id || track.publicPath !== active.publicPath)) {
@@ -182,12 +223,21 @@ export function toggleTrack(track?: PlaybackTrack) {
 }
 
 export function pauseTrack() {
+  const shared = audioSession();
+  if (shared) return shared.play(false);
   intentToPlay = false;
   invalidateTransition();
   player?.pause();
 }
 
 export function stopTrack() {
+  if (suspended) {
+    audioSession()?.participants();
+    return;
+  }
+  clearAudio();
+}
+function clearAudio() {
   invalidateTransition();
   intentToPlay = false;
   recoveryAttempts = 0;
@@ -207,6 +257,8 @@ export function stopTrack() {
 }
 
 export function seekTrack(position: number) {
+  const shared = audioSession();
+  if (shared) return shared.play(shared.playing, position);
   if (player) player.currentTime = position;
   useAudioPlayback.setState({ position });
 }
@@ -299,6 +351,7 @@ export function trackPlaying() {
 }
 
 export function prepareNextTrack() {
+  if (suspended) return;
   window.clearTimeout(preparationTimer);
   const { track, repeat } = useAudioPlayback.getState();
   if (!track || repeat === 'track' || pendingNext?.revision === revision) return;
@@ -312,6 +365,10 @@ export function prepareNextTrack() {
 }
 
 export async function advanceTrack(direction: -1 | 1, finished = false) {
+  if (suspended) {
+    if (!finished) audioSession()?.step(direction);
+    return;
+  }
   const { track, loadingNext } = useAudioPlayback.getState();
   if (!track || loadingNext || (finished && !intentToPlay)) return;
   window.clearTimeout(preparationTimer);
@@ -546,6 +603,7 @@ export function rememberAudio(user: string) {
   let closed = false;
   let last = '';
   const save = () => {
+    if (suspended) return;
     const { track, position } = useAudioPlayback.getState();
     if (!track || track.publicPath || useAuthStore.getState().user?.id !== user) return;
     const value = JSON.stringify({
@@ -564,6 +622,7 @@ export function rememberAudio(user: string) {
     }
   };
   const unsubscribe = useAudioPlayback.subscribe((next, prev) => {
+    if (suspended) return;
     if (
       prev.track &&
       !prev.track.publicPath &&
@@ -583,9 +642,10 @@ export function rememberAudio(user: string) {
   async function sync(initial = false) {
     const current = useAudioPlayback.getState().track;
     const token = useAuthStore.getState().accessToken;
-    if (!token || current?.publicPath || (!current && !initial)) return;
+    if (suspended || !token || current?.publicPath || (!current && !initial)) return;
     const request = ++seq;
     const active = () =>
+      !suspended &&
       !closed &&
       request === seq &&
       current === useAudioPlayback.getState().track &&

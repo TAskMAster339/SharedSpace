@@ -6,6 +6,7 @@ import { useToastStore } from '../../hooks/useToast';
 export type { ToastVariant };
 
 export interface ToastItem {
+  sessionId?: string;
   id: string;
   title?: string;
   message: string;

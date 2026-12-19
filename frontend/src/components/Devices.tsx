@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MonitorSmartphone } from 'lucide-react';
+import { useDeviceDialog } from './DeviceButton';
+import { useSessionPlayer } from '../store/sessionPlayer';
 import { create } from 'zustand';
 import { media, deviceID } from '../api/media';
 import { useAuthStore } from '../store/authStore';
@@ -83,7 +84,7 @@ export function DeviceEngine() {
     };
     async function execute(d: Device) {
       const token = useAuthStore.getState().accessToken;
-      if (!token || !own()) throw Error();
+      if (!token || !own() || useSessionPlayer.getState().current) throw Error();
       if (d.Command === 'prepare' || d.Command === 'start') {
         const [file, { url }] = await Promise.all([
           getFileMetadata(token, d.File),
@@ -246,11 +247,12 @@ export function DeviceEngine() {
       document.removeEventListener('play', started, true);
     };
   }, [user]);
-  return null;
+  return user ? <Devices key={user} /> : null;
 }
-export function Devices() {
+function Devices() {
   const list = store((s) => s.list);
-  const [open, setOpen] = useState(false);
+  const open = useDeviceDialog((s) => s.open);
+  const shared = useSessionPlayer((s) => !!s.current);
   const [target, select] = useState('');
   const [busy, setBusy] = useState(false);
   const selected = list.find((d) => d.Device === target);
@@ -302,19 +304,12 @@ export function Devices() {
   }
   return (
     <>
-      <button
-        type="button"
-        className="rounded-theme p-2 text-theme-secondary hover:bg-theme-hover"
-        aria-label="Устройства воспроизведения"
+      <Modal
+        native
+        isOpen={open}
+        onClose={() => useDeviceDialog.setState({ open: false })}
         title="Устройства воспроизведения"
-        onClick={() => {
-          setOpen(true);
-          window.dispatchEvent(new Event('media-sync'));
-        }}
       >
-        <MonitorSmartphone size={19} />
-      </button>
-      <Modal native isOpen={open} onClose={() => setOpen(false)} title="Устройства воспроизведения">
         <div className="space-y-3 text-sm text-theme-primary">
           {open &&
             list.map((d) => (
@@ -381,7 +376,10 @@ export function Devices() {
                   Перейти к секунде
                 </Button>
               </div>
-              <Button disabled={!snapshot().File || busy} onClick={() => void run('transfer')}>
+              <Button
+                disabled={shared || !snapshot().File || busy}
+                onClick={() => void run('transfer')}
+              >
                 Передать воспроизведение сюда
               </Button>
             </fieldset>

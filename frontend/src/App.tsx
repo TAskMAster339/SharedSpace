@@ -5,7 +5,7 @@ import { useTheme } from './hooks/useTheme';
 import { VideoDock } from './components/VideoDock';
 import React, { lazy, Suspense, useEffect } from 'react';
 import SearchPage from './pages/SearchPage';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { useNavigate, BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 import { startUploadManager, stopUploadManager } from './services/uploadManager';
 import { AudioEngine } from './components/AudioEngine';
@@ -43,6 +43,10 @@ import './styles.css';
 
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
 
+function SessionController() {
+  const navigate = useNavigate();
+  return <Together navigate={navigate} />;
+}
 const App: React.FC = () => {
   useTheme();
   const started = React.useRef(false);
@@ -81,7 +85,7 @@ const App: React.FC = () => {
   return (
     <Router>
       <AudioEngine />
-      <Together />
+      <SessionController />
       <DeviceEngine />
       <VideoDock />
       <Routes>
