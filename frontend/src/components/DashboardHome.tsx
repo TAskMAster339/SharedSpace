@@ -1,15 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Check,
-  Circle,
-  Upload,
-  Music2,
-  Users,
-  ArrowRight,
-  FolderPlus,
-  UserPlus,
-} from 'lucide-react';
+import { Check, Circle, Upload, Users, ArrowRight, FolderPlus } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { overview, Overview, recentlyOpened } from '../api/dashboard';
 import { resolveFileIconType, FILE_TYPE_LABELS } from '../utils/fileType';
@@ -17,7 +8,7 @@ import { formatFileSize } from '../utils/format';
 import { FileMetadata } from '../api/files';
 import { getStorageUsage, StorageUsage } from '../api/users';
 import { useAuth } from '../hooks/useAuth';
-import { useAudioPlayback } from '../store/audioPlaybackStore';
+import { DashboardMusic } from './DashboardMusic';
 import { useSessionPlayer } from '../store/sessionPlayer';
 import { useUploadStore } from '../store/uploadStore';
 import { useDragDropStore } from '../store/dragDropStore';
@@ -35,15 +26,15 @@ type Props = {
   root: string;
   refresh: () => void;
   share?: () => void;
-  invite?: () => void;
+
   revision: number;
 };
 const rowBase =
-  'flex min-h-14 w-full rounded-theme px-2 py-2 text-left text-sm hover:bg-theme-hover focus-visible:outline-brand motion-safe:transition-colors';
+  'flex min-h-12 w-full rounded-theme px-2 py-2 text-left text-sm hover:bg-theme-hover focus-visible:outline-brand motion-safe:transition-colors';
 const row = rowBase + ' items-center gap-3';
 const tile = 'grid size-10 shrink-0 place-items-center rounded-theme bg-brand-light text-brand';
 
-export function DashboardHome({ token, root, refresh, share, invite, revision }: Props) {
+export function DashboardHome({ token, root, refresh, share, revision }: Props) {
   const { user, firstName } = useAuth();
   const input = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<Overview>();
@@ -53,7 +44,7 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
   const [failed, setFailed] = useState(false);
   const [storageFailed, setStorageFailed] = useState(false);
   const [retry, again] = useState(0);
-  const track = useAudioPlayback((s) => s.track);
+
   const joined = useSessionPlayer((s) => s.joinedRoom);
   const rootId = storage?.root_id || (root === 'personal' ? '' : root);
   const uid = user?.id || '';
@@ -185,7 +176,7 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
     !data.videos.length &&
     !data.activity.length &&
     !opened.length;
-  const music = track && !track.publicPath ? track : null;
+
   const videos = data?.videos ?? [];
   const sessions = data?.sessions ?? [];
   const create = (
@@ -232,9 +223,10 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
           Не удалось обновить сводку. Повторить
         </button>
       )}
+      <DashboardMusic token={token} revision={revision} />
       <Invitations onAccepted={refresh} />
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]">
-        <div className="contents lg:block lg:min-w-0 lg:space-y-5">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]">
+        <div className="contents lg:block lg:min-w-0 lg:space-y-4">
           {empty && (
             <section className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
               <Upload size={34} className="text-brand" />
@@ -250,7 +242,7 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
             completed < 4 &&
             (empty ||
               (data.hasFiles && !data.hasFolder && !data.hasLink && data.activity.length < 4)) && (
-              <Card>
+              <Card className="p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <CardTitle>Начало работы</CardTitle>
                   <span className="text-sm text-theme-secondary">{completed} из 4</span>
@@ -279,24 +271,10 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
                 ))}
               </Card>
             )}
-          {!!(videos.length || music) && (
-            <Card>
+          {!!videos.length && (
+            <Card className="p-4">
               <CardTitle>Продолжить</CardTitle>
               <div className="mt-2">
-                {music && (
-                  <Link className={row} to="/player">
-                    <span className={tile}>
-                      <Music2 size={20} />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      {music.name}
-                      <span className="block truncate text-xs text-theme-secondary">
-                        {music.collection || 'Музыка'}
-                      </span>
-                    </span>
-                    <ArrowRight size={17} />
-                  </Link>
-                )}
                 {videos.map((v) => (
                   <Link className={row} key={v.id} to={'/files/' + v.id}>
                     <span className="relative block h-12 w-16 sm:w-20 shrink-0 overflow-hidden rounded-theme bg-theme-tertiary">
@@ -315,7 +293,7 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
             </Card>
           )}
           {!!sessions.length && (
-            <Card>
+            <Card className="p-4">
               <CardTitle>Сейчас вместе</CardTitle>
               {sessions.map((s) => (
                 <div key={s.room} className="mt-3 flex flex-wrap items-center gap-2">
@@ -339,7 +317,7 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
             </Card>
           )}
           {data && !empty && (
-            <Card>
+            <Card className="p-4">
               <CardTitle>Недавние файлы</CardTitle>
               {opened.length ? (
                 <ul className="mt-2">
@@ -373,11 +351,11 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
             </Card>
           )}
           {!!activity.length && (
-            <Card className="order-1">
+            <Card className="order-1 p-4">
               <CardTitle>Недавняя активность</CardTitle>
               <div className="mt-2 divide-y divide-[var(--border)]">
                 {activity.map((item) => (
-                  <div key={item.path + item.created + item.kind} className="py-1">
+                  <div key={item.path + item.created + item.kind} className="py-0.5">
                     <Link
                       className={
                         rowBase + ' flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3'
@@ -408,36 +386,17 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
             </Card>
           )}
         </div>
-        <div className="contents lg:block lg:min-w-0 lg:space-y-5">
+        <div className="contents lg:block lg:min-w-0 lg:space-y-4">
           {data && (data.hasFiles || data.activity.length > 0) && (
             <Roulette token={token} root={rootId} />
           )}
-          <div className="order-2 min-w-0 space-y-5">
+          <div className="order-2 min-w-0 space-y-4">
             {storage && <StorageChart usage={storage} />}
             {storageFailed && (
               <button className="text-sm text-brand" onClick={() => again((n) => n + 1)}>
                 Не удалось получить статистику. Повторить
               </button>
             )}
-            <Card>
-              <CardTitle>Совместная работа</CardTitle>
-              <div className="mt-2 flex flex-wrap items-center gap-x-5">
-                {create}
-                {invite ? (
-                  <button
-                    className="inline-flex min-h-10 items-center gap-2 text-sm text-brand hover:underline"
-                    onClick={invite}
-                  >
-                    <UserPlus size={17} />
-                    Пригласить друзей
-                  </button>
-                ) : (
-                  <Link className="text-sm text-theme-secondary hover:text-brand" to="/directories">
-                    Общие папки →
-                  </Link>
-                )}
-              </div>
-            </Card>
           </div>
         </div>
       </div>

@@ -53,7 +53,10 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
   const isOnLandingPage = location.pathname === '/';
   const audioTrack = useAudioPlayback((state) => state.track);
   const group = useFileSession(audioTrack?.id);
+  const dashboardPlayer =
+    location.pathname === '/dashboard' && !!audioTrack && !audioTrack.publicPath && !group;
   const showMobileMiniPlayer =
+    !dashboardPlayer &&
     !!audioTrack &&
     !(group && location.pathname === '/files/' + audioTrack.id) &&
     (isAuthenticated || !!audioTrack.publicPath);
@@ -109,7 +112,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
         </div>
       </div>
 
-      {!workspace && (!group || showMobileMiniPlayer) && (
+      {!workspace && !dashboardPlayer && (!group || showMobileMiniPlayer) && (
         <MobileAudioMiniPlayer hasBottomNav={isAuthenticated} />
       )}
       {isAuthenticated && !workspace && <MobileBottomNav />}

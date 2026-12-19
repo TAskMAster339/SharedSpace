@@ -31,9 +31,15 @@ jest.mock('../hooks/useAuth', () => ({
 }));
 const base = { hasFiles: false, activity: [], sessions: [], videos: [] };
 beforeEach(() => {
+  window.matchMedia = jest.fn().mockReturnValue({
+    matches: false,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  });
   (apiRequest as jest.Mock).mockResolvedValue({ items: [] });
   (recentlyOpened as jest.Mock).mockResolvedValue([]);
   (overview as jest.Mock).mockResolvedValue(base);
+  (discover as jest.Mock).mockResolvedValue(null);
   (getStorageUsage as jest.Mock).mockResolvedValue({
     folders: [],
     used_bytes: 0,
@@ -82,15 +88,12 @@ test('roulette keeps the result private until opened and excludes it on the next
     })
     .mockResolvedValueOnce(null);
   show();
-  fireEvent.change(await screen.findByLabelText('Тип случайного файла'), {
-    target: { value: 'audio' },
-  });
-  fireEvent.click(screen.getByText('Крутить рулетку'));
   expect(await screen.findByText('Открыть', {}, { timeout: 2000 })).toHaveAttribute(
     'href',
     '/files/a',
   );
-  fireEvent.click(screen.getByText('Ещё раз'));
+  expect(discover).toHaveBeenLastCalledWith('t', '', '', expect.any(AbortSignal));
+  fireEvent.change(screen.getByLabelText('Тип случайного файла'), { target: { value: 'audio' } });
   expect(discover).toHaveBeenLastCalledWith('t', 'audio', 'a', expect.any(AbortSignal));
   await screen.findByText('Нет файлов этого типа', {}, { timeout: 2000 });
 });
@@ -124,7 +127,21 @@ test('shared-only accounts can spin and only actual opens appear in recents', as
     { id: 'two', filename: 'opened.pdf', mime_type: 'application/pdf', extension: 'pdf', size: 10 },
   ]);
   show();
-  expect(await screen.findByText('Крутить рулетку')).toBeVisible();
+  expect(await screen.findByText('Случайный файл')).toBeVisible();
   expect(screen.getByRole('list')).toHaveTextContent('opened.pdf');
   expect(screen.getByRole('list')).not.toHaveTextContent('uploaded.mp3');
+});
+
+test('roulette retries a failed automatic selection and excludes the last winner', async () => {
+  (overview as jest.Mock).mockResolvedValue({ ...base, hasFiles: true });
+  (discover as jest.Mock)
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce({ id: 'b', name: 'pic.png', mime: 'image/png', size: 1 })
+    .mockResolvedValueOnce(null);
+  show();
+  fireEvent.click(await screen.findByText('Повторить'));
+  expect(await screen.findByText('Открыть')).toHaveAttribute('href', '/files/b');
+  fireEvent.click(screen.getByText('Ещё раз'));
+  expect(discover).toHaveBeenLastCalledWith('t', '', 'b', expect.any(AbortSignal));
+  await screen.findByText('Нет файлов этого типа');
 });

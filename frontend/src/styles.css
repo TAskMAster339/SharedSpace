@@ -1219,15 +1219,19 @@ dialog.session-sheet.session-audio {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .discovery-spin {
-    animation: discovery-roll 720ms cubic-bezier(0.15, 0.7, 0.25, 1) infinite;
+  .discovery-winner {
+    animation: discovery-lock 340ms ease-out;
   }
-  @keyframes discovery-roll {
-    from {
-      transform: translateX(120px);
+  @keyframes discovery-lock {
+    0% {
+      transform: scale(0.92);
     }
-    to {
-      transform: translateX(-120px);
+    55% {
+      transform: scale(1.09);
+      box-shadow: 0 0 20px color-mix(in srgb, var(--brand) 40%, transparent);
+    }
+    100% {
+      transform: scale(1);
     }
   }
 }

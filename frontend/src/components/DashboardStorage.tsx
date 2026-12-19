@@ -1,10 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Dices, FolderOpen, Music2, Film, Image, FileText, ArrowRight } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Dices, FolderOpen, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { StorageUsage } from '../api/users';
 import { discover, Discovery } from '../api/dashboard';
 import { Card, CardTitle } from './ui/Card';
 import { Button } from './ui/Button';
+import { MantineProvider, RingProgress } from '@mantine/core';
+import '@mantine/core/styles/RingProgress.css';
+import { FileIcon } from './ui/FileIcon';
 import { FilePreview } from './ui/FilePreview';
 import { formatFileSize } from '../utils/format';
 import { resolveFileIconType } from '../utils/fileType';
@@ -26,36 +29,47 @@ export function StorageChart({ usage: u }: { usage: StorageUsage }) {
   const rest = used - parts.reduce((a, p) => a + p[1], 0);
   if (rest > 0) parts.push(['Другие файлы', rest, 'bg-slate-400', '/settings']);
   const total = Math.max(quota, used, 1);
+  const colors = ['var(--brand)', '#14b8a6', '#f59e0b', '#94a3b8'];
+  const percent = used > 0 && used < quota / 100 ? '<1' : Math.round((100 * used) / total);
   return (
-    <Card className="min-w-0">
+    <Card className="min-w-0 p-4">
       <CardTitle>Ваше хранилище</CardTitle>
-      <div className="mb-3 mt-4 flex flex-wrap items-baseline justify-between gap-1">
-        <div>
-          <strong className="text-xl tabular-nums">{formatFileSize(used)}</strong>{' '}
+      <div className="mt-3 flex items-center gap-3 [--mantine-scale:1]">
+        <MantineProvider
+          withCssVariables={false}
+          withGlobalClasses={false}
+          getRootElement={() => undefined}
+        >
+          <RingProgress
+            size={96}
+            roundCaps={used > 0 && used < total / 100}
+            thickness={9}
+            rootColor="var(--border)"
+            sections={parts
+              .map(([, value], i) => ({
+                value: (100 * value) / total,
+                color: colors[i],
+              }))
+              .filter((section) => section.value > 0)}
+            label={
+              <div className="text-center text-lg font-semibold tabular-nums">
+                {quota > 0 ? percent + '%' : '—'}
+              </div>
+            }
+          />
+        </MantineProvider>
+        <div className="min-w-0">
+          <strong className="block text-lg tabular-nums">{formatFileSize(used)}</strong>
           <span className="text-sm text-theme-secondary">
             {quota > 0 ? 'из ' + formatFileSize(quota) : 'использовано'}
           </span>
+          {quota > 0 && (
+            <p className="mt-1 text-xs text-theme-secondary">
+              {used >= quota ? 'Свободного места нет' : 'Свободно ' + formatFileSize(quota - used)}
+            </p>
+          )}
         </div>
-        {quota > 0 && (
-          <span className="text-sm font-medium">
-            {used > 0 && used < quota / 100 ? '<1' : Math.round((100 * used) / quota)}%
-          </span>
-        )}
       </div>
-      <div aria-hidden className="flex h-3 overflow-hidden rounded-full bg-theme-tertiary">
-        {parts.map(([name, value, color]) => (
-          <span
-            key={name}
-            className={color}
-            style={{ width: (100 * value) / total + '%', minWidth: value > 0 ? 2 : 0 }}
-          />
-        ))}
-      </div>
-      {quota > 0 && (
-        <p className="mt-2 text-xs text-theme-secondary">
-          {used >= quota ? 'Свободного места нет' : 'Свободно ' + formatFileSize(quota - used)}
-        </p>
-      )}
       <div className="mt-3">
         {parts.map(([name, value, color, path]) => (
           <Link
@@ -107,51 +121,74 @@ const filters = [
   ['audio', 'Музыка'],
   ['document', 'Документы'],
 ];
+const tiles = ['audio', 'pdf', 'video', 'img', 'xlsx', 'archive', 'code', 'text', 'presentation'];
+const winner = 36;
+const step = 60;
+const finish = -(winner + 0.5) * step;
+
 export function Roulette({ token, root }: { token: string; root: string }) {
   const [type, setType] = useState('');
+  const [round, setRound] = useState(0);
   const [file, setFile] = useState<Discovery>();
-  const [state, setState] = useState<'ready' | 'busy' | 'empty' | 'error'>('ready');
+  const [state, setState] = useState<'loading' | 'rolling' | 'ready' | 'empty' | 'error'>(
+    'loading',
+  );
   const last = useRef('');
-  const request = useRef<AbortController>();
-  useEffect(() => () => request.current?.abort(), []);
-  const spin = async () => {
-    const controller = new AbortController();
-    request.current = controller;
-    setState('busy');
+  const strip = useRef<HTMLDivElement>(null);
+  const busy = state === 'loading' || state === 'rolling';
+  useEffect(() => {
+    const c = new AbortController();
+    setState('loading');
     setFile(undefined);
-    try {
-      const [chosen] = await Promise.all([
-        discover(token, type, last.current, controller.signal),
-        new Promise((resolve) =>
-          window.setTimeout(
-            resolve,
-            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 720,
-          ),
-        ),
-      ]);
-      if (controller.signal.aborted) return;
-      if (chosen) {
-        last.current = chosen.id;
-        setFile(chosen);
-      }
-      setState(chosen ? 'ready' : 'empty');
-    } catch {
-      if (!controller.signal.aborted) setState('error');
+    discover(token, type, last.current, c.signal)
+      .then((result) => {
+        if (c.signal.aborted) return;
+        if (!result) {
+          setState('empty');
+          return;
+        }
+        last.current = result.id;
+        setFile(result);
+        setState('rolling');
+      })
+      .catch(() => {
+        if (!c.signal.aborted) setState('error');
+      });
+    return () => c.abort();
+  }, [token, type, round]);
+  useLayoutEffect(() => {
+    if (state !== 'rolling') return;
+    if (
+      !strip.current?.animate ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setState('ready');
+      return;
     }
-  };
+    const animation = strip.current.animate(
+      [
+        { transform: 'translateX(' + (round ? -510 : -1350) + 'px)' },
+        { transform: 'translateX(' + finish + 'px)' },
+      ],
+      { duration: round ? 3000 : 1350, easing: 'cubic-bezier(.12,.55,.18,1)' },
+    );
+    animation.onfinish = () => setState('ready');
+    return () => animation.cancel();
+  }, [state, round]);
+  const result = state === 'ready' ? file : undefined;
+  const icon = file && resolveFileIconType(file.mime, file.name.split('.').pop() || '');
   return (
-    <Card className="min-w-0">
+    <Card className="min-w-0 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle>Случайный файл</CardTitle>
         <select
           aria-label="Тип случайного файла"
           className="min-h-9 max-w-full rounded-theme border border-theme bg-theme-secondary px-2 text-sm"
-          disabled={state === 'busy'}
+          disabled={busy}
           value={type}
           onChange={(e) => {
             setType(e.target.value);
-            setFile(undefined);
-            setState('ready');
+            setRound((n) => n + 1);
           }}
         >
           {filters.map(([v, label]) => (
@@ -162,90 +199,101 @@ export function Roulette({ token, root }: { token: string; root: string }) {
         </select>
       </div>
       <div
-        className="my-4 flex min-h-36 flex-col items-center justify-center overflow-hidden rounded-theme bg-theme-tertiary px-3 py-4 text-center"
+        className="relative my-3 h-20 overflow-hidden rounded-theme bg-theme-tertiary"
+        aria-hidden
+      >
+        <div className="absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)]">
+          <div
+            ref={strip}
+            className="absolute left-1/2 top-0 flex h-full w-max items-center"
+            style={{ transform: 'translateX(' + finish + 'px)' }}
+          >
+            {Array.from({ length: winner + 13 }, (_, i) => {
+              const selected = i === winner && icon;
+              const kind = selected || tiles[(i * 5 + round * 2) % tiles.length];
+              return (
+                <div key={i} style={{ width: step }} className="grid place-items-center">
+                  <span
+                    className={
+                      'grid size-12 place-items-center overflow-hidden rounded-theme border border-theme ' +
+                      (selected && result
+                        ? 'discovery-winner bg-brand-light'
+                        : 'bg-theme-secondary')
+                    }
+                  >
+                    {selected && result ? (
+                      <FilePreview key={result.id} fileId={result.id} type={kind} size={30} />
+                    ) : (
+                      <FileIcon
+                        type={kind}
+                        size={25}
+                        className={
+                          ['text-brand', 'text-teal-500', 'text-violet-500', 'text-amber-500'][
+                            i % 4
+                          ]
+                        }
+                      />
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <span className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-theme border-2 border-brand" />
+        <span className="absolute left-1/2 top-0 -translate-x-1/2 border-x-[6px] border-t-[7px] border-transparent border-t-brand" />
+      </div>
+      <div
+        className="flex h-12 min-w-0 flex-col items-center justify-center text-sm"
         aria-live="polite"
       >
-        {file ? (
+        {result ? (
           <>
             <Link
-              className="flex w-full flex-col items-center gap-2 hover:text-brand"
-              to={'/files/' + file.id}
+              className="block w-full truncate text-center font-medium hover:text-brand"
+              title={result.name}
+              to={'/files/' + result.id}
             >
-              <span className="relative block h-20 w-32 overflow-hidden rounded-theme">
-                <FilePreview
-                  key={file.id}
-                  fileId={file.id}
-                  type={resolveFileIconType(file.mime, file.name.split('.').pop() || '')}
-                  size={46}
-                  fill
-                />
-              </span>
-              <strong className="w-full truncate text-sm" title={file.name}>
-                {file.name}
-              </strong>
+              {result.name}
             </Link>
             <Link
-              to={'/directories/' + file.directory}
+              to={'/directories/' + result.directory}
               className="mt-1 flex max-w-full items-center gap-1 text-xs text-theme-secondary hover:text-brand"
             >
               <FolderOpen size={14} className="shrink-0" />
               <span className="truncate">
-                {file.directory === root ? 'Личное хранилище' : file.folder}
-              </span>{' '}
-              · {formatFileSize(file.size)}
+                {result.directory === root ? 'Личное хранилище' : result.folder}
+              </span>
+              <span className="shrink-0">· {formatFileSize(result.size)}</span>
             </Link>
           </>
         ) : (
-          <>
-            <div className="relative flex w-full justify-center overflow-hidden py-1" aria-hidden>
-              <div className={'flex shrink-0 gap-3 ' + (state === 'busy' ? 'discovery-spin' : '')}>
-                {[Film, FileText, Image, Music2, Film, FileText, Image, Music2, Film].map(
-                  (Icon, i) => (
-                    <span
-                      key={i}
-                      className={
-                        'grid size-12 place-items-center rounded-theme ' +
-                        (i === 4
-                          ? 'bg-brand-light text-brand'
-                          : 'bg-theme-secondary text-theme-muted')
-                      }
-                    >
-                      <Icon size={23} />
-                    </span>
-                  ),
-                )}
-              </div>
-              <span className="absolute inset-y-0 w-14 rounded-theme border-2 border-brand" />
-            </div>
-            <p className="mt-3 text-sm text-theme-secondary">
-              {state === 'busy'
-                ? 'Выбираем файл…'
-                : state === 'error'
-                  ? 'Не удалось выбрать файл'
-                  : state === 'empty'
-                    ? 'Нет файлов этого типа'
-                    : 'Из личного хранилища и общих папок'}
-            </p>
-          </>
+          <span className="text-theme-secondary">
+            {busy
+              ? 'Выбираем файл…'
+              : state === 'error'
+                ? 'Не удалось выбрать файл'
+                : 'Нет файлов этого типа'}
+          </span>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {file && (
+      <div className="mt-3 flex h-11 items-stretch justify-center gap-2">
+        {result && (
           <Link
-            className="inline-flex min-h-11 items-center gap-1 rounded-theme bg-brand px-4 text-sm font-medium text-theme-on-brand hover:bg-brand-hover"
-            to={'/files/' + file.id}
+            className="inline-flex items-center gap-1 rounded-theme bg-brand px-3 text-sm font-medium text-theme-on-brand hover:bg-brand-hover"
+            to={'/files/' + result.id}
           >
             Открыть <ArrowRight size={16} />
           </Link>
         )}
         <Button
-          disabled={state === 'busy'}
-          className="inline-flex min-h-11 items-center justify-center gap-2"
-          variant={file ? 'secondary' : 'primary'}
-          onClick={() => void spin()}
+          disabled={busy}
+          variant={result ? 'secondary' : 'primary'}
+          className="inline-flex items-center justify-center gap-2 px-3"
+          onClick={() => setRound((n) => n + 1)}
         >
           <Dices size={18} />
-          {file ? 'Ещё раз' : state === 'error' ? 'Повторить' : 'Крутить рулетку'}
+          {state === 'error' ? 'Повторить' : busy ? 'Выбираем…' : 'Ещё раз'}
         </Button>
       </div>
     </Card>
