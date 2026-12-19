@@ -95,3 +95,25 @@ test('only the confirmed active room replaces join, including after a toast acti
   });
   expect(screen.getAllByText('Присоединиться')).toHaveLength(2);
 });
+test('expired sessions collapse without marking anything read or hiding active invitations', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  const items = ['', '', '/directories/d?session=active'].map((path, i) => ({
+    id: i + 1,
+    kind: 'session',
+    path,
+    title: 'Сеанс ' + i,
+    detail: 'История',
+    seen: false,
+    created: new Date().toISOString(),
+  }));
+  const api = apiRequest as jest.Mock;
+  api.mockClear().mockResolvedValue({ items, unread: 3, next: 0 });
+  render(<NotificationBell />);
+  fireEvent.click(screen.getByRole('button', { name: /Уведомления/ }));
+  fireEvent.click(await screen.findByText('Завершённые и недоступные сеансы'));
+  expect(screen.getByText('Присоединиться')).toBeTruthy();
+  expect(screen.getAllByText('История')).toHaveLength(3);
+  expect(api).toHaveBeenCalledTimes(1);
+});

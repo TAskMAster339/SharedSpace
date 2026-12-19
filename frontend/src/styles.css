@@ -1206,3 +1206,34 @@ dialog.session-sheet.session-audio {
     }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .notice-row {
+    animation: notice-appear 160ms ease-out;
+  }
+  @keyframes notice-appear {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+.notification-center .notice-new {
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
+}
+.notification-center
+  :is(
+    .notice-row,
+    summary,
+    button[aria-label='Закрыть'],
+    button[aria-label='Настройки уведомлений']
+  ):is(:hover, :focus-within) {
+  background-color: var(--bg-hover);
+}
+.notification-center :is(button, summary):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.notification-center button[aria-pressed]:hover {
+  color: var(--brand);
+}
