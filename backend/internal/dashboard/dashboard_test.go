@@ -2,8 +2,11 @@ package dashboard
 
 import (
 	"context"
+	"encoding/json"
+	"github.com/go-chi/chi/v5"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,6 +126,26 @@ func TestPersonalFilesAndOverview(t *testing.T) {
 	if _, err := h.pick(ctx, otherID, "", "", "unknown"); err == nil {
 		t.Fatal("invalid scope")
 	}
+	pin := func(uid, id, method string) error {
+		req := httptest.NewRequest(method, "/", nil)
+		route := chi.NewRouteContext()
+		route.URLParams.Add("id", id)
+		req = req.WithContext(context.WithValue(auth.SetClaims(ctx, &auth.Claims{UserID: uid}), chi.RouteCtxKey, route))
+		return h.ChangePin(httptest.NewRecorder(), req)
+	}
+	dir := overview.Sessions[0].Directory
+	if err := pin(otherID, dir, "PUT"); err != nil {
+		t.Fatal(err)
+	}
+	if err := pin(otherID, f.Directory, "PUT"); err == nil {
+		t.Fatal("pinned another user's private folder")
+	}
+	if pins, err := h.pins(ctx, otherID); err != nil || len(pins) != 1 || !pins[0].Shared {
+		t.Fatal(pins, err)
+	}
+	if pins, err := h.pins(ctx, userID); err != nil || len(pins) != 0 {
+		t.Fatal(pins, err)
+	}
 	member, err := h.overview(ctx, otherID)
 	if err != nil || len(member.Sessions) != 1 || len(member.Activity) != 1 {
 		t.Fatal(member, err)
@@ -132,6 +155,12 @@ func TestPersonalFilesAndOverview(t *testing.T) {
 	}
 	if file, err := h.pick(ctx, otherID, "", "", "accessible"); err != nil || file != nil {
 		t.Fatal(file, err)
+	}
+	if pins, err := h.pins(ctx, otherID); err != nil || len(pins) != 0 {
+		t.Fatal(pins, err)
+	}
+	if err := pin(otherID, dir, "DELETE"); err != nil {
+		t.Fatal(err)
 	}
 	revoked, err := h.overview(ctx, otherID)
 	if err != nil || len(revoked.Sessions)+len(revoked.Activity) != 0 {
@@ -151,6 +180,26 @@ func TestPersonalFilesAndOverview(t *testing.T) {
 		t.Fatal(w.Code, err)
 	}
 
+	if _, err = pool.Exec(ctx, `UPDATE files SET created_at='2024-02-28 22:30:00+00' WHERE object_key IN ('usage/root','usage/a','usage/nested','usage/trash','usage/shared')`); err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2028, 2, 29, 12, 0, 0, 0, time.UTC)
+	if items, err := h.memories(ctx, userID, "Europe/Moscow", day); err != nil || len(items) != 1 || items[0].Name != "root" {
+		t.Fatal(items, err)
+	}
+	if items, err := h.memories(ctx, userID, "UTC", day); err != nil || len(items) != 0 {
+		t.Fatal(items, err)
+	}
+	layout := `{"left":["music","storage","recent","pins"],"right":["sessions","activity","memories","roulette","videos"],"hidden":["music"]}`
+	save := httptest.NewRequest("PUT", "/dashboard/layout", strings.NewReader(layout)).WithContext(req.Context())
+	if err = h.SaveLayout(httptest.NewRecorder(), save); err != nil {
+		t.Fatal(err)
+	}
+	w = httptest.NewRecorder()
+	var saved Overview
+	if err = h.Get(w, req); err != nil || json.Unmarshal(w.Body.Bytes(), &saved) != nil || saved.Layout == nil || saved.Layout.Hidden[0] != "music" {
+		t.Fatal(err, w.Body.String())
+	}
 	if _, err = pool.Exec(ctx, `INSERT INTO files(directory_id,owner_id,filename,extension,mime_type,size,object_key) SELECT md5('10')::uuid, md5('1')::uuid,'file-'||i,'txt','text/plain',1,'load/'||i FROM generate_series(1,10000) i`); err != nil {
 		t.Fatal(err)
 	}
@@ -159,4 +208,20 @@ func TestPersonalFilesAndOverview(t *testing.T) {
 		t.Fatal(sample, err)
 	}
 	t.Logf("personal draw with 10000 extra files: %v", time.Since(start))
+}
+
+func TestLayoutValidation(t *testing.T) {
+	l := Layout{Left: []string{"music", "storage", "recent", "pins"}, Right: []string{"sessions", "activity", "memories", "roulette", "videos"}, Hidden: []string{}}
+	if !l.valid() {
+		t.Fatal("valid layout")
+	}
+	l.Hidden = []string{"unknown"}
+	if l.valid() {
+		t.Fatal("unknown")
+	}
+	l.Hidden = []string{}
+	l.Left[0] = "storage"
+	if l.valid() {
+		t.Fatal("duplicate")
+	}
 }

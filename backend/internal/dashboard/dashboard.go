@@ -32,12 +32,15 @@ type Entry struct {
 	Owner    string    `json:"owner"`
 }
 type Overview struct {
-	HasFiles  bool    `json:"hasFiles"`
-	HasFolder bool    `json:"hasFolder"`
-	HasLink   bool    `json:"hasLink"`
-	Videos    []Entry `json:"videos"`
-	Sessions  []Entry `json:"sessions"`
-	Activity  []Entry `json:"activity"`
+	Layout    *Layout      `json:"layout"`
+	Pins      []Pin        `json:"pins"`
+	Memories  []FileMemory `json:"memories"`
+	HasFiles  bool         `json:"hasFiles"`
+	HasFolder bool         `json:"hasFolder"`
+	HasLink   bool         `json:"hasLink"`
+	Videos    []Entry      `json:"videos"`
+	Sessions  []Entry      `json:"sessions"`
+	Activity  []Entry      `json:"activity"`
 }
 
 const personal = `WITH RECURSIVE personal(id,name) AS (
@@ -151,6 +154,7 @@ func (h Handler) overview(ctx context.Context, uid string) (Overview, error) {
 // @Summary Сводка личного кабинета
 // @Tags dashboard
 // @Security BearerAuth
+// @Param timezone query string false "Часовой пояс IANA, по умолчанию UTC"
 // @Success 200 {object} Overview
 // @Router /api/v1/dashboard [get]
 func (h Handler) Get(w http.ResponseWriter, r *http.Request) error {
@@ -158,7 +162,27 @@ func (h Handler) Get(w http.ResponseWriter, r *http.Request) error {
 	if !ok {
 		return apperror.Forbidden("Требуется вход")
 	}
+	zone := r.URL.Query().Get("timezone")
+	if zone == "" {
+		zone = "UTC"
+	}
+	var valid bool
+	if err := h.DB.QueryRow(r.Context(), "SELECT EXISTS(SELECT FROM pg_timezone_names WHERE name=$1)", zone).Scan(&valid); err != nil {
+		return apperror.WrapInternal("Часовой пояс", err)
+	}
+	if !valid {
+		return apperror.Validation("Неверный часовой пояс")
+	}
 	o, err := h.overview(r.Context(), c.UserID)
+	if err == nil {
+		err = h.DB.QueryRow(r.Context(), "SELECT (SELECT layout FROM dashboard_layouts WHERE account=$1)", c.UserID).Scan(&o.Layout)
+	}
+	if err == nil {
+		o.Pins, err = h.pins(r.Context(), c.UserID)
+	}
+	if err == nil {
+		o.Memories, err = h.memories(r.Context(), c.UserID, zone, time.Now())
+	}
 	if err != nil {
 		return apperror.WrapInternal("Загрузка дашборда", err)
 	}

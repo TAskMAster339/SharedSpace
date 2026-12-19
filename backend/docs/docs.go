@@ -817,11 +817,145 @@ const docTemplate = `{
                     "dashboard"
                 ],
                 "summary": "Сводка личного кабинета",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Часовой пояс IANA, по умолчанию UTC",
+                        "name": "timezone",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_dashboard.Overview"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/dashboard/layout": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dashboard"
+                ],
+                "summary": "Сохранить расположение виджетов",
+                "parameters": [
+                    {
+                        "description": "Колонки и скрытые виджеты",
+                        "name": "layout",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_dashboard.Layout"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/dashboard/pins": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "dashboard"
+                ],
+                "summary": "Закреплённые папки",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_dashboard.Pin"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/dashboard/pins/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "dashboard"
+                ],
+                "summary": "Закрепить или открепить папку",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID папки",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "dashboard"
+                ],
+                "summary": "Закрепить или открепить папку",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID папки",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
                         }
                     }
                 }
@@ -5861,6 +5995,46 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_dashboard.FileMemory": {
+            "type": "object",
+            "properties": {
+                "created": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "mime": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_dashboard.Layout": {
+            "type": "object",
+            "properties": {
+                "hidden": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "left": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "right": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "internal_dashboard.Overview": {
             "type": "object",
             "properties": {
@@ -5879,6 +6053,21 @@ const docTemplate = `{
                 "hasLink": {
                     "type": "boolean"
                 },
+                "layout": {
+                    "$ref": "#/definitions/internal_dashboard.Layout"
+                },
+                "memories": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_dashboard.FileMemory"
+                    }
+                },
+                "pins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_dashboard.Pin"
+                    }
+                },
                 "sessions": {
                     "type": "array",
                     "items": {
@@ -5890,6 +6079,20 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/internal_dashboard.Entry"
                     }
+                }
+            }
+        },
+        "internal_dashboard.Pin": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "shared": {
+                    "type": "boolean"
                 }
             }
         },

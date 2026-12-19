@@ -43,6 +43,10 @@ func (s *Service) Mount(r chi.Router) {
 	dash := dashboard.Handler{DB: s.db}
 	private := r.With(middleware.JWTAuth(s.auth), middleware.RequireActivated)
 	private.Get("/dashboard", middleware.AppError(dash.Get))
+	private.Put("/dashboard/layout", middleware.AppError(dash.SaveLayout))
+	private.Get("/dashboard/pins", middleware.AppError(dash.Pins))
+	private.Put("/dashboard/pins/{id}", middleware.AppError(dash.ChangePin))
+	private.Delete("/dashboard/pins/{id}", middleware.AppError(dash.ChangePin))
 	private.Get("/files/random", middleware.AppError(dash.Random))
 	r.With(middleware.JWTAuth(s.auth), middleware.RequireActivated).Post("/media", middleware.AppError(media.Handler{DB: s.db}.Serve))
 	r.Get("/notifications/stream", s.stream)

@@ -378,3 +378,19 @@ curl -i -H "Authorization: Bearer $TOKEN" 'http://localhost:8080/api/v1/files/ra
 Второй запрос возвращает HTTP 200 и поля `id`, `name`, `folder`, `directory`, `mime`, `size` либо HTTP 204 без тела, если подходящих файлов нет. Без фильтра доступны все собственные файлы в личном дереве, кроме удалённых, общих и находящихся внутри удалённых папок. С параметром `scope=accessible` выборка также включает файлы доступных общих папок. Другие непустые значения `scope` дают HTTP 400. Допустимые значения `type` — `image`, `audio`, `video`, `document`. Параметр `last` принимает UUID предыдущего результата. При наличии альтернатив этот файл не выпадет снова. Неверный параметр даёт HTTP 400.
 
 Сначала обновите API, затем клиент. Проверьте первую загрузку, выбор файла и отзыв доступа участника на двух аккаунтах. При откате верните сначала клиент, затем сервер. Миграции и новые настройки не нужны.
+
+### Настройки и закрепления дашборда
+
+Для активированной учётной записи сводка дополнительно возвращает `layout` (до первой записи — `null`), `pins` и `memories`. Параметр `timezone` принимает имя часового пояса IANA, по умолчанию UTC. Ошибочный пояс даёт HTTP 400. Воспоминания отбираются по `created_at` среди доступных собственных файлов за тот же месяц и день прошлых лет, до шести последних.
+
+```bash
+base=http://localhost:8080/api/v1/dashboard
+curl -fsS -H "Authorization: Bearer $TOKEN" "$base?timezone=Europe%2FMoscow"
+curl -i -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"left":["pins","videos","sessions","recent","activity"],"right":["music","memories","roulette","storage"],"hidden":[]}' "$base/layout"
+curl -i -X PUT -H "Authorization: Bearer $TOKEN" "$base/pins/$DIRECTORY_ID"
+curl -fsS -H "Authorization: Bearer $TOKEN" "$base/pins"
+curl -i -X DELETE -H "Authorization: Bearer $TOKEN" "$base/pins/$DIRECTORY_ID"
+```
+
+Укажите UUID доступной папки в `DIRECTORY_ID`. Запись и удаление возвращают HTTP 204. GET возвращает HTTP 200 и JSON, для закреплений это массив объектов с полями `id`, `name`, `shared`. Закрепление недоступной папки даёт HTTP 404. Каждый виджет должен встретиться ровно один раз в двух колонках, включая скрытые. Нарушение формата даёт HTTP 400.
