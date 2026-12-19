@@ -1,3 +1,4 @@
+import { rememberDocument } from '../api/dashboard';
 import { useFileSession } from '../store/sessionPlayer';
 import { ItemActionsMenu } from '../components/ui/ItemActionsMenu';
 import { useVideoPlaylist } from '../hooks/useVideoPlaylist';
@@ -150,6 +151,15 @@ const FileViewPage: React.FC = () => {
 
   const [file, setFile] = useState<FileMetadata | null>(null);
   const [expandedPhotoId, setExpandedPhotoId] = useState<string>();
+  useEffect(() => {
+    if (
+      user?.id &&
+      file?.id === id &&
+      file &&
+      /^(pdf|txt|docx?|pptx?|xlsx?|odt|ods|md|csv)$/i.test(file.extension)
+    )
+      rememberDocument(user.id, file.id);
+  }, [user?.id, file, id]);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [directory, setDirectory] = useState<Directory | null>(null);
   const [revision, refreshQueue] = useState(0);

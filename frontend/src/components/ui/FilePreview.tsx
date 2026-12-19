@@ -13,6 +13,7 @@ interface FilePreviewProps {
   size?: number;
   className?: string;
   fill?: boolean;
+  position?: number;
 }
 
 export const FilePreview: React.FC<FilePreviewProps> = ({
@@ -23,16 +24,17 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
   size = 20,
   className,
   fill = false,
+  position,
 }) => {
   const token = useAuthStore((state) => state.accessToken);
   const ref = useRef<HTMLSpanElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [source, setSource] = useState<string>();
-  const [duration, setDuration] = useState('');
+  const [duration, setDuration] = useState(0);
   useEffect(() => {
     setSource(undefined);
-    setDuration('');
+    setDuration(0);
     if (!visible || !fill || type !== 'video' || videoSrc || !token) return;
     const controller = new AbortController();
     getFileContentUrl(token, fileId, controller.signal)
@@ -101,7 +103,7 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
           src={videoSrc || source}
           onLoadedMetadata={(event) => {
             const t = event.currentTarget.duration;
-            if (Number.isFinite(t)) setDuration(videoTime(t));
+            if (Number.isFinite(t)) setDuration(t);
           }}
           className={
             url
@@ -112,10 +114,18 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
           }
         />
       )}
-      {duration && (
+      {duration > 0 && (
         <span className="absolute right-1 bottom-1 z-10 rounded bg-black/75 px-1 text-xs tabular-nums text-white">
-          {duration}
+          {videoTime(duration)}
         </span>
+      )}
+      {duration > 0 && position !== undefined && (
+        <progress
+          className="absolute inset-x-0 bottom-0 z-10 h-1 w-full accent-brand"
+          aria-label="Просмотрено"
+          value={Math.min(position, duration)}
+          max={duration}
+        />
       )}
       {url ? (
         <>

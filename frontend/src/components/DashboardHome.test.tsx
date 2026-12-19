@@ -1,0 +1,116 @@
+import React from 'react';
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { DashboardHome } from './DashboardHome';
+import { overview, recentDocuments, discover } from '../api/dashboard';
+import { getStorageUsage } from '../api/users';
+import { apiRequest } from '../api/client';
+import { useUploadStore } from '../store/uploadStore';
+
+jest.mock(
+  'react-router-dom',
+  () => ({
+    Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+      <a href={to}>{children}</a>
+    ),
+  }),
+  { virtual: true },
+);
+jest.mock('../api/dashboard', () => ({
+  overview: jest.fn(),
+  recentDocuments: jest.fn(),
+  discover: jest.fn(),
+}));
+jest.mock('../api/users', () => ({ getStorageUsage: jest.fn() }));
+jest.mock('../api/client', () => ({ apiRequest: jest.fn(), setAuthHandlers: jest.fn() }));
+jest.mock('./Invitations', () => () => null);
+jest.mock('./Together', () => ({ invitePath: jest.fn() }));
+jest.mock('./ui/FilePreview', () => ({ FilePreview: () => null }));
+jest.mock('../hooks/useAuth', () => ({
+  useAuth: () => ({ user: { id: 'u', username: 'Алиса' } }),
+}));
+const base = { hasFiles: false, activity: [], sessions: [], videos: [] };
+beforeEach(() => {
+  (apiRequest as jest.Mock).mockResolvedValue({ items: [] });
+  (recentDocuments as jest.Mock).mockResolvedValue([]);
+  (overview as jest.Mock).mockResolvedValue(base);
+  (getStorageUsage as jest.Mock).mockResolvedValue({
+    folders: [],
+    used_bytes: 0,
+    quota_bytes: 0,
+    trash_bytes: 0,
+  });
+  useUploadStore.getState().reset();
+});
+function show() {
+  render(<DashboardHome token="t" root="root" revision={0} refresh={jest.fn()} />);
+}
+test('first upload uses personal root from dashboard without routing', async () => {
+  show();
+  await screen.findByText('Начните с первого файла');
+  expect(screen.queryByText('Случайная находка')).toBeNull();
+  const input = screen.getByLabelText('Выбрать файлы');
+  const click = jest.spyOn(input, 'click');
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить первый файл' }));
+  expect(click).toHaveBeenCalled();
+  fireEvent.change(input, { target: { files: [new File(['test'], 'hello.txt')] } });
+  const { tasks, order } = useUploadStore.getState();
+  expect(tasks[order[0]].targetDirId).toBe('root');
+});
+test('failed storage does not hide active sessions or continuation', async () => {
+  (getStorageUsage as jest.Mock).mockRejectedValue(new Error());
+  (overview as jest.Mock).mockResolvedValue({
+    ...base,
+    hasFiles: true,
+    videos: [{ id: 'v', name: 'Film', position: 42 }],
+    sessions: [{ room: 'r', name: 'Music', count: 2 }],
+  });
+  show();
+  expect(await screen.findByText(/Не удалось получить статистику/)).toBeVisible();
+  expect(screen.getByText('Продолжить с 0:42')).toBeVisible();
+  expect(screen.getByText('Присоединиться')).toBeVisible();
+});
+test('roulette keeps the result private until opened and excludes it on the next spin', async () => {
+  (overview as jest.Mock).mockResolvedValue({ ...base, hasFiles: true });
+  (discover as jest.Mock)
+    .mockResolvedValueOnce({
+      id: 'a',
+      mime: 'audio/mpeg',
+      name: 'Track.mp3',
+      directory: 'root',
+      size: 10,
+    })
+    .mockResolvedValueOnce(null);
+  show();
+  fireEvent.change(await screen.findByLabelText('Тип случайного файла'), {
+    target: { value: 'audio' },
+  });
+  fireEvent.click(screen.getByText('Крутить рулетку'));
+  expect(await screen.findByText('Открыть', {}, { timeout: 2000 })).toHaveAttribute(
+    'href',
+    '/files/a',
+  );
+  fireEvent.click(screen.getByText('Ещё раз'));
+  expect(discover).toHaveBeenLastCalledWith('t', 'audio', 'a', expect.any(AbortSignal));
+  await screen.findByText('Нет файлов этого типа', {}, { timeout: 2000 });
+});
+
+test('shared activity keeps an established account out of onboarding', async () => {
+  (overview as jest.Mock).mockResolvedValue({
+    ...base,
+    hasFolder: true,
+    sessions: [{ room: 'r', name: 'Доска', count: 1 }],
+  });
+  (getStorageUsage as jest.Mock).mockResolvedValue({
+    folders: [{ id: 'one', name: 'Видео', size_bytes: 1 }],
+    used_bytes: 1,
+    quota_bytes: 2000,
+    trash_bytes: 0,
+    shared_files_bytes: 1,
+  });
+  show();
+  expect(await screen.findByText('Сейчас вместе')).toBeVisible();
+  expect(screen.queryByText('Начните с первого файла')).toBeNull();
+  expect(screen.getByText('<1%')).toBeVisible();
+  expect(screen.getByRole('link', { name: /Видео/ })).toHaveAttribute('href', '/directories/one');
+});

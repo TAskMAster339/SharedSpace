@@ -16,6 +16,7 @@ import (
 
 	"sharedspace/internal/access"
 	"sharedspace/internal/auth"
+	"sharedspace/internal/dashboard"
 	"sharedspace/internal/mailer"
 	"sharedspace/internal/media"
 	"sharedspace/internal/middleware"
@@ -39,6 +40,10 @@ func New(ctx context.Context, db *pgxpool.Pool, a auth.AuthService, c *access.Ch
 }
 
 func (s *Service) Mount(r chi.Router) {
+	dash := dashboard.Handler{DB: s.db}
+	private := r.With(middleware.JWTAuth(s.auth), middleware.RequireActivated)
+	private.Get("/dashboard", middleware.AppError(dash.Get))
+	private.Get("/files/random", middleware.AppError(dash.Random))
 	r.With(middleware.JWTAuth(s.auth), middleware.RequireActivated).Post("/media", middleware.AppError(media.Handler{DB: s.db}.Serve))
 	r.Get("/notifications/stream", s.stream)
 	r.Group(func(r chi.Router) {
