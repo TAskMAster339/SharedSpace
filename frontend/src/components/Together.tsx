@@ -10,7 +10,7 @@ import { useSessionPlayer, useFileSession } from '../store/sessionPlayer';
 import { useAudioPlayback, suspendQueue, loadGroupTrack } from '../store/audioPlaybackStore';
 import { useToastStore } from '../hooks/useToast';
 import { Button } from './ui/Button';
-import { Modal } from './ui/Modal';
+import { SessionPanel } from './SessionPanel';
 
 type Clip = { ID: string; Name: string; Audio: boolean };
 type Room = {
@@ -25,7 +25,7 @@ type Room = {
   Revision: number;
   Joined: Record<string, number>;
 };
-type View = {
+export type View = {
   Files: Clip[];
   Folder: string;
   Members: { ID: string; Name: string; Online: boolean }[];
@@ -195,11 +195,7 @@ function Session({
   const { Directory, File, Position = 0 } = selection;
   const mini = panel((s) => s.mini);
   const [view, setView] = useState<View>();
-  const [query, search] = useState('');
-  const [invite, choose] = useState<string[]>([]);
-  const [resume, setResume] = useState(Position > 0);
   const [busy, setBusy] = useState(false);
-  const [inviting, setInviting] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const restore = useRef<() => void>();
   const route = useRef(navigate);
@@ -275,10 +271,7 @@ function Session({
         lastContact.current = Date.now();
         offset.current = result.Now - (start + Date.now()) / 2;
         setView(result);
-        if (writing) {
-          choose([]);
-          setInviting(false);
-        }
+        return true;
       } catch (e) {
         if (!active.current || n !== epoch.current) return;
         if (e instanceof ApiError && [403, 404].includes(e.status)) {
@@ -465,15 +458,6 @@ function Session({
     const timer = window.setInterval(sync, 350);
     return () => window.clearInterval(timer);
   }, [activeRoom, id, audio, host, busy, queue, blocked]);
-  const clip = view?.Files.find((f) => f.ID === (room?.File || File));
-  const candidates =
-    view?.Members.filter(
-      (p) =>
-        p.ID !== user && !room?.Joined[p.ID] && p.Name.toLowerCase().includes(query.toLowerCase()),
-    ) ?? [];
-  const stamp = (seconds: number) =>
-    Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
-  const label = clip?.Audio ? 'Слушать вместе' : 'Смотреть вместе';
   const leave = () => {
     if (joined.current) panel.setState({ mini: true });
     else close();
@@ -500,177 +484,19 @@ function Session({
     );
   }
   return (
-    <Modal
-      native
-      isOpen
-      title={room ? 'Участники сеанса' : label}
+    <SessionPanel
+      view={view}
+      user={user}
+      file={File}
+      position={Position}
+      joined={!!joined.current}
+      busy={busy}
+      send={send}
       onClose={leave}
-      maxWidth="lg"
-      className="max-sm:mb-0 max-sm:w-full max-sm:rounded-b-none"
-    >
-      <div className="space-y-4 text-sm text-theme-primary">
-        {!view ? (
-          'Загрузка…'
-        ) : (
-          <>
-            <p className="truncate font-medium">{clip?.Name || 'Выберите другой файл'}</p>
-            <p className="truncate text-theme-secondary">{view.Folder}</p>
-            {room && !joined.current ? (
-              <Button onClick={() => void send('join', { Room: room.ID })}>
-                Присоединиться к текущему сеансу
-              </Button>
-            ) : (
-              <>
-                {room ? (
-                  <>
-                    {control && queue.length > 0 && (
-                      <select
-                        aria-label="Очередь сеанса"
-                        className="w-full rounded-theme border border-theme bg-theme-secondary p-2"
-                        value={id || ''}
-                        disabled={busy}
-                        onChange={(event) =>
-                          void send('playback', {
-                            Playing: true,
-                            Position: 0,
-                            File: event.target.value,
-                            Revision: room.Revision,
-                          })
-                        }
-                      >
-                        <option disabled value="">
-                          Выберите файл
-                        </option>
-                        {queue.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.filename}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <p className="break-words text-theme-secondary">
-                      {view.Members.filter((p) => room.Joined[p.ID])
-                        .map((p) => p.Name + (room.Host === p.ID ? ' (ведущий)' : ''))
-                        .join(', ')}
-                    </p>
-                    {host && (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={room.Control}
-                            disabled={busy}
-                            onChange={() => void send('control', { Control: !room.Control })}
-                          />{' '}
-                          Разрешить управление всем
-                        </label>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setInviting(!inviting)}
-                        >
-                          Пригласить
-                        </Button>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  Position > 0 && (
-                    <label>
-                      <input type="checkbox" checked={resume} onChange={() => setResume(!resume)} />{' '}
-                      С текущей позиции · {stamp(Position)}
-                    </label>
-                  )
-                )}
-                {(!room || inviting) && (
-                  <>
-                    <p className="text-theme-secondary">
-                      Войти смогут все участники папки с доступом к файлу.
-                    </p>
-                    <input
-                      className="w-full rounded-theme border border-theme bg-theme-secondary p-2"
-                      placeholder="Поиск участников"
-                      aria-label="Поиск участников"
-                      value={query}
-                      onChange={(e) => search(e.target.value)}
-                    />
-                    <div className="max-h-48 overflow-auto">
-                      {candidates.length ? (
-                        <>
-                          <button
-                            className="text-brand"
-                            onClick={() => choose(candidates.map((p) => p.ID))}
-                          >
-                            Выбрать всех
-                          </button>
-                          {candidates.map((p) => (
-                            <label key={p.ID} className="flex gap-3 py-2">
-                              <input
-                                type="checkbox"
-                                checked={invite.includes(p.ID)}
-                                onChange={(e) =>
-                                  choose(
-                                    e.target.checked
-                                      ? [...invite, p.ID]
-                                      : invite.filter((x) => x !== p.ID),
-                                  )
-                                }
-                              />
-                              <span className="min-w-0 flex-1 truncate">{p.Name}</span>
-                              <span className="text-xs text-theme-secondary">
-                                {p.Online ? 'В сети' : 'Не в сети'}
-                              </span>
-                            </label>
-                          ))}
-                        </>
-                      ) : (
-                        'Нет участников для приглашения'
-                      )}
-                    </div>
-                    <Button
-                      disabled={busy || !clip || (!!room && !invite.length)}
-                      onClick={() =>
-                        void send(room ? 'invite' : 'create', {
-                          File,
-                          Audio: clip?.Audio,
-                          Invite: invite,
-                          Position: resume ? Position : 0,
-                        })
-                      }
-                    >
-                      {room
-                        ? 'Отправить приглашения'
-                        : invite.length
-                          ? 'Начать и пригласить (' + invite.length + ')'
-                          : 'Начать'}
-                    </Button>
-                  </>
-                )}
-                {room && (
-                  <div className="flex justify-between">
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        leave();
-                        returnToFile();
-                      }}
-                    >
-                      К плееру
-                    </Button>
-                    <Button
-                      disabled={busy}
-                      variant="danger"
-                      onClick={() => void send(host ? 'end' : 'leave')}
-                    >
-                      {host ? 'Завершить для всех' : 'Выйти'}
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </div>
-    </Modal>
+      onReturn={() => {
+        leave();
+        returnToFile();
+      }}
+    />
   );
 }
