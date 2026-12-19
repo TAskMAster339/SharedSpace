@@ -1,3 +1,4 @@
+import { DashboardPlayerContext } from './dashboardPlayerContext';
 import { useFileSession } from '../store/sessionPlayer';
 import React, {
   createContext,
@@ -53,8 +54,13 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
   const isOnLandingPage = location.pathname === '/';
   const audioTrack = useAudioPlayback((state) => state.track);
   const group = useFileSession(audioTrack?.id);
+  const [embedded, setEmbedded] = useState(false);
   const dashboardPlayer =
-    location.pathname === '/dashboard' && !!audioTrack && !audioTrack.publicPath && !group;
+    embedded &&
+    location.pathname === '/dashboard' &&
+    !!audioTrack &&
+    !audioTrack.publicPath &&
+    !group;
   const showMobileMiniPlayer =
     !dashboardPlayer &&
     !!audioTrack &&
@@ -101,7 +107,11 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
               )}
             >
               <ReaderLayout.Provider value={setReader}>
-                <ItemPropertiesProvider>{children ? children : <Outlet />}</ItemPropertiesProvider>
+                <DashboardPlayerContext.Provider value={setEmbedded}>
+                  <ItemPropertiesProvider>
+                    {children ? children : <Outlet />}
+                  </ItemPropertiesProvider>
+                </DashboardPlayerContext.Provider>
               </ReaderLayout.Provider>
             </div>
           </div>

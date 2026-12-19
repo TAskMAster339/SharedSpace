@@ -1,3 +1,4 @@
+import { DashboardPin } from './DashboardPin';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MoreVertical,
@@ -282,6 +283,9 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
           <Trash2 size={18} className="group-hover:text-red-500 transition-colors" />
           <span className="whitespace-nowrap">Удалить</span>
         </button>
+      )}
+      {isOpen && properties?.kind === 'directory' && (
+        <DashboardPin id={properties.id} close={handleClose} />
       )}
       {properties && (
         <ItemPropertiesAction

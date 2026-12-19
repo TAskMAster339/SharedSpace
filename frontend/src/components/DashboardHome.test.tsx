@@ -1,6 +1,6 @@
 import React from 'react';
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DashboardHome } from './DashboardHome';
 import { overview, recentlyOpened, discover } from '../api/dashboard';
 import { getStorageUsage } from '../api/users';
@@ -144,4 +144,30 @@ test('roulette retries a failed automatic selection and excludes the last winner
   fireEvent.click(screen.getByText('Ещё раз'));
   expect(discover).toHaveBeenLastCalledWith('t', '', 'b', expect.any(AbortSignal));
   await screen.findByText('Нет файлов этого типа');
+});
+
+test('dashboard shows memories and pins, saves visibility and moves between columns', async () => {
+  (overview as jest.Mock).mockResolvedValue({
+    ...base,
+    hasFiles: true,
+    pins: [{ id: 'p', name: 'Проект', shared: true }],
+    memories: [
+      { id: 'photo', mime: 'image/png', name: 'Озеро.png', created: '2022-01-03T10:00:00Z' },
+    ],
+  });
+  show();
+  expect(await screen.findByText('Озеро.png')).toBeVisible();
+  expect(screen.getByText('2022')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Проект' })).toHaveAttribute('href', '/directories/p');
+  fireEvent.click(screen.getByLabelText('Настроить дашборд'));
+  fireEvent.click(screen.getByLabelText('Музыка влево'));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Случайный файл' }));
+  fireEvent.click(screen.getByText('Сохранить'));
+  await waitFor(() => expect(screen.queryByText('Сохранить')).toBeNull());
+  const call = (apiRequest as jest.Mock).mock.calls.find(([path]) => path === '/dashboard/layout');
+  expect(JSON.parse(call[1].body)).toMatchObject({
+    left: expect.arrayContaining(['music']),
+    hidden: ['roulette'],
+  });
+  expect(screen.queryByText('Случайный файл')).toBeNull();
 });

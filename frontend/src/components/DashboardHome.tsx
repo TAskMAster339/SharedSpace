@@ -1,3 +1,6 @@
+import { defaults, WidgetSettings, Memories, PinnedFolders } from './DashboardWidgets';
+import { Widget } from '../api/dashboard';
+import { Settings2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Circle, Upload, Users, ArrowRight, FolderPlus } from 'lucide-react';
@@ -198,6 +201,151 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
       {empty ? 'Загрузить первый файл' : 'Загрузить'}
     </Button>
   );
+
+  const [editing, setEditing] = useState(false);
+  const layout = data?.layout ?? defaults;
+  const widgets: Record<Widget, React.ReactNode> = {
+    music: data && <DashboardMusic token={token} revision={revision} />,
+    memories: data?.memories?.length ? <Memories items={data.memories} /> : null,
+    pins: data?.pins?.length ? (
+      <PinnedFolders items={data.pins} token={token} refresh={refresh} />
+    ) : null,
+    storage: storage ? (
+      <StorageChart usage={storage} />
+    ) : storageFailed ? (
+      <button className="text-sm text-brand" onClick={() => again((n) => n + 1)}>
+        Не удалось получить статистику. Повторить
+      </button>
+    ) : null,
+    videos: !!videos.length && (
+      <Card className="p-4">
+        <CardTitle>Продолжить</CardTitle>
+        <div className="mt-2">
+          {videos.map((v) => (
+            <Link className={row} key={v.id} to={'/files/' + v.id}>
+              <span className="relative block h-12 w-16 sm:w-20 shrink-0 overflow-hidden rounded-theme bg-theme-tertiary">
+                <FilePreview fileId={v.id} type="video" position={v.position} fill />
+              </span>
+              <span className="min-w-0 flex-1 truncate">
+                {v.name}
+                <span className="block whitespace-normal text-xs text-theme-secondary">
+                  Продолжить с {formatPlaybackTime(v.position)}
+                </span>
+              </span>
+              <ArrowRight size={17} />
+            </Link>
+          ))}
+        </div>
+      </Card>
+    ),
+    sessions: !!sessions.length && (
+      <Card className="p-4">
+        <CardTitle>Сейчас вместе</CardTitle>
+        {sessions.map((s) => (
+          <div key={s.room} className="mt-3 flex flex-wrap items-center gap-2">
+            <span className={tile}>
+              <Users size={20} />
+            </span>
+            <span className="min-w-0 flex-1 basis-32 truncate text-sm">
+              {s.name}
+              <span className="block truncate text-xs text-theme-secondary">
+                {s.folder} · Участников {s.count}
+              </span>
+            </span>
+            <Button
+              disabled={!!joined && joined !== s.room}
+              onClick={() => invitePath('/directories/' + s.directory + '?session=' + s.room)}
+            >
+              {joined === s.room ? 'Вернуться' : 'Присоединиться'}
+            </Button>
+          </div>
+        ))}
+      </Card>
+    ),
+    recent: data && !empty && (
+      <Card className="p-4">
+        <CardTitle>Недавние файлы</CardTitle>
+        {opened.length ? (
+          <ul className="mt-2">
+            {opened.map((file) => {
+              const type = resolveFileIconType(file.mime_type, file.extension);
+              return (
+                <li key={file.id}>
+                  <Link className={row} to={'/files/' + file.id}>
+                    <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-theme bg-theme-tertiary">
+                      <FilePreview fileId={file.id} type={type} size={22} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium" title={file.filename}>
+                        {file.filename}
+                      </span>
+                      <span className="block truncate text-xs text-theme-secondary">
+                        {FILE_TYPE_LABELS[type]} · {formatFileSize(file.size)}
+                      </span>
+                    </span>
+                    <ArrowRight size={17} className="shrink-0 text-theme-muted" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-theme-secondary">
+            Здесь появятся файлы, которые вы откроете в этом браузере.
+          </p>
+        )}
+      </Card>
+    ),
+    activity: !!activity.length && (
+      <Card className="order-1 p-4">
+        <CardTitle>Недавняя активность</CardTitle>
+        <div className="mt-2 divide-y divide-[var(--border)]">
+          {activity.map((item) => (
+            <div key={item.path + item.created + item.kind} className="py-0.5">
+              <Link
+                className={
+                  rowBase + ' flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3'
+                }
+                to={item.path}
+              >
+                <span className="min-w-0 max-w-full sm:flex-1">
+                  <span className="block truncate font-medium">{item.title}</span>
+                  <span className="block truncate text-xs text-theme-secondary">{item.detail}</span>
+                </span>
+                <time
+                  className="shrink-0 whitespace-nowrap text-xs tabular-nums text-theme-muted"
+                  dateTime={item.created}
+                >
+                  {new Date(item.created).toLocaleString('ru', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </time>
+              </Link>
+            </div>
+          ))}
+        </div>
+      </Card>
+    ),
+    roulette: data && (data.hasFiles || data.activity.length > 0) && (
+      <Roulette token={token} root={rootId} />
+    ),
+  };
+  const columns = [layout.left, layout.right].map((ids) =>
+    ids.filter((id) => !layout.hidden.includes(id) && widgets[id]),
+  );
+  const configure = (
+    <button
+      aria-label="Настроить дашборд"
+      title="Настроить дашборд"
+      className="grid size-11 shrink-0 place-items-center rounded-theme border border-theme text-theme-secondary hover:bg-theme-hover hover:text-brand"
+      onClick={() => setEditing(true)}
+    >
+      <Settings2 size={19} />
+    </button>
+  );
   return (
     <>
       <input
@@ -216,189 +364,96 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
         <h1 className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">
           {empty ? 'Добро пожаловать' : 'С возвращением'}, {firstName || user?.username}!
         </h1>
-        {!empty && upload}
+        <div className="flex items-center gap-2">
+          {data && configure}
+          {!empty && upload}
+        </div>
       </div>
       {failed && (
         <button className="text-sm text-brand" onClick={() => again((n) => n + 1)}>
           Не удалось обновить сводку. Повторить
         </button>
       )}
-      <DashboardMusic token={token} revision={revision} />
       <Invitations onAccepted={refresh} />
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]">
-        <div className="contents lg:block lg:min-w-0 lg:space-y-4">
-          {empty && (
-            <section className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
-              <Upload size={34} className="text-brand" />
-              <h2 className="text-xl font-semibold">Начните с первого файла</h2>
-              <p className="text-sm text-theme-secondary">
-                Перетащите файлы сюда или выберите их на устройстве. Они появятся в личном
-                хранилище.
-              </p>
-              {upload}
-            </section>
-          )}
-          {data &&
-            completed < 4 &&
-            (empty ||
-              (data.hasFiles && !data.hasFolder && !data.hasLink && data.activity.length < 4)) && (
-              <Card className="p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <CardTitle>Начало работы</CardTitle>
-                  <span className="text-sm text-theme-secondary">{completed} из 4</span>
-                </div>
-                {steps.map((s, i) => (
-                  <div key={s.text} className="flex min-h-10 items-center gap-3 text-sm">
-                    {s.done ? (
-                      <Check className="text-brand" size={18} />
-                    ) : (
-                      <Circle className="text-theme-muted" size={16} />
-                    )}
-                    {s.done ? (
-                      <span className="text-theme-secondary">{s.text}</span>
-                    ) : i === 2 ? (
-                      create
-                    ) : (
-                      <button
-                        disabled={!s.action}
-                        onClick={s.action}
-                        className="text-brand hover:underline disabled:text-theme-muted"
-                      >
-                        {s.text}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </Card>
-            )}
-          {!!videos.length && (
-            <Card className="p-4">
-              <CardTitle>Продолжить</CardTitle>
-              <div className="mt-2">
-                {videos.map((v) => (
-                  <Link className={row} key={v.id} to={'/files/' + v.id}>
-                    <span className="relative block h-12 w-16 sm:w-20 shrink-0 overflow-hidden rounded-theme bg-theme-tertiary">
-                      <FilePreview fileId={v.id} type="video" position={v.position} fill />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      {v.name}
-                      <span className="block whitespace-normal text-xs text-theme-secondary">
-                        Продолжить с {formatPlaybackTime(v.position)}
-                      </span>
-                    </span>
-                    <ArrowRight size={17} />
-                  </Link>
-                ))}
-              </div>
-            </Card>
-          )}
-          {!!sessions.length && (
-            <Card className="p-4">
-              <CardTitle>Сейчас вместе</CardTitle>
-              {sessions.map((s) => (
-                <div key={s.room} className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className={tile}>
-                    <Users size={20} />
-                  </span>
-                  <span className="min-w-0 flex-1 basis-32 truncate text-sm">
-                    {s.name}
-                    <span className="block truncate text-xs text-theme-secondary">
-                      {s.folder} · Участников {s.count}
-                    </span>
-                  </span>
-                  <Button
-                    disabled={!!joined && joined !== s.room}
-                    onClick={() => invitePath('/directories/' + s.directory + '?session=' + s.room)}
+      {editing && (
+        <WidgetSettings
+          token={token}
+          initial={layout}
+          close={() => setEditing(false)}
+          saved={(next) => {
+            setData((old) => (old ? { ...old, layout: next } : old));
+            setEditing(false);
+            refresh();
+          }}
+        />
+      )}
+      {empty && (
+        <section className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
+          <Upload size={34} className="text-brand" />
+          <h2 className="text-xl font-semibold">Начните с первого файла</h2>
+          <p className="text-sm text-theme-secondary">
+            Перетащите файлы сюда или выберите их на устройстве. Они появятся в личном хранилище.
+          </p>
+          {upload}
+        </section>
+      )}
+      {data &&
+        completed < 4 &&
+        (empty ||
+          (data.hasFiles && !data.hasFolder && !data.hasLink && data.activity.length < 4)) && (
+          <Card className="p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <CardTitle>Начало работы</CardTitle>
+              <span className="text-sm text-theme-secondary">{completed} из 4</span>
+            </div>
+            {steps.map((s, i) => (
+              <div key={s.text} className="flex min-h-10 items-center gap-3 text-sm">
+                {s.done ? (
+                  <Check className="text-brand" size={18} />
+                ) : (
+                  <Circle className="text-theme-muted" size={16} />
+                )}
+                {s.done ? (
+                  <span className="text-theme-secondary">{s.text}</span>
+                ) : i === 2 ? (
+                  create
+                ) : (
+                  <button
+                    disabled={!s.action}
+                    onClick={s.action}
+                    className="text-brand hover:underline disabled:text-theme-muted"
                   >
-                    {joined === s.room ? 'Вернуться' : 'Присоединиться'}
-                  </Button>
-                </div>
-              ))}
-            </Card>
-          )}
-          {data && !empty && (
-            <Card className="p-4">
-              <CardTitle>Недавние файлы</CardTitle>
-              {opened.length ? (
-                <ul className="mt-2">
-                  {opened.map((file) => {
-                    const type = resolveFileIconType(file.mime_type, file.extension);
-                    return (
-                      <li key={file.id}>
-                        <Link className={row} to={'/files/' + file.id}>
-                          <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-theme bg-theme-tertiary">
-                            <FilePreview fileId={file.id} type={type} size={22} />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium" title={file.filename}>
-                              {file.filename}
-                            </span>
-                            <span className="block truncate text-xs text-theme-secondary">
-                              {FILE_TYPE_LABELS[type]} · {formatFileSize(file.size)}
-                            </span>
-                          </span>
-                          <ArrowRight size={17} className="shrink-0 text-theme-muted" />
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="mt-2 text-sm text-theme-secondary">
-                  Здесь появятся файлы, которые вы откроете в этом браузере.
-                </p>
-              )}
-            </Card>
-          )}
-          {!!activity.length && (
-            <Card className="order-1 p-4">
-              <CardTitle>Недавняя активность</CardTitle>
-              <div className="mt-2 divide-y divide-[var(--border)]">
-                {activity.map((item) => (
-                  <div key={item.path + item.created + item.kind} className="py-0.5">
-                    <Link
-                      className={
-                        rowBase + ' flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3'
-                      }
-                      to={item.path}
-                    >
-                      <span className="min-w-0 max-w-full sm:flex-1">
-                        <span className="block truncate font-medium">{item.title}</span>
-                        <span className="block truncate text-xs text-theme-secondary">
-                          {item.detail}
-                        </span>
-                      </span>
-                      <time
-                        className="shrink-0 whitespace-nowrap text-xs tabular-nums text-theme-muted"
-                        dateTime={item.created}
-                      >
-                        {new Date(item.created).toLocaleString('ru', {
-                          day: 'numeric',
-                          month: 'short',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </time>
-                    </Link>
-                  </div>
+                    {s.text}
+                  </button>
+                )}
+              </div>
+            ))}
+          </Card>
+        )}
+
+      {data && !empty && !columns.some((ids) => ids.length) && (
+        <button className="text-sm text-brand" onClick={() => setEditing(true)}>
+          Выбрать виджеты
+        </button>
+      )}
+      <div
+        className={
+          'grid grid-cols-1 items-start gap-4 ' +
+          (columns.every((ids) => ids.length)
+            ? 'lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]'
+            : '')
+        }
+      >
+        {columns.map(
+          (ids, i) =>
+            ids.length > 0 && (
+              <div key={i} className="min-w-0 space-y-4">
+                {ids.map((id) => (
+                  <React.Fragment key={id}>{widgets[id]}</React.Fragment>
                 ))}
               </div>
-            </Card>
-          )}
-        </div>
-        <div className="contents lg:block lg:min-w-0 lg:space-y-4">
-          {data && (data.hasFiles || data.activity.length > 0) && (
-            <Roulette token={token} root={rootId} />
-          )}
-          <div className="order-2 min-w-0 space-y-4">
-            {storage && <StorageChart usage={storage} />}
-            {storageFailed && (
-              <button className="text-sm text-brand" onClick={() => again((n) => n + 1)}>
-                Не удалось получить статистику. Повторить
-              </button>
-            )}
-          </div>
-        </div>
+            ),
+        )}
       </div>
     </>
   );

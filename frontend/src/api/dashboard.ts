@@ -16,7 +16,23 @@ export interface Entry extends Discovery {
   room: string;
   count: number;
 }
+export type Widget =
+  | 'music'
+  | 'videos'
+  | 'sessions'
+  | 'recent'
+  | 'activity'
+  | 'storage'
+  | 'roulette'
+  | 'memories'
+  | 'pins';
+export type WidgetLayout = { left: Widget[]; right: Widget[]; hidden: Widget[] };
+export type PinnedFolder = { id: string; name: string; shared: boolean };
+export type MemoryFile = Pick<Entry, 'id' | 'name' | 'mime' | 'created'>;
 export interface Overview {
+  layout?: WidgetLayout | null;
+  pins?: PinnedFolder[];
+  memories?: MemoryFile[];
   hasFiles: boolean;
   hasFolder: boolean;
   hasLink: boolean;
@@ -25,7 +41,11 @@ export interface Overview {
   activity: Entry[];
 }
 export const overview = (token: string, signal: AbortSignal) =>
-  apiRequest<Overview>('/dashboard', { token, signal });
+  apiRequest<Overview>(
+    '/dashboard?timezone=' +
+      encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'),
+    { token, signal },
+  );
 export const discover = (token: string, type: string, last: string, signal: AbortSignal) =>
   apiRequest<Discovery | null>(
     '/files/random?' + new URLSearchParams({ type, last, scope: 'accessible' }),

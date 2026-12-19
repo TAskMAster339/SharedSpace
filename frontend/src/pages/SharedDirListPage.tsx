@@ -1,3 +1,4 @@
+import { DashboardPin } from '../components/ui/DashboardPin';
 import React, { useEffect, useState, useCallback } from 'react';
 import { preventModalContextMenu } from '../components/ui/preventModalContextMenu';
 import { Users, Plus, X, Check, UserPlus, Pencil } from 'lucide-react';
@@ -346,6 +347,7 @@ const SharedDirListPage: React.FC = () => {
           <UserPlus size={16} className="group-hover:text-green-500 transition-colors" />
           Пригласить
         </button>
+        {contextMenuDir && <DashboardPin id={contextMenuDir.id} close={closeContextMenu} />}
         {contextMenuDir && (
           <ItemPropertiesAction
             separated
