@@ -6,16 +6,27 @@ import { ApiError } from '../api/client';
 import { getFileContentUrl, getFileMetadata } from '../api/files';
 import { getDirectoryById } from '../api/directories';
 import { useAuthStore } from '../store/authStore';
-import { useSessionPlayer, useFileSession } from '../store/sessionPlayer';
-import { useAudioPlayback, suspendQueue, loadGroupTrack } from '../store/audioPlaybackStore';
+import {
+  useSessionPlayer,
+  useFileSession,
+  requestPlayback,
+  dismissPlaybackChoice,
+} from '../store/sessionPlayer';
+import {
+  useAudioPlayback,
+  suspendQueue,
+  loadGroupTrack,
+  clearGroupTrack,
+} from '../store/audioPlaybackStore';
 import { useToastStore } from '../hooks/useToast';
 import { Button } from './ui/Button';
-import { SessionPanel } from './SessionPanel';
+import { PlaybackChoicePanel, SessionPanel } from './SessionPanel';
 
 type Clip = { ID: string; Name: string; Audio: boolean };
 type Room = {
   ID: string;
   Host: string;
+  ChangedBy?: string;
   File: string;
   Audio: boolean;
   Playing: boolean;
@@ -38,6 +49,7 @@ function toast(message: string) {
   useToastStore.getState().showToast(message, 'error');
 }
 function open(selection: Selection) {
+  if (selection.File && requestPlayback({ file: selection.File })) return;
   const current = panel.getState().selection;
   if (current?.Room && selection.Room === current.Room && useSessionPlayer.getState().current) {
     useSessionPlayer.getState().current?.returnToFile?.();
@@ -193,6 +205,8 @@ function Session({
   navigate,
 }: Navigation & { selection: Selection; user: string }) {
   const { Directory, File, Position = 0 } = selection;
+  const choice = useSessionPlayer((s) => s.choice);
+  const personal = useRef<() => void>();
   const mini = panel((s) => s.mini);
   const [view, setView] = useState<View>();
   const [busy, setBusy] = useState(false);
@@ -207,8 +221,14 @@ function Session({
     () => () => {
       if (!restore.current) return;
       player.current?.pause();
-      useSessionPlayer.setState({ current: undefined, joinedRoom: undefined });
+      useSessionPlayer.setState({
+        current: undefined,
+        joinedRoom: undefined,
+        choice: undefined,
+        videoVolume: undefined,
+      });
       restore.current();
+      personal.current?.();
     },
     [],
   );
@@ -246,6 +266,7 @@ function Session({
         });
         if (!active.current || n !== epoch.current) return;
         if (action === 'leave' || action === 'end') {
+          personal.current = useSessionPlayer.getState().choice?.personal;
           close();
           return;
         }
@@ -272,6 +293,7 @@ function Session({
         lastContact.current = Date.now();
         offset.current = result.Now - (start + Date.now()) / 2;
         setView(result);
+        if (action === 'switch') panel.setState({ mini: true });
         return true;
       } catch (e) {
         if (!active.current || n !== epoch.current) return;
@@ -322,10 +344,8 @@ function Session({
   const participants = () => panel.setState({ mini: false });
   const activeRoom = joined.current && room ? room : undefined;
   const queue = React.useMemo(
-    () =>
-      view?.Files.filter((f) => f.Audio === audio).map((f) => ({ id: f.ID, filename: f.Name })) ??
-      [],
-    [view, audio],
+    () => view?.Files.map((f) => ({ id: f.ID, filename: f.Name, audio: f.Audio })) ?? [],
+    [view],
   );
   const returnToFile = useCallback(() => {
     if (!id) return participants();
@@ -352,7 +372,7 @@ function Session({
       file = id,
     ) => {
       if (!control || busy || !queue.some((f) => f.id === file)) return;
-      void send('playback', {
+      void send(file === id ? 'playback' : 'switch', {
         Playing: playing,
         Position: position,
         File: file,
@@ -390,7 +410,8 @@ function Session({
     if (!id || !token) return;
     const old = previousFile.current;
     const path = window.location.pathname;
-    if (!old || path === '/files/' + old) returnToFile();
+    if (!old || (old !== id && !path.endsWith('/edit'))) returnToFile();
+    if (!audio) clearGroupTrack();
     previousFile.current = id;
     let live = true;
     setBlocked(false);
@@ -436,7 +457,14 @@ function Session({
       if (el.duration && target >= el.duration && activeRoom.Playing) {
         if (host && !busy) {
           const next = queue[queue.findIndex((f) => f.id === id) + 1];
-          useSessionPlayer.getState().current?.play(!!next, 0, next?.id ?? id);
+          if (next)
+            void send('switch', {
+              Playing: true,
+              File: next.id,
+              Command: 'ended',
+              Revision: activeRoom.Revision,
+            });
+          else useSessionPlayer.getState().current?.play(false, 0, id);
         }
         return;
       }
@@ -458,7 +486,21 @@ function Session({
     sync();
     const timer = window.setInterval(sync, 350);
     return () => window.clearInterval(timer);
-  }, [activeRoom, id, audio, host, busy, queue, blocked]);
+  }, [activeRoom, id, audio, host, busy, queue, blocked, send]);
+  const announced = useRef('');
+  useEffect(() => {
+    if (!id || !view || !activeRoom) return;
+    if (announced.current && announced.current !== id) {
+      const actor = view.Members.find((p) => p.ID === activeRoom.ChangedBy);
+      const target = view.Files.find((f) => f.ID === id);
+      if (target)
+        useToastStore
+          .getState()
+          .showToast((actor?.Name ?? 'Участник') + ' запускает «' + target.Name + '»', 'info');
+      dismissPlaybackChoice();
+    }
+    announced.current = id;
+  }, [activeRoom, id, view]);
   const leave = () => {
     if (joined.current) panel.setState({ mini: true });
     else close();
@@ -467,6 +509,17 @@ function Session({
     window.location.pathname === '/files/' + id ||
     (audio && window.location.pathname === '/player');
   if (selection.Room && !view) return null;
+  if (choice && activeRoom && view)
+    return (
+      <PlaybackChoicePanel
+        key={choice.file}
+        choice={choice}
+        view={view}
+        host={host}
+        busy={busy}
+        send={send}
+      />
+    );
   if (mini && room) {
     if (
       (id && inPlayer) ||

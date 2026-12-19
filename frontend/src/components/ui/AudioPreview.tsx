@@ -1,4 +1,4 @@
-import { useFileSession } from '../../store/sessionPlayer';
+import { useFileSession, requestPlayback } from '../../store/sessionPlayer';
 import { DeviceButton } from '../DeviceButton';
 import { TogetherButton } from '../Together';
 import { TrackFavoriteButton } from './TrackFavoriteButton';
@@ -137,7 +137,18 @@ export function AudioPreview({
               aria-label="Открыть плеер на весь экран"
               title="На весь экран"
               className={cn(control, 'bg-theme-secondary')}
-              onClick={onExpand}
+              onClick={() => {
+                if (
+                  session &&
+                  requestPlayback({
+                    file: session.publicPath ? undefined : session.id,
+                    name: session.name,
+                    personal: onExpand,
+                  })
+                )
+                  return;
+                onExpand();
+              }}
             >
               <Maximize2 size={20} />
             </button>

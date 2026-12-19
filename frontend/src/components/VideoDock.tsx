@@ -12,6 +12,7 @@ import { useToastStore } from '../hooks/useToast';
 import { VideoPlayer } from './VideoPlayer';
 
 export interface Clip {
+  audio?: boolean;
   id: string;
   filename: string;
   url?: string;

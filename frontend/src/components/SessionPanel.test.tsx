@@ -1,7 +1,7 @@
 import React from 'react';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { SessionPanel } from './SessionPanel';
+import { SessionPanel, PlaybackChoicePanel } from './SessionPanel';
 import type { View } from './Together';
 
 beforeAll(() => {
@@ -12,7 +12,10 @@ beforeAll(() => {
 const view: View = {
   Folder: 'Общая папка',
   Now: 0,
-  Files: ['song', 'next'].map((ID) => ({ ID, Name: ID + '.mp3', Audio: true })),
+  Files: [
+    ...['song', 'next'].map((ID) => ({ ID, Name: ID + '.mp3', Audio: true })),
+    { ID: 'movie', Name: 'Movie.webm', Audio: false },
+  ],
   Members: ['alice', 'bob', 'eve'].map((ID) => ({ ID, Name: ID, Online: true })),
   Room: {
     ID: 'session',
@@ -67,9 +70,8 @@ test('queue uses the current revision and returns to members', async () => {
   fireEvent.click(screen.getByLabelText(/Очередь/));
   expect(screen.getByRole('button', { name: 'song.mp3' })).toBeDisabled();
   fireEvent.click(screen.getByText('next.mp3'));
-  expect(send).toHaveBeenCalledWith('playback', {
+  expect(send).toHaveBeenCalledWith('switch', {
     Playing: true,
-    Position: 0,
     File: 'next',
     Revision: 7,
   });
@@ -83,4 +85,38 @@ test('invite only offers people outside the session', async () => {
   fireEvent.click(screen.getByText(/Отправить приглашения/));
   expect(send).toHaveBeenCalledWith('invite', expect.objectContaining({ Invite: ['eve'] }));
   await screen.findByText('Пригласить');
+});
+test('mixed queue filters and searches files without changing playback until selected', async () => {
+  const send = openPanel();
+  fireEvent.click(screen.getByLabelText(/Очередь/));
+  fireEvent.click(screen.getByText('Видео'));
+  expect(screen.queryByText('next.mp3')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Найти файл'), { target: { value: 'song' } });
+  expect(screen.getByText('Файлы не найдены')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Найти файл'), { target: { value: 'movie' } });
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Movie.webm'));
+  expect(send).toHaveBeenCalledWith('switch', { File: 'movie', Revision: 7, Playing: true });
+  await screen.findByRole('switch');
+});
+test.each([true, false])('personal playback requires leaving the room, host %s', (host) => {
+  const send = jest.fn();
+  const personal = jest.fn();
+  render(
+    <PlaybackChoicePanel
+      view={view}
+      choice={{ file: 'movie', personal }}
+      host={host}
+      busy={false}
+      send={send}
+    />,
+  );
+  expect(!!screen.queryByText('Воспроизвести для всех')).toBe(host);
+  if (host) fireEvent.click(screen.getByText('Воспроизвести лично…'));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByText(host ? 'Завершить и продолжить лично' : 'Выйти и воспроизвести лично'),
+  );
+  expect(send).toHaveBeenCalledWith(host ? 'end' : 'leave');
+  expect(personal).not.toHaveBeenCalled();
 });

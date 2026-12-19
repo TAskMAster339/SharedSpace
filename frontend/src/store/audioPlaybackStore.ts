@@ -1,4 +1,4 @@
-import { audioSession } from './sessionPlayer';
+import { audioSession, requestPlayback } from './sessionPlayer';
 import { create } from 'zustand';
 import { ApiError } from '../api/client';
 import { getDirectoryContents } from '../api/directories';
@@ -74,6 +74,9 @@ export function suspendQueue() {
     if (user === useAuthStore.getState().user?.id)
       window.dispatchEvent(new Event('directory-sync'));
   };
+}
+export function clearGroupTrack() {
+  if (suspended) clearAudio();
 }
 export function loadGroupTrack(track: PlaybackTrack) {
   if (!suspended || !player) return;
@@ -172,7 +175,11 @@ export function resumeTrack() {
 
 export function playTrack(track: PlaybackTrack, preserveOrder = false, autoplay = true) {
   if (suspended) {
-    audioSession()?.participants();
+    requestPlayback({
+      file: track.publicPath ? undefined : track.id,
+      name: track.name,
+      personal: () => playTrack(track, preserveOrder, autoplay),
+    });
     return;
   }
   if (!preserveOrder) shuffleOrder = [];
@@ -198,6 +205,15 @@ export function playTrack(track: PlaybackTrack, preserveOrder = false, autoplay 
 }
 
 export function toggleTrack(track?: PlaybackTrack) {
+  if (
+    track &&
+    requestPlayback({
+      file: track.publicPath ? undefined : track.id,
+      name: track.name,
+      personal: () => playTrack(track),
+    })
+  )
+    return;
   const shared = audioSession();
   if (shared) {
     if (track && track.id !== shared.file) {

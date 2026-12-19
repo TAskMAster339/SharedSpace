@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Film, Music2, UserPlus } from 'lucide-react';
+import { dismissPlaybackChoice, type PlaybackChoice } from '../store/sessionPlayer';
 import type { View } from './Together';
 import { Avatar } from './ui/Avatar';
 import { Button } from './ui/Button';
@@ -47,8 +48,14 @@ export function SessionPanel({
     p.Name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const all = results.every((p) => invite.includes(p.ID));
-  const queue = view?.Files.filter((f) => f.Audio === audio) ?? [];
-  const canChange = joined && (host || room?.Control) && queue.length > 1;
+  const [filter, setFilter] = useState('Все');
+  const files = view?.Files ?? [];
+  const queue = files.filter(
+    (f) =>
+      (filter === 'Все' || f.Audio === (filter === 'Музыка')) &&
+      f.Name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const canChange = joined && (host || room?.Control) && files.length > (clip ? 1 : 0);
   const title =
     page === 'end'
       ? 'Завершить сеанс?'
@@ -63,6 +70,7 @@ export function SessionPanel({
               : 'Совместный просмотр';
   const back = () => {
     setPage('main');
+    setFilter('Все');
     search('');
     choose([]);
   };
@@ -217,6 +225,30 @@ export function SessionPanel({
           inviteForm
         ) : page === 'queue' && room ? (
           <div>
+            <input
+              data-initial
+              type="search"
+              className="mb-3 min-h-11 w-full rounded-theme border border-theme bg-theme-primary px-3"
+              placeholder="Найти файл"
+              aria-label="Найти файл"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <div className="mb-3 flex gap-1">
+              {['Все', 'Музыка', 'Видео'].map((kind) => (
+                <button
+                  key={kind}
+                  aria-pressed={kind === filter}
+                  className="min-h-10 flex-1 rounded-theme text-theme-secondary hover:bg-theme-hover aria-pressed:bg-brand-light aria-pressed:text-brand"
+                  onClick={() => setFilter(kind)}
+                >
+                  {kind}
+                </button>
+              ))}
+            </div>
+            {!queue.length && (
+              <p className="py-4 text-center text-theme-secondary">Файлы не найдены</p>
+            )}
             {queue.map((f) => (
               <button
                 key={f.ID}
@@ -228,9 +260,9 @@ export function SessionPanel({
                 disabled={busy || !(host || room.Control) || f.ID === room.File}
                 onClick={async () => {
                   if (
-                    await send('playback', {
+                    await send('switch', {
                       Playing: true,
-                      Position: 0,
+
                       File: f.ID,
                       Revision: room.Revision,
                     })
@@ -238,7 +270,11 @@ export function SessionPanel({
                     back();
                 }}
               >
-                <Icon className="shrink-0" size={18} />
+                {f.Audio ? (
+                  <Music2 className="shrink-0" size={18} />
+                ) : (
+                  <Film className="shrink-0" size={18} />
+                )}
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{f.Name}</span>
                 {f.ID === room.File && <Check size={18} />}
               </button>
@@ -364,6 +400,85 @@ export function SessionPanel({
             )}
           </>
         )}
+      </div>
+    </Modal>
+  );
+}
+
+export function PlaybackChoicePanel({
+  view,
+  choice,
+  host,
+  busy,
+  send,
+}: Pick<Props, 'busy' | 'send'> & { view: View; choice: PlaybackChoice; host: boolean }) {
+  const [confirm, setConfirm] = useState(false);
+  const room = view.Room;
+  if (!room) return null;
+  const current = view.Files.find((f) => f.ID === room.File);
+  const target = view.Files.find((f) => f.ID === choice.file);
+  const allowed = target && (host || room.Control);
+  return (
+    <Modal
+      native
+      isOpen
+      title={confirm ? 'Завершить сеанс для всех?' : 'Идёт совместный сеанс'}
+      onClose={dismissPlaybackChoice}
+      maxWidth="sm"
+    >
+      <div className="space-y-4 text-sm text-theme-primary">
+        <p className="break-words font-medium">
+          {current?.Name}
+          <span className="block text-xs text-theme-secondary">
+            Участников · {Object.keys(room.Joined).length}
+          </span>
+        </p>
+        <p className="text-theme-secondary [overflow-wrap:anywhere]">
+          {confirm
+            ? 'У всех участников остановится воспроизведение. Вы продолжите отдельно.'
+            : target || choice.name
+              ? 'Вы выбрали «' + (target?.Name ?? choice.name) + '».'
+              : 'Этот файл не входит в очередь сеанса.'}
+        </p>
+        {!confirm && !allowed && (
+          <p className="text-theme-secondary">
+            {target
+              ? 'Воспроизведением управляет ведущий.'
+              : 'Для всех можно запустить только файл из папки сеанса.'}
+          </p>
+        )}
+        {!confirm && allowed && (
+          <Button
+            disabled={busy}
+            className="min-h-11 w-full"
+            onClick={async () => {
+              if (await send('switch', { Playing: true, File: target.ID, Revision: room.Revision }))
+                dismissPlaybackChoice();
+            }}
+          >
+            Воспроизвести для всех
+          </Button>
+        )}
+        {choice.personal && (
+          <Button
+            className="min-h-11 w-full"
+            variant={confirm ? 'danger' : 'secondary'}
+            disabled={busy}
+            onClick={() => {
+              if (host && !confirm) setConfirm(true);
+              else void send(host ? 'end' : 'leave');
+            }}
+          >
+            {confirm
+              ? 'Завершить и продолжить лично'
+              : host
+                ? 'Воспроизвести лично…'
+                : 'Выйти и воспроизвести лично'}
+          </Button>
+        )}
+        <Button className="min-h-11 w-full" variant="secondary" onClick={dismissPlaybackChoice}>
+          Отмена
+        </Button>
       </div>
     </Modal>
   );

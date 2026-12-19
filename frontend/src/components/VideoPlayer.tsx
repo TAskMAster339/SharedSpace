@@ -1,4 +1,4 @@
-import { useFileSession } from '../store/sessionPlayer';
+import { useFileSession, useSessionPlayer, requestPlayback } from '../store/sessionPlayer';
 import { DeviceButton } from './DeviceButton';
 import { TogetherButton } from './Together';
 import { useProgress } from '../hooks/useProgress';
@@ -54,6 +54,7 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const video = useRef<HTMLVideoElement>(null);
   const group = useFileSession(fileId);
+  const joined = useSessionPlayer((s) => s.joinedRoom);
   const resume = useProgress(video, group ? undefined : fileId);
   const locked = !!group && (!group.control || group.busy);
   const seek = (position: number) => {
@@ -78,6 +79,10 @@ export function VideoPlayer({
   React.useEffect(() => {
     if (group && video.current) video.current.playbackRate = 1;
   }, [group]);
+  React.useLayoutEffect(() => {
+    const value = useSessionPlayer.getState().videoVolume;
+    if (group?.file && video.current && value !== undefined) video.current.volume = value;
+  }, [group?.file]);
   const [failed, setFailed] = useState(false);
   const toggle = () => {
     if (group) {
@@ -87,6 +92,16 @@ export function VideoPlayer({
     }
     const el = video.current;
     if (!el) return;
+    if (
+      el.paused &&
+      requestPlayback({
+        file: fileId,
+        personal: () => {
+          if (el.isConnected) void el.play().catch(() => setFailed(true));
+        },
+      })
+    )
+      return;
     if (el.paused)
       void el.play().catch((err) => {
         if (err.name === 'NotSupportedError') setFailed(true);
@@ -183,7 +198,7 @@ export function VideoPlayer({
           aria-label="Видеозапись"
           ref={video}
           data-file={fileId}
-          autoPlay={start}
+          autoPlay={start && !joined}
           onEnded={onEnded}
           playsInline
           src={src}
@@ -196,7 +211,11 @@ export function VideoPlayer({
           onDurationChange={(e) =>
             setLength(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
           }
-          onVolumeChange={(e) => setVolume(e.currentTarget.muted ? 0 : e.currentTarget.volume)}
+          onVolumeChange={(e) => {
+            const value = e.currentTarget.muted ? 0 : e.currentTarget.volume;
+            setVolume(value);
+            if (group) useSessionPlayer.setState({ videoVolume: value });
+          }}
         />
         <button
           type="button"
