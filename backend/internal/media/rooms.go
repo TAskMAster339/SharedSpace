@@ -16,6 +16,8 @@ type Clip struct {
 	Audio    bool
 }
 type Room struct {
+	Positions               map[string]float64 `json:",omitempty"`
+	ChangedBy               string             `json:",omitempty"`
 	ID, Host, File, Device  string
 	Playing, Control, Audio bool
 	Position                float64
@@ -139,7 +141,7 @@ func (s service) room(q Request) (View, error) {
 		}
 		dirty = true
 		r.Joined[s.uid] = s.now
-	case "pulse", "playback", "invite", "control", "leave", "end":
+	case "pulse", "playback", "invite", "control", "leave", "end", "switch":
 		if r.Joined[s.uid] == 0 || r.Host == s.uid && !host {
 			return v, denied
 		}
@@ -162,18 +164,45 @@ func (s service) room(q Request) (View, error) {
 			}
 			r.Control = q.Control
 			r.Revision++
-		case "playback":
+		case "playback", "switch":
 			if !host && !r.Control {
 				return v, denied
 			}
 			if q.Revision != r.Revision {
 				return v, stale
 			}
-			if !v.has(q.File, r.Audio) {
-				return v, denied
+			if q.Action == "switch" {
+				if q.File == r.File {
+					return v, stale
+				}
+				if !v.has(q.File, true) && !v.has(q.File, false) {
+					return v, denied
+				}
+				if r.Positions == nil {
+					r.Positions = make(map[string]float64)
+				}
+				if r.File != "" {
+					pos := r.Position
+					if r.Playing {
+						pos += float64(max(0, s.now-r.Updated)) / 1000
+					}
+					if q.Command != "ended" {
+						r.Positions[r.File] = pos
+					}
+				}
+				r.Audio = v.has(q.File, true)
+				r.Position = r.Positions[q.File]
+				delete(r.Positions, q.File)
+			} else {
+				if !v.has(q.File, r.Audio) {
+					return v, denied
+				}
+				r.Position = q.Position
+			}
+			if q.File != r.File {
+				r.ChangedBy = s.uid
 			}
 			r.File = q.File
-			r.Position = q.Position
 			r.Playing = q.Playing
 			r.Updated = s.now
 			r.Revision++
@@ -216,6 +245,7 @@ func (s service) room(q Request) (View, error) {
 		}
 	}
 	if r.ID != "" {
+		r.Positions = nil
 		r.Invited = nil
 		r.Device = ""
 		v.Room = &r

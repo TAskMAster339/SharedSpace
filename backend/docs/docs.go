@@ -3408,6 +3408,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "Команда switch меняет файл в общей папке, сохраняя участников и позиции. Требуются Directory, Room, Device, Revision, File и Playing.",
                 "consumes": [
                     "application/json"
                 ],

@@ -348,5 +348,18 @@ curl -fsS http://localhost:8080/api/v1/media -H "Authorization: Bearer $TOKEN" \
 | command, ack | Device, ID команды, Target получателя и Command (play, pause, next, previous, volume, seek, prepare, start). Получатель подтверждает ID командой ack с Command ok или error. Срок доставки 10 секунд. |
 | inspect, create | Directory. Для создания нужны Device, File и Audio. Invite содержит UUID участников. Ответ включает Files, Members, Room и Now в миллисекундах Unix. |
 | join, pulse, leave, end, invite, control, playback | Directory, Room и Device. Ведущий отправляет Invite или меняет Control. Для playback нужны Revision, Playing, File и Position. Без связи с ведущим сеанс истекает через 60 секунд. |
+| switch | Directory, Room, Device, Revision, File и Playing. Ведущий или участник с правом управления выбирает другой файл в этой же папке. Сервер определяет Audio, возвращает Room.ChangedBy, увеличивает Revision и восстанавливает позицию файла в этом сеансе. Command со значением ended сбрасывает позицию завершённого файла. Устаревшая ревизия даёт 409. |
 
 При утрате членства запрос возвращает 403. Публичный токен не предоставляет доступ к сеансу. Приглашения используют настройку session, по умолчанию включены в приложении и выключены для почты.
+
+Для смены файла возьмите из ответа `inspect` идентификатор сеанса, текущую ревизию и UUID другого файла из `Files`. Используйте устройство подключённого участника с правом управления.
+
+```bash
+curl -fsS http://localhost:8080/api/v1/media -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d "{\"Action\":\"switch\",\"Directory\":\"$DIR_ID\",\"Room\":\"$ROOM_ID\",\"Device\":\"$DEVICE_ID\",\"Revision\":$REVISION,\"File\":\"$FILE_ID\",\"Playing\":true}"
+```
+
+Ожидается HTTP 200. В `Room` сохраняются `ID`, ведущий, права и подключённые участники. Поле `File` содержит выбранный UUID, а `Audio` равно `true` для музыки. При первом запуске позиция равна нулю. Карта позиций хранится в JSON сеанса и не выдаётся клиентам.
+
+Сначала обновите API, затем фронтенд. Проверьте переход с видео на трек и обратно на двух устройствах. Для отката верните прежний фронтенд, затем API. У старого сервера нет поддержки сохранённых позиций других файлов. Миграция и изменения MinIO не требуются.

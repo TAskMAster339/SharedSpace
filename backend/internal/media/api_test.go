@@ -118,8 +118,28 @@ func TestMediaIntegration(t *testing.T) {
 	q.Action = "playback"
 	call(member, q, 403, nil)
 	q.Device = device
+	q.Position = 19
 	call(owner, q, 200, nil)
 	call(owner, q, 409, nil)
+	song := uuid.NewString()
+	exec(`INSERT INTO files(id,directory_id,owner_id,filename,extension,mime_type,size,object_key) VALUES($1,$2,$3,'song.mp3','mp3','audio/mpeg',1,'song')`, song, folder, owner)
+	q.Action = "switch"
+	q.File = song
+	q.Revision = 2
+	call(member, q, 403, nil)
+	call(owner, q, 200, &v)
+	if !v.Room.Audio || v.Room.File != song || v.Room.Position != 0 || v.Room.ChangedBy != owner || v.Room.Joined[member] == 0 {
+		t.Fatal(v.Room)
+	}
+	call(owner, q, 409, nil)
+	q.Revision = 3
+	q.File = uuid.NewString()
+	call(owner, q, 403, nil)
+	q.File = file
+	call(owner, q, 200, &v)
+	if v.Room.Audio || v.Room.Position != 19 || v.Room.File != file {
+		t.Fatal(v.Room)
+	}
 	exec("DELETE FROM shared_directory_members WHERE user_id=$1", member)
 	q.Action = "pulse"
 	call(member, q, 403, nil)

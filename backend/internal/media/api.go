@@ -62,6 +62,7 @@ func (q Request) validate() error {
 }
 
 // @Summary Прогресс видео, устройства и совместные сеансы
+// @Description Команда switch меняет файл в общей папке, сохраняя участников и позиции. Требуются Directory, Room, Device, Revision, File и Playing.
 // @Tags media
 // @Security BearerAuth
 // @Accept json
