@@ -1942,7 +1942,7 @@ const docTemplate = `{
                 "tags": [
                     "dashboard"
                 ],
-                "summary": "Случайный файл личного хранилища",
+                "summary": "Случайный файл",
                 "parameters": [
                     {
                         "enum": [
@@ -1954,6 +1954,15 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Тип файла",
                         "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "accessible"
+                        ],
+                        "type": "string",
+                        "description": "Включить доступные общие папки",
+                        "name": "scope",
                         "in": "query"
                     },
                     {

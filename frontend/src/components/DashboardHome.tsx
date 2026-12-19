@@ -6,13 +6,14 @@ import {
   Upload,
   Music2,
   Users,
-  FileText,
   ArrowRight,
   FolderPlus,
   UserPlus,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
-import { overview, Overview, recentDocuments } from '../api/dashboard';
+import { overview, Overview, recentlyOpened } from '../api/dashboard';
+import { resolveFileIconType, FILE_TYPE_LABELS } from '../utils/fileType';
+import { formatFileSize } from '../utils/format';
 import { FileMetadata } from '../api/files';
 import { getStorageUsage, StorageUsage } from '../api/users';
 import { useAuth } from '../hooks/useAuth';
@@ -37,8 +38,9 @@ type Props = {
   invite?: () => void;
   revision: number;
 };
-const row =
-  'flex min-h-14 w-full items-center gap-3 rounded-theme py-2 text-left text-sm hover:bg-theme-hover focus-visible:outline-brand motion-safe:transition-colors';
+const rowBase =
+  'flex min-h-14 w-full rounded-theme px-2 py-2 text-left text-sm hover:bg-theme-hover focus-visible:outline-brand motion-safe:transition-colors';
+const row = rowBase + ' items-center gap-3';
 const tile = 'grid size-10 shrink-0 place-items-center rounded-theme bg-brand-light text-brand';
 
 export function DashboardHome({ token, root, refresh, share, invite, revision }: Props) {
@@ -46,7 +48,7 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
   const input = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<Overview>();
   const [storage, setStorage] = useState<StorageUsage>();
-  const [docs, setDocs] = useState<FileMetadata[]>([]);
+  const [opened, setOpened] = useState<FileMetadata[]>([]);
   const [events, setEvents] = useState<Activity[]>([]);
   const [failed, setFailed] = useState(false);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -115,9 +117,6 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
           setStorageFailed(true);
         }
       });
-    recentDocuments(token, uid, signal).then((list) => {
-      if (!signal.aborted) setDocs(list);
-    });
     apiRequest<{ items: Activity[] }>('/notifications', { token, signal })
       .then((p) => {
         if (!signal.aborted)
@@ -134,6 +133,28 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
       });
     return () => c.abort();
   }, [token, uid, revision, retry]);
+  useEffect(() => {
+    let current: AbortController | undefined;
+    const load = () => {
+      current?.abort();
+      current = new AbortController();
+      const { signal } = current;
+      recentlyOpened(token, uid, signal).then((list) => {
+        if (!signal.aborted) setOpened(list);
+      });
+    };
+    const sync = (event: StorageEvent) => {
+      if (event.key === 'opened-files:' + uid) load();
+    };
+    load();
+    window.addEventListener('file-opened', load);
+    window.addEventListener('storage', sync);
+    return () => {
+      current?.abort();
+      window.removeEventListener('file-opened', load);
+      window.removeEventListener('storage', sync);
+    };
+  }, [token, uid, revision]);
   const activity = [
     ...events,
     ...(data?.activity ?? []).map((f) => ({
@@ -163,7 +184,7 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
     !data.sessions.length &&
     !data.videos.length &&
     !data.activity.length &&
-    !docs.length;
+    !opened.length;
   const music = track && !track.publicPath ? track : null;
   const videos = data?.videos ?? [];
   const sessions = data?.sessions ?? [];
@@ -212,8 +233,8 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
         </button>
       )}
       <Invitations onAccepted={refresh} />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]">
-        <div className="min-w-0 space-y-5">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]">
+        <div className="contents lg:block lg:min-w-0 lg:space-y-5">
           {empty && (
             <section className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
               <Upload size={34} className="text-brand" />
@@ -258,7 +279,7 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
                 ))}
               </Card>
             )}
-          {!!(videos.length || music || docs.length) && (
+          {!!(videos.length || music) && (
             <Card>
               <CardTitle>Продолжить</CardTitle>
               <div className="mt-2">
@@ -278,24 +299,15 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
                 )}
                 {videos.map((v) => (
                   <Link className={row} key={v.id} to={'/files/' + v.id}>
-                    <span className="relative block h-12 w-20 shrink-0 overflow-hidden rounded-theme bg-theme-tertiary">
+                    <span className="relative block h-12 w-16 sm:w-20 shrink-0 overflow-hidden rounded-theme bg-theme-tertiary">
                       <FilePreview fileId={v.id} type="video" position={v.position} fill />
                     </span>
                     <span className="min-w-0 flex-1 truncate">
                       {v.name}
-                      <span className="block text-xs text-theme-secondary">
+                      <span className="block whitespace-normal text-xs text-theme-secondary">
                         Продолжить с {formatPlaybackTime(v.position)}
                       </span>
                     </span>
-                    <ArrowRight size={17} />
-                  </Link>
-                ))}
-                {docs.map((f) => (
-                  <Link className={row} key={f.id} to={'/files/' + f.id}>
-                    <span className={tile}>
-                      <FileText size={20} />
-                    </span>
-                    <span className="flex-1 truncate">{f.filename}</span>
                     <ArrowRight size={17} />
                   </Link>
                 ))}
@@ -326,59 +338,107 @@ export function DashboardHome({ token, root, refresh, share, invite, revision }:
               ))}
             </Card>
           )}
-          {!!activity.length && (
+          {data && !empty && (
             <Card>
+              <CardTitle>Недавние файлы</CardTitle>
+              {opened.length ? (
+                <ul className="mt-2">
+                  {opened.map((file) => {
+                    const type = resolveFileIconType(file.mime_type, file.extension);
+                    return (
+                      <li key={file.id}>
+                        <Link className={row} to={'/files/' + file.id}>
+                          <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-theme bg-theme-tertiary">
+                            <FilePreview fileId={file.id} type={type} size={22} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium" title={file.filename}>
+                              {file.filename}
+                            </span>
+                            <span className="block truncate text-xs text-theme-secondary">
+                              {FILE_TYPE_LABELS[type]} · {formatFileSize(file.size)}
+                            </span>
+                          </span>
+                          <ArrowRight size={17} className="shrink-0 text-theme-muted" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-theme-secondary">
+                  Здесь появятся файлы, которые вы откроете в этом браузере.
+                </p>
+              )}
+            </Card>
+          )}
+          {!!activity.length && (
+            <Card className="order-1">
               <CardTitle>Недавняя активность</CardTitle>
               <div className="mt-2 divide-y divide-[var(--border)]">
                 {activity.map((item) => (
-                  <Link key={item.path + item.created + item.kind} className={row} to={item.path}>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{item.title}</span>
-                      <span className="block truncate text-xs text-theme-secondary">
-                        {item.detail}
+                  <div key={item.path + item.created + item.kind} className="py-1">
+                    <Link
+                      className={
+                        rowBase + ' flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3'
+                      }
+                      to={item.path}
+                    >
+                      <span className="min-w-0 max-w-full sm:flex-1">
+                        <span className="block truncate font-medium">{item.title}</span>
+                        <span className="block truncate text-xs text-theme-secondary">
+                          {item.detail}
+                        </span>
                       </span>
-                    </span>
-                    <time className="text-xs tabular-nums text-theme-muted" dateTime={item.created}>
-                      {new Date(item.created).toLocaleString('ru', {
-                        day: 'numeric',
-                        month: 'short',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </time>
-                  </Link>
+                      <time
+                        className="shrink-0 whitespace-nowrap text-xs tabular-nums text-theme-muted"
+                        dateTime={item.created}
+                      >
+                        {new Date(item.created).toLocaleString('ru', {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </time>
+                    </Link>
+                  </div>
                 ))}
               </div>
             </Card>
           )}
         </div>
-        <div className="min-w-0 space-y-5">
-          {storage && <StorageChart usage={storage} />}
-          {storageFailed && (
-            <button className="text-sm text-brand" onClick={() => again((n) => n + 1)}>
-              Не удалось получить статистику. Повторить
-            </button>
+        <div className="contents lg:block lg:min-w-0 lg:space-y-5">
+          {data && (data.hasFiles || data.activity.length > 0) && (
+            <Roulette token={token} root={rootId} />
           )}
-          {data?.hasFiles && <Roulette token={token} root={rootId} />}
-          <Card>
-            <CardTitle>Совместная работа</CardTitle>
-            <div className="mt-2 flex flex-wrap items-center gap-x-5">
-              {create}
-              {invite ? (
-                <button
-                  className="inline-flex min-h-10 items-center gap-2 text-sm text-brand hover:underline"
-                  onClick={invite}
-                >
-                  <UserPlus size={17} />
-                  Пригласить друзей
-                </button>
-              ) : (
-                <Link className="text-sm text-theme-secondary hover:text-brand" to="/directories">
-                  Общие папки →
-                </Link>
-              )}
-            </div>
-          </Card>
+          <div className="order-2 min-w-0 space-y-5">
+            {storage && <StorageChart usage={storage} />}
+            {storageFailed && (
+              <button className="text-sm text-brand" onClick={() => again((n) => n + 1)}>
+                Не удалось получить статистику. Повторить
+              </button>
+            )}
+            <Card>
+              <CardTitle>Совместная работа</CardTitle>
+              <div className="mt-2 flex flex-wrap items-center gap-x-5">
+                {create}
+                {invite ? (
+                  <button
+                    className="inline-flex min-h-10 items-center gap-2 text-sm text-brand hover:underline"
+                    onClick={invite}
+                  >
+                    <UserPlus size={17} />
+                    Пригласить друзей
+                  </button>
+                ) : (
+                  <Link className="text-sm text-theme-secondary hover:text-brand" to="/directories">
+                    Общие папки →
+                  </Link>
+                )}
+              </div>
+            </Card>
+          </div>
         </div>
       </div>
     </>

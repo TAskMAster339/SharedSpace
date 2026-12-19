@@ -1,3 +1,5 @@
+import { rememberOpenedFile } from '../../api/dashboard';
+import { useAuthStore } from '../../store/authStore';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Image, Minus, Plus, Star, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -148,6 +150,7 @@ export function PhotoViewer({
   onClose: () => void;
   navigationMessage?: string;
 }) {
+  const userId = useAuthStore((s) => s.user?.id);
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>();
   const [arrowsVisible, setArrowsVisible] = useState(true);
@@ -291,6 +294,9 @@ export function PhotoViewer({
               key={photo.id}
               ref={gestures.image}
               src={url}
+              onLoad={() => {
+                if (token && userId) rememberOpenedFile(userId, photo.id);
+              }}
               alt={photo.filename}
               draggable={false}
               style={{

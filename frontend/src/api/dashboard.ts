@@ -27,34 +27,42 @@ export interface Overview {
 export const overview = (token: string, signal: AbortSignal) =>
   apiRequest<Overview>('/dashboard', { token, signal });
 export const discover = (token: string, type: string, last: string, signal: AbortSignal) =>
-  apiRequest<Discovery | null>('/files/random?' + new URLSearchParams({ type, last }), {
-    token,
-    signal,
-  });
+  apiRequest<Discovery | null>(
+    '/files/random?' + new URLSearchParams({ type, last, scope: 'accessible' }),
+    {
+      token,
+      signal,
+    },
+  );
 
 function historyIds(user: string): string[] {
   try {
-    const ids = JSON.parse(localStorage.getItem('recent-documents:' + user) || '[]');
+    const ids = JSON.parse(
+      localStorage.getItem('opened-files:' + user) ??
+        localStorage.getItem('recent-documents:' + user) ??
+        '[]',
+    );
     return Array.isArray(ids)
-      ? ids.filter((id) => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)).slice(0, 3)
+      ? ids.filter((id) => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)).slice(0, 6)
       : [];
   } catch {
     return [];
   }
 }
-export function rememberDocument(user: string, id: string) {
+export function rememberOpenedFile(user: string, id: string) {
   try {
     localStorage.setItem(
-      'recent-documents:' + user,
-      JSON.stringify([id, ...historyIds(user).filter((old) => old !== id)].slice(0, 3)),
+      'opened-files:' + user,
+      JSON.stringify([id, ...historyIds(user).filter((old) => old !== id)].slice(0, 6)),
     );
+    window.dispatchEvent(new Event('file-opened'));
   } catch {
     return;
   }
 }
-export async function recentDocuments(token: string, user: string, signal: AbortSignal) {
-  const docs = await Promise.all(
+export async function recentlyOpened(token: string, user: string, signal: AbortSignal) {
+  const files = await Promise.all(
     historyIds(user).map((id) => getFileMetadata(token, id, signal).catch(() => null)),
   );
-  return docs.filter((d) => d !== null);
+  return files.filter((d) => d !== null);
 }

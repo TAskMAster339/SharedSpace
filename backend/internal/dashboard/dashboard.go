@@ -54,15 +54,19 @@ const visible = personal + `, shared(id,name) AS (
  WHERE d.deleted_at IS NULL AND NOT EXISTS(SELECT FROM shared_directories s WHERE s.directory_id=d.id)
 ), accessible AS (SELECT * FROM personal UNION ALL SELECT * FROM shared)`
 
-func (h Handler) pick(ctx context.Context, uid, kind, last string) (*File, error) {
+func (h Handler) pick(ctx context.Context, uid, kind, last, scope string) (*File, error) {
 	prefix, ok := map[string]string{"": "", "image": "image/", "audio": "audio/", "video": "video/", "document": "document"}[kind]
-	if !ok || (last != "" && uuid.Validate(last) != nil) {
+	if !ok || (scope != "" && scope != "accessible") || (last != "" && uuid.Validate(last) != nil) {
 		return nil, apperror.Validation("Неверный фильтр или идентификатор файла")
 	}
 	var f File
-	err := h.DB.QueryRow(ctx, personal+`
- SELECT f.id,f.filename,p.name,p.id,f.mime_type,f.size FROM personal p JOIN files f ON f.directory_id=p.id
- WHERE f.owner_id=$1 AND f.deleted_at IS NULL AND
+	tree := personal + `, candidates AS (SELECT * FROM personal)`
+	if scope == "accessible" {
+		tree = visible + `, candidates AS (SELECT * FROM accessible)`
+	}
+	err := h.DB.QueryRow(ctx, tree+`
+ SELECT f.id,f.filename,p.name,p.id,f.mime_type,f.size FROM candidates p JOIN files f ON f.directory_id=p.id
+ WHERE (f.owner_id=$1 OR NOT EXISTS(SELECT FROM personal WHERE id=p.id)) AND f.deleted_at IS NULL AND
  (starts_with(f.mime_type,$2) OR ($2='document' AND (f.mime_type LIKE 'text/%' OR f.extension IN ('pdf','doc','docx','xls','xlsx','ppt','pptx','odt','ods','odp'))))
  ORDER BY (f.id=NULLIF($3,'')::uuid) ASC,random() LIMIT 1`, uid, prefix, last).Scan(&f.ID, &f.Name, &f.Folder, &f.Directory, &f.Mime, &f.Size)
 	if err == pgx.ErrNoRows {
@@ -71,10 +75,11 @@ func (h Handler) pick(ctx context.Context, uid, kind, last string) (*File, error
 	return &f, err
 }
 
-// @Summary Случайный файл личного хранилища
+// @Summary Случайный файл
 // @Tags dashboard
 // @Security BearerAuth
 // @Param type query string false "Тип файла" Enums(image,audio,video,document)
+// @Param scope query string false "Включить доступные общие папки" Enums(accessible)
 // @Param last query string false "Предыдущий файл"
 // @Success 200 {object} File
 // @Success 204
@@ -86,7 +91,7 @@ func (h Handler) Random(w http.ResponseWriter, r *http.Request) error {
 		return apperror.Forbidden("Требуется вход")
 	}
 	q := r.URL.Query()
-	f, err := h.pick(r.Context(), c.UserID, q.Get("type"), q.Get("last"))
+	f, err := h.pick(r.Context(), c.UserID, q.Get("type"), q.Get("last"), q.Get("scope"))
 	if err != nil {
 		return err
 	}

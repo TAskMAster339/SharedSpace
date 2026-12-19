@@ -142,7 +142,7 @@ export function Roulette({ token, root }: { token: string; root: string }) {
   return (
     <Card className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>Случайная находка</CardTitle>
+        <CardTitle>Случайный файл</CardTitle>
         <select
           aria-label="Тип случайного файла"
           className="min-h-9 max-w-full rounded-theme border border-theme bg-theme-secondary px-2 text-sm"
@@ -224,7 +224,7 @@ export function Roulette({ token, root }: { token: string; root: string }) {
                   ? 'Не удалось выбрать файл'
                   : state === 'empty'
                     ? 'Нет файлов этого типа'
-                    : 'Что найдётся в личном хранилище?'}
+                    : 'Из личного хранилища и общих папок'}
             </p>
           </>
         )}

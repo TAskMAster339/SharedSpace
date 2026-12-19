@@ -2,7 +2,7 @@ import React from 'react';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { DashboardHome } from './DashboardHome';
-import { overview, recentDocuments, discover } from '../api/dashboard';
+import { overview, recentlyOpened, discover } from '../api/dashboard';
 import { getStorageUsage } from '../api/users';
 import { apiRequest } from '../api/client';
 import { useUploadStore } from '../store/uploadStore';
@@ -18,7 +18,7 @@ jest.mock(
 );
 jest.mock('../api/dashboard', () => ({
   overview: jest.fn(),
-  recentDocuments: jest.fn(),
+  recentlyOpened: jest.fn(),
   discover: jest.fn(),
 }));
 jest.mock('../api/users', () => ({ getStorageUsage: jest.fn() }));
@@ -32,7 +32,7 @@ jest.mock('../hooks/useAuth', () => ({
 const base = { hasFiles: false, activity: [], sessions: [], videos: [] };
 beforeEach(() => {
   (apiRequest as jest.Mock).mockResolvedValue({ items: [] });
-  (recentDocuments as jest.Mock).mockResolvedValue([]);
+  (recentlyOpened as jest.Mock).mockResolvedValue([]);
   (overview as jest.Mock).mockResolvedValue(base);
   (getStorageUsage as jest.Mock).mockResolvedValue({
     folders: [],
@@ -48,7 +48,7 @@ function show() {
 test('first upload uses personal root from dashboard without routing', async () => {
   show();
   await screen.findByText('Начните с первого файла');
-  expect(screen.queryByText('Случайная находка')).toBeNull();
+  expect(screen.queryByText('Случайный файл')).toBeNull();
   const input = screen.getByLabelText('Выбрать файлы');
   const click = jest.spyOn(input, 'click');
   fireEvent.click(screen.getByRole('button', { name: 'Загрузить первый файл' }));
@@ -113,4 +113,18 @@ test('shared activity keeps an established account out of onboarding', async () 
   expect(screen.queryByText('Начните с первого файла')).toBeNull();
   expect(screen.getByText('<1%')).toBeVisible();
   expect(screen.getByRole('link', { name: /Видео/ })).toHaveAttribute('href', '/directories/one');
+});
+
+test('shared-only accounts can spin and only actual opens appear in recents', async () => {
+  (overview as jest.Mock).mockResolvedValue({
+    ...base,
+    activity: [{ id: 'one', name: 'uploaded.mp3', created: '2026-01-01' }],
+  });
+  (recentlyOpened as jest.Mock).mockResolvedValue([
+    { id: 'two', filename: 'opened.pdf', mime_type: 'application/pdf', extension: 'pdf', size: 10 },
+  ]);
+  show();
+  expect(await screen.findByText('Крутить рулетку')).toBeVisible();
+  expect(screen.getByRole('list')).toHaveTextContent('opened.pdf');
+  expect(screen.getByRole('list')).not.toHaveTextContent('uploaded.mp3');
 });

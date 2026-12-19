@@ -1,3 +1,4 @@
+import { rememberOpenedFile } from '../api/dashboard';
 import { audioSession } from '../store/sessionPlayer';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -101,6 +102,7 @@ export function AudioEngine() {
       ref={bindAudioPlayer}
       preload="auto"
       onPlay={() => {
+        if (userId && track && !track.publicPath) rememberOpenedFile(userId, track.id);
         if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
         useAudioPlayback.setState({ playing: true });
       }}

@@ -76,10 +76,10 @@ func TestPersonalFilesAndOverview(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := Handler{DB: pool}
-	if _, err = h.pick(ctx, userID, "bad", ""); err == nil {
+	if _, err = h.pick(ctx, userID, "bad", "", ""); err == nil {
 		t.Fatal("invalid type")
 	}
-	if _, err = h.pick(ctx, userID, "", "bad"); err == nil {
+	if _, err = h.pick(ctx, userID, "", "bad", ""); err == nil {
 		t.Fatal("invalid last")
 	}
 	_, err = pool.Exec(ctx, `UPDATE directories SET deleted_at=now() WHERE name='Zulu';
@@ -87,14 +87,14 @@ func TestPersonalFilesAndOverview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := h.pick(ctx, userID, "document", "")
+	f, err := h.pick(ctx, userID, "document", "", "")
 	if err != nil || f == nil || f.Name != "root" {
 		t.Fatal(f, err)
 	}
-	if repeat, err := h.pick(ctx, userID, "", f.ID); err != nil || repeat == nil || repeat.ID != f.ID {
+	if repeat, err := h.pick(ctx, userID, "", f.ID, ""); err != nil || repeat == nil || repeat.ID != f.ID {
 		t.Fatal(repeat, err)
 	}
-	if empty, err := h.pick(ctx, otherID, "", ""); err != nil || empty != nil {
+	if empty, err := h.pick(ctx, otherID, "", "", ""); err != nil || empty != nil {
 		t.Fatal(empty, err)
 	}
 	_, err = pool.Exec(ctx, `INSERT INTO files(directory_id,owner_id,filename,extension,mime_type,size,object_key) VALUES(md5('13')::uuid,md5('1')::uuid,'video','mp4','video/mp4',1,'video');
@@ -103,7 +103,7 @@ func TestPersonalFilesAndOverview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next, err := h.pick(ctx, userID, "", f.ID); err != nil || next == nil || next.Name != "video" {
+	if next, err := h.pick(ctx, userID, "", f.ID, ""); err != nil || next == nil || next.Name != "video" {
 		t.Fatal(next, err)
 	}
 	overview, err := h.overview(ctx, userID)
@@ -117,12 +117,21 @@ func TestPersonalFilesAndOverview(t *testing.T) {
 	if _, err = pool.Exec(ctx, `INSERT INTO shared_directory_members(shared_directory_id,user_id,role) SELECT id,$1,'viewer' FROM shared_directories`, otherID); err != nil {
 		t.Fatal(err)
 	}
+	if shared, err := h.pick(ctx, otherID, "", "", "accessible"); err != nil || shared == nil || shared.ID != overview.Sessions[0].ID {
+		t.Fatal(shared, err)
+	}
+	if _, err := h.pick(ctx, otherID, "", "", "unknown"); err == nil {
+		t.Fatal("invalid scope")
+	}
 	member, err := h.overview(ctx, otherID)
 	if err != nil || len(member.Sessions) != 1 || len(member.Activity) != 1 {
 		t.Fatal(member, err)
 	}
 	if _, err = pool.Exec(ctx, "DELETE FROM shared_directory_members WHERE user_id=$1", otherID); err != nil {
 		t.Fatal(err)
+	}
+	if file, err := h.pick(ctx, otherID, "", "", "accessible"); err != nil || file != nil {
+		t.Fatal(file, err)
 	}
 	revoked, err := h.overview(ctx, otherID)
 	if err != nil || len(revoked.Sessions)+len(revoked.Activity) != 0 {
@@ -146,7 +155,7 @@ func TestPersonalFilesAndOverview(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	if sample, err := h.pick(ctx, userID, "document", f.ID); err != nil || sample == nil || sample.ID == f.ID {
+	if sample, err := h.pick(ctx, userID, "document", f.ID, ""); err != nil || sample == nil || sample.ID == f.ID {
 		t.Fatal(sample, err)
 	}
 	t.Logf("personal draw with 10000 extra files: %v", time.Since(start))
