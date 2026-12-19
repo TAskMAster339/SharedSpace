@@ -335,7 +335,7 @@ export function SessionPanel({
                         <span
                           className={
                             'size-4 rounded-full ' +
-                            (room.Control ? 'bg-theme-on-brand' : 'bg-current')
+                            (room.Control ? 'bg-[var(--text-on-brand)]' : 'bg-current')
                           }
                         />
                       </span>

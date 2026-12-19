@@ -1,5 +1,6 @@
+import { useSessionPlayer } from '../store/sessionPlayer';
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NotificationBell } from './Notifications';
 import { apiRequest } from '../api/client';
 import { acceptInvitation } from '../api/sharing';
@@ -65,4 +66,32 @@ test('mark all uses the latest displayed id', async () => {
       body: '{"through":12}',
     }),
   );
+});
+
+test('only the confirmed active room replaces join, including after a toast action', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  const items = ['a', 'b'].map((room, i) => ({
+    id: i + 1,
+    kind: 'session',
+    path: '/directories/d?session=' + room,
+    title: 'Сеанс ' + room,
+    detail: room,
+    seen: true,
+    created: new Date().toISOString(),
+  }));
+  (apiRequest as jest.Mock).mockResolvedValue({ items, unread: 0, next: 0 });
+  render(<NotificationBell />);
+  fireEvent.click(screen.getByRole('button', { name: /Уведомления/ }));
+  expect(await screen.findAllByText('Присоединиться')).toHaveLength(2);
+  act(() => {
+    useSessionPlayer.setState({ joinedRoom: 'a' });
+  });
+  expect(within(screen.getAllByRole('article')[0]).getByText('Вы в сеансе')).toBeTruthy();
+  expect(within(screen.getAllByRole('article')[1]).getByText('Присоединиться')).toBeTruthy();
+  act(() => {
+    useSessionPlayer.setState({ joinedRoom: undefined });
+  });
+  expect(screen.getAllByText('Присоединиться')).toHaveLength(2);
 });

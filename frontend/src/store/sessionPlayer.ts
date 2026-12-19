@@ -15,7 +15,9 @@ export interface SessionPlayer {
   returnToFile?: () => void;
   unlock: () => void;
 }
-export const useSessionPlayer = create<{ current?: SessionPlayer }>(() => ({}));
+export const useSessionPlayer = create<{ current?: SessionPlayer; joinedRoom?: string }>(
+  () => ({}),
+);
 export function audioSession() {
   const session = useSessionPlayer.getState().current;
   return session?.audio ? session : undefined;

@@ -207,7 +207,7 @@ function Session({
     () => () => {
       if (!restore.current) return;
       player.current?.pause();
-      useSessionPlayer.setState({ current: undefined });
+      useSessionPlayer.setState({ current: undefined, joinedRoom: undefined });
       restore.current();
     },
     [],
@@ -255,6 +255,7 @@ function Session({
             if (!el.paused) el.pause();
           });
           joined.current = result.Room!.ID;
+          useSessionPlayer.setState({ joinedRoom: joined.current });
           const notices = useToastStore.getState();
           for (const notice of notices.toasts)
             if (notice.sessionId === joined.current) notices.removeToast(notice.id);

@@ -1,3 +1,4 @@
+import { useSessionPlayer } from '../store/sessionPlayer';
 import { invitePath } from './Together';
 import { signalDirectoryChange } from '../hooks/useLiveDirectory';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
@@ -65,10 +66,7 @@ export function NotificationStream() {
           );
           store.updateToast(id, {
             title: n.title,
-            sessionId:
-              n.kind === 'session' && n.path
-                ? (new URL(n.path, window.location.origin).searchParams.get('session') ?? undefined)
-                : undefined,
+            sessionId: n.kind === 'session' && n.path ? sessionId(n.path) : undefined,
           });
         }
         ids.clear();
@@ -145,7 +143,12 @@ function day(date: string) {
     ? 'Вчера'
     : d.toLocaleDateString('ru', { month: 'long', day: 'numeric' });
 }
+function sessionId(path: string) {
+  return new URL(path, window.location.origin).searchParams.get('session') ?? undefined;
+}
+
 export function NotificationBell({ leave }: { leave?: (action: () => void) => void }) {
+  const joinedRoom = useSessionPlayer((s) => s.joinedRoom);
   const count = useInbox((s) => s.count);
   const version = useInbox((s) => s.version);
   const token = useAuthStore((s) => s.accessToken);
@@ -303,6 +306,11 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
                 </p>
               ) : (
                 page.items.map((n, i) => {
+                  const joined =
+                    n.kind === 'session' &&
+                    n.path &&
+                    joinedRoom &&
+                    sessionId(n.path) === joinedRoom;
                   const Icon =
                     n.kind === 'login'
                       ? ShieldCheck
@@ -327,36 +335,47 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
                             className="block w-full text-left text-sm [overflow-wrap:anywhere]"
                             onClick={() => {
                               if (!n.seen && token) void mark(token, { id: n.id });
-                              if (n.path) go(n.path);
+                              if (joined) {
+                                dialog.current?.close();
+                                invitePath(n.path);
+                              } else if (n.path) go(n.path);
                             }}
                           >
                             <span className="font-semibold">{n.title}</span>
                             <span className="mt-1 block text-theme-secondary">{n.detail}</span>
                           </button>
-                          {n.kind === 'session' && n.path && (
-                            <div className="mt-2 flex gap-1">
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  dialog.current?.close();
-                                  if (token) void mark(token, { id: n.id });
-                                  invitePath(n.path);
-                                }}
-                              >
-                                Присоединиться
-                              </Button>
-                              {!n.seen && (
+                          {joined ? (
+                            <span className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand">
+                              <Check size={16} />
+                              Вы в сеансе
+                            </span>
+                          ) : (
+                            n.kind === 'session' &&
+                            n.path && (
+                              <div className="mt-2 flex gap-1">
                                 <Button
                                   size="sm"
-                                  variant="secondary"
                                   onClick={() => {
+                                    dialog.current?.close();
                                     if (token) void mark(token, { id: n.id });
+                                    invitePath(n.path);
                                   }}
                                 >
-                                  Отклонить
+                                  Присоединиться
                                 </Button>
-                              )}
-                            </div>
+                                {!n.seen && (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => {
+                                      if (token) void mark(token, { id: n.id });
+                                    }}
+                                  >
+                                    Отклонить
+                                  </Button>
+                                )}
+                              </div>
+                            )
                           )}
                           {n.invitation && (
                             <div className="mt-3 flex flex-wrap gap-2">
