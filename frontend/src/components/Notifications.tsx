@@ -84,12 +84,15 @@ export function NotificationStream() {
       const url = new URL(API_BASE_URL + '/notifications/stream', window.location.href);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       url.searchParams.set('files', '1');
+      url.searchParams.set('media', '1');
       socket = new WebSocket(url);
       socket.onopen = () => socket.send(token);
       socket.onmessage = ({ data }) => {
         if (closed) return;
         const [kind, id] = String(data).split(':');
         if (kind === 'ping') return;
+        if (kind === 'media' || kind === 'sync') window.dispatchEvent(new Event('media-sync'));
+        if (kind === 'media') return;
         delay = 1000;
         if (kind === 'files' || kind === 'access') {
           signalDirectoryChange(id || undefined);

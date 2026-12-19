@@ -1,3 +1,4 @@
+import { Devices } from './Devices';
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -268,6 +269,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
 
             {workspace?.themeButton ?? <ThemePicker />}
             {workspace?.actions}
+            <Devices />
             <NotificationBell leave={workspace?.leave} />
 
             <div className="relative" ref={profileRef}>
