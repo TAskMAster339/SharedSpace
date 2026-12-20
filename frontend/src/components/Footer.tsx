@@ -30,6 +30,9 @@ export function Footer({ authenticated, hasMobilePlayer }: FooterProps) {
           © {new Date().getFullYear()} SharedSpace. Учебный проект.
         </p>
         <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 font-medium text-theme-secondary">
+          <Link to="/feedback" className="py-1 hover:text-theme-primary">
+            Обратная связь
+          </Link>
           <Link
             to={PRIVACY_POLICY_PATH}
             className="py-1 hover:text-theme-primary transition-colors"

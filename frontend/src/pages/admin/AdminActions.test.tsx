@@ -1,3 +1,4 @@
+import { AdminFeedback } from './AdminFeedback';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';
@@ -154,4 +155,64 @@ test('requests only the selected file when the administrator opens it', async ()
     '/admin/users/account-id/files/image-id/content?directory_id=root-id',
     expect.objectContaining({ token: 'test-session' }),
   );
+});
+
+test('shows owned files outside the root without a destructive action', async () => {
+  request.mockResolvedValue({ items: [], path: [], has_more: false });
+  show(<AdminFiles account={account} onBack={jest.fn()} />);
+  await screen.findByText('Ничего не найдено');
+  request.mockResolvedValue({
+    items: [
+      {
+        id: 'one',
+        name: 'other.txt',
+        kind: 'file',
+        location: 'Общая',
+        directory_id: 'foreign',
+        updated_at: account.updated_at,
+        size: '10',
+      },
+    ],
+    path: [],
+    has_more: false,
+  });
+  userEvent.click(screen.getByText('Все файлы пользователя'));
+  expect(await screen.findByText(/Общая/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Удалить other.txt' })).toBeNull();
+  expect(request.mock.calls.at(-1)[0]).toContain('mode=owned');
+});
+
+test('opens a new ticket, inserts placeholders and closes without sending mail', async () => {
+  const ticket = {
+    id: 7,
+    name: 'Анна',
+    status: 'new',
+    email: 'guest@example.net',
+    subject: 'Поиск',
+    message: 'Вопрос о поиске',
+    category: 'question',
+    created_at: account.created_at,
+    replies: [],
+    receipt_sent: true,
+  };
+  request.mockImplementation((_path, options) => {
+    if (options.method === 'PATCH') {
+      ticket.status = JSON.parse(options.body).status;
+      return Promise.resolve(null);
+    }
+    return Promise.resolve({
+      items: [ticket],
+      templates: [{ id: 1, title: 'Приветствие', message: 'Здравствуйте, {name}! №{id}' }],
+    });
+  });
+  show(<AdminFeedback refresh={jest.fn()} />);
+  userEvent.click(await screen.findByText('Поиск'));
+  const template = await screen.findByLabelText('Шаблон ответа');
+  userEvent.selectOptions(template, '1');
+  expect(screen.getByLabelText('Ответ')).toHaveValue('Здравствуйте, Анна! №7');
+  expect(ticket.status).toBe('read');
+  userEvent.click(screen.getByText('Закрыть без ответа'));
+  await screen.findByText('Вопрос о поиске');
+  expect(ticket.status).toBe('closed');
+  expect(request.mock.calls.some(([, o]) => o.method === 'POST')).toBe(false);
 });

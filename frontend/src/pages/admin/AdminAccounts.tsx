@@ -1,3 +1,6 @@
+import { Avatar } from '../../components/ui/Avatar';
+import { ContextMenu } from '../../components/ui/ContextMenu';
+import { Ellipsis, FolderOpen, UserRound } from 'lucide-react';
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -49,11 +52,13 @@ function settingsOf(account: Account): AccountSettings {
 }
 
 function AccountEditor({
+  onBrowse,
   account,
   onClose,
   onSaved,
 }: {
   account: Account;
+  onBrowse: () => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -271,6 +276,9 @@ function AccountEditor({
               </Alert>
             )}
             <Group justify="flex-end">
+              <Button variant="subtle" type="button" onClick={onBrowse}>
+                Открыть файлы
+              </Button>
               <Button variant="default" onClick={onClose}>
                 Отмена
               </Button>
@@ -291,11 +299,26 @@ function displayNumberOfBytes(value: string) {
 
 export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => void }) {
   const [input, setInput] = useState('');
+  const [role, setRole] = useState('');
+  const [active, setActive] = useState('');
+  const [sort, setSort] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [menu, setMenu] = useState<{
+    account: Account;
+    trigger: HTMLButtonElement;
+    x: number;
+    y: number;
+  }>();
   const [selected, setSelected] = useState<Account>();
   const [notice, setNotice] = useState('');
-  const query = new URLSearchParams({ q: search, page: String(page) }).toString();
+  const query = new URLSearchParams({
+    role,
+    active,
+    sort,
+    q: search,
+    page: String(page),
+  }).toString();
   const { data, error, reload } = useAdminQuery<Page<Account>>('/users', query);
 
   return (
@@ -323,12 +346,56 @@ export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => vo
             onClick={() => {
               setInput('');
               setSearch('');
+              setRole('');
+              setActive('');
+              setSort('');
               setPage(1);
               reload();
             }}
           >
             Сбросить
           </Button>
+        </Group>
+        <Group mt="sm" gap="xs">
+          <select
+            aria-label="Фильтр по роли"
+            value={role}
+            onChange={(e) => {
+              setRole(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Все роли</option>
+            {roles.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Активация"
+            value={active}
+            onChange={(e) => {
+              setActive(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Все аккаунты</option>
+            <option value="true">Активированы</option>
+            <option value="false">Не активированы</option>
+          </select>
+          <select
+            aria-label="Сортировка пользователей"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">По логину</option>
+            <option value="date">Сначала новые</option>
+            <option value="size">По занятому месту</option>
+          </select>
         </Group>
       </form>
       {notice && (
@@ -357,9 +424,20 @@ export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => vo
                   {data.items.map((account) => (
                     <Table.Tr key={account.id}>
                       <Table.Td>
-                        <Text size="sm" fw={600} className="break-all">
+                        <Avatar
+                          username={account.username}
+                          className="float-left mr-3 hidden size-10 sm:flex"
+                        />
+                        <button
+                          className="block break-all text-left text-sm font-semibold hover:underline"
+                          aria-label={`Карточка ${account.username}`}
+                          onClick={() => {
+                            setNotice('');
+                            setSelected(account);
+                          }}
+                        >
                           {account.username}
-                        </Text>
+                        </button>
                         <Text size="xs" c="dimmed" className="break-all">
                           {account.email}
                         </Text>
@@ -379,30 +457,35 @@ export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => vo
                         )}
                       </Table.Td>
                       <Table.Td className="hidden whitespace-nowrap lg:table-cell">
-                        {formatFileSize(Number(account.storage_used))}
+                        {formatFileSize(Number(account.storage_used))}{' '}
+                        <small className="text-theme-secondary">
+                          из {formatFileSize(Number(account.storage_quota))}
+                        </small>
+                        <progress
+                          className="mt-1 block h-1.5 w-32 accent-brand"
+                          aria-label="Использование квоты"
+                          value={Number(account.storage_used)}
+                          max={Number(account.storage_quota) || 1}
+                        />
                       </Table.Td>
                       <Table.Td>
-                        <div className="flex flex-col items-start gap-2 sm:flex-row">
-                          <Button
-                            variant="default"
-                            size="compact-sm"
-                            onClick={() => {
-                              setNotice('');
-                              setSelected(account);
-                            }}
-                            aria-label={`Карточка ${account.username}`}
-                          >
-                            Карточка
-                          </Button>
-                          <Button
-                            variant="subtle"
-                            size="compact-sm"
-                            onClick={() => onBrowse(account)}
-                            aria-label={`Файлы ${account.username}`}
-                          >
-                            Файлы
-                          </Button>
-                        </div>
+                        <button
+                          className="rounded-theme p-2 text-theme-secondary hover:bg-theme-hover"
+                          aria-label={`Действия ${account.username}`}
+                          aria-haspopup="menu"
+                          aria-expanded={menu?.account.id === account.id}
+                          onClick={(e) => {
+                            const trigger = e.currentTarget;
+                            const rect = trigger.getBoundingClientRect();
+                            setMenu(
+                              menu?.account.id === account.id
+                                ? undefined
+                                : { account, trigger, x: rect.right - 224, y: rect.bottom },
+                            );
+                          }}
+                        >
+                          <Ellipsis size={20} />
+                        </button>
                       </Table.Td>
                     </Table.Tr>
                   ))}
@@ -413,9 +496,40 @@ export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => vo
           <PageControls page={page} hasMore={data.has_more} setPage={setPage} showSinglePage />
         </>
       )}
+      {menu && (
+        <ContextMenu
+          isOpen
+          position={menu}
+          trigger={menu.trigger}
+          onClose={() => setMenu(undefined)}
+        >
+          {[
+            { icon: UserRound, label: 'Карточка', action: setSelected },
+            { icon: FolderOpen, label: 'Файлы', action: onBrowse },
+          ].map(({ icon: Icon, label, action }) => (
+            <button
+              key={label}
+              role="menuitem"
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover sm:px-3 sm:py-2 sm:text-sm"
+              onClick={() => {
+                setMenu(undefined);
+                setNotice('');
+                action(menu.account);
+              }}
+            >
+              <Icon size={18} />
+              {label}
+            </button>
+          ))}
+        </ContextMenu>
+      )}
       {selected && (
         <AccountEditor
           account={selected}
+          onBrowse={() => {
+            setSelected(undefined);
+            onBrowse(selected);
+          }}
           onClose={() => setSelected(undefined)}
           onSaved={() => {
             setSelected(undefined);

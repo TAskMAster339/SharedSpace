@@ -50,7 +50,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
   }, [collapsed]);
   const { isAuthenticated } = useAuth();
   const location = useLocation();
-  const showSidebar = isAuthenticated && !workspace;
+  const admin = location.pathname === '/admin';
+  const showSidebar = isAuthenticated && !admin && !workspace;
   const isOnLandingPage = location.pathname === '/';
   const audioTrack = useAudioPlayback((state) => state.track);
   const group = useFileSession(audioTrack?.id);
@@ -102,7 +103,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
             <div
               className={cn(
                 'self-center w-full flex-1 flex flex-col',
-                workspace ? 'min-h-0' : !isOnLandingPage && 'max-w-6xl',
+                workspace ? 'min-h-0' : !isOnLandingPage && !admin && 'max-w-6xl',
+                admin && showMiniPlayer && 'mb-40',
                 !workspace && !isOnLandingPage && 'p-4 sm:p-6',
               )}
             >

@@ -308,6 +308,13 @@ const ProfileSettingsPage: React.FC = () => {
         description="Редактирование личных данных, смена пароля и управление аккаунтом."
       />
       <h1 className="text-2xl font-semibold">Настройки</h1>
+      <button
+        type="button"
+        className="text-sm font-medium text-brand hover:underline"
+        onClick={() => navigate('/feedback')}
+      >
+        Обратная связь
+      </button>
       <div className="grid items-start gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
         <nav
           aria-label="Разделы настроек"
