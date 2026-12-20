@@ -22,10 +22,7 @@ export function DashboardMusic({ token, revision }: { token: string; revision: n
   const current = active?.publicPath ? undefined : active;
   const playing = useAudioPlayback((s) => s.playing);
   const setEmbedded = React.useContext(DashboardPlayerContext);
-  useEffect(() => {
-    setEmbedded(true);
-    return () => setEmbedded(false);
-  }, [setEmbedded]);
+
   const [library, setLibrary] = useState<DirectoryContents>();
   const [folder, setFolder] = useState<DirectoryContents>();
   const [selection, select] = useState('');
@@ -98,7 +95,13 @@ export function DashboardMusic({ token, revision }: { token: string; revision: n
       if (!c.signal.aborted) setPending(false);
     }
   };
-  if (!root && !current) return null;
+  const visible = !!current || (!!root && (!!first || error || !!selection));
+  useEffect(() => {
+    if (!visible) return;
+    setEmbedded(true);
+    return () => setEmbedded(false);
+  }, [setEmbedded, visible]);
+  if (!visible) return null;
   const cover = current?.cover ?? (!current ? first?.cover_url : undefined);
   const favoriteId = current?.id ?? first?.id;
   const name = current?.name ?? first?.filename;

@@ -19,3 +19,8 @@ export function deviceID() {
   }
   return id;
 }
+
+export let streamConnected = false;
+export function setStreamConnected(connected: boolean) {
+  streamConnected = connected;
+}

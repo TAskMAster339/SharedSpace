@@ -22,6 +22,7 @@ import (
 type Service struct {
 	db    *pgxpool.Pool
 	files *files.Service
+	mail  feedbackSender
 }
 
 func NewService(db *pgxpool.Pool, fileService *files.Service) *Service {
@@ -185,13 +186,13 @@ func (s *Service) updateAccount(ctx context.Context, actor, target string, reque
 	return account, err
 }
 
-func (s *Service) fileContent(ctx context.Context, owner, directory, fileID string) (files.ModerationContent, error) {
+func (s *Service) fileContent(ctx context.Context, owner, directory, fileID, mode string) (files.ModerationContent, error) {
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return files.ModerationContent{}, apperror.WrapInternal("чтение файла", err)
 	}
 	defer tx.Rollback(ctx)
-	if _, err := directoryPath(ctx, tx, owner, directory); err != nil {
+	if _, err := browsePath(ctx, tx, owner, directory, mode, fileID); err != nil {
 		return files.ModerationContent{}, err
 	}
 	return s.files.ContentForModeration(ctx, tx, directory, fileID)

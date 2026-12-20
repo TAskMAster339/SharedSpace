@@ -87,17 +87,28 @@ function DeleteDialog({
 
 export function AdminFiles({ account, onBack }: { account: Account; onBack: () => void }) {
   const token = useAuthStore((state) => state.accessToken);
+  const [mode, setMode] = useState('');
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState('name');
   const [directory, setDirectory] = useState('');
   const [page, setPage] = useState(1);
   const [target, setTarget] = useState<DirectoryEntry>();
   const [preview, setPreview] = useState<DirectoryEntry>();
   const [notice, setNotice] = useState('');
-  const query = new URLSearchParams({ directory_id: directory, page: String(page) }).toString();
+  const query = new URLSearchParams({
+    mode,
+    q,
+    sort,
+    directory_id: directory,
+    page: String(page),
+  }).toString();
   const { data, error, reload } = useAdminQuery<Contents>(`/users/${account.id}/contents`, query);
   const current = data?.path.at(-1)?.id;
 
   function openDirectory(id: string) {
     setDirectory(id);
+    setQ('');
+    setPreview(undefined);
     setPage(1);
     setNotice('');
   }
@@ -120,6 +131,48 @@ export function AdminFiles({ account, onBack }: { account: Account; onBack: () =
         <Title order={2} size="h4" className="break-all">
           {account.username}
         </Title>
+      </Group>
+      <Group gap="xs">
+        {[
+          ['', 'Хранилище'],
+          ['owned', 'Все файлы пользователя'],
+          ['shared', 'Общие папки'],
+        ].map(([value, label]) => (
+          <Button
+            key={value}
+            variant={mode === value ? 'filled' : 'default'}
+            onClick={() => {
+              setMode(value);
+              openDirectory('');
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </Group>
+      <Group>
+        <input
+          type="search"
+          aria-label="Поиск по имени"
+          placeholder="Поиск по имени"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
+        />
+        <select
+          aria-label="Сортировка файлов"
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="name">По имени</option>
+          <option value="date">Сначала новые</option>
+          <option value="size">По размеру</option>
+        </select>
       </Group>
       {notice && (
         <Text role="status" size="sm" c="teal" className="break-all">
@@ -147,7 +200,7 @@ export function AdminFiles({ account, onBack }: { account: Account; onBack: () =
             ))}
           </Group>
           {data.items.length === 0 ? (
-            <Text c="dimmed">В папке пока ничего нет</Text>
+            <Text c="dimmed">Ничего не найдено</Text>
           ) : (
             <div className="min-w-0">
               <Table verticalSpacing="sm" highlightOnHover>
@@ -156,7 +209,7 @@ export function AdminFiles({ account, onBack }: { account: Account; onBack: () =
                     <Table.Th>Имя</Table.Th>
                     <Table.Th className="hidden lg:table-cell">Владелец</Table.Th>
                     <Table.Th className="hidden md:table-cell">Объём</Table.Th>
-                    <Table.Th>Действия</Table.Th>
+                    {!mode && <Table.Th>Действия</Table.Th>}
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -185,7 +238,8 @@ export function AdminFiles({ account, onBack }: { account: Account; onBack: () =
                                 {entry.name}
                               </button>
                               <Text size="xs" c="dimmed">
-                                {entry.mime_type} · {displayDate.format(new Date(entry.updated_at))}
+                                {entry.location} · {entry.mime_type} ·{' '}
+                                {displayDate.format(new Date(entry.updated_at))}
                               </Text>
                               <Text size="xs" c="dimmed" className="lg:hidden">
                                 {entry.owner_username}{' '}
@@ -204,7 +258,7 @@ export function AdminFiles({ account, onBack }: { account: Account; onBack: () =
                         {formatFileSize(Number(entry.size))}
                       </Table.Td>
                       <Table.Td>
-                        {entry.kind === 'file' && (
+                        {!mode && entry.kind === 'file' && (
                           <Button
                             variant="subtle"
                             color="red"
@@ -223,11 +277,12 @@ export function AdminFiles({ account, onBack }: { account: Account; onBack: () =
             </div>
           )}
           <PageControls page={page} hasMore={data.has_more} setPage={setPage} />
-          {preview && current && (
+          {preview && (preview.directory_id || current) && (
             <AdminFilePreview
               file={preview}
               owner={account.id}
-              directory={current}
+              mode={mode}
+              directory={preview.directory_id || current || ''}
               onClose={() => setPreview(undefined)}
             />
           )}

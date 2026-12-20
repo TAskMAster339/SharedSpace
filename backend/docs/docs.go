@@ -69,6 +69,155 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/admin/feedback": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Обращения и шаблоны",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Поиск",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Статус",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Категория",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Страница",
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/feedback/templates": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Сохранить шаблон ответа",
+                "parameters": [
+                    {
+                        "description": "Шаблон",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Template"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/feedback/{id}": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Изменить статус обращения",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Номер",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Статус",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.StatusChange"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/feedback/{id}/replies": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Отправить ответ по почте",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Номер",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Ответ с UUID попытки",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Reply"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
         "/api/v1/admin/overview": {
             "get": {
                 "security": [
@@ -154,6 +303,24 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "Номер страницы, начиная с 1",
                         "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "role",
+                        "name": "role",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "active",
+                        "name": "active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "sort",
+                        "name": "sort",
                         "in": "query"
                     }
                 ],
@@ -274,6 +441,24 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "Номер страницы, начиная с 1",
                         "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "mode",
+                        "name": "mode",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "q",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "sort",
+                        "name": "sort",
                         "in": "query"
                     }
                 ],
@@ -404,6 +589,12 @@ const docTemplate = `{
                         "name": "directory_id",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "mode",
+                        "name": "mode",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1781,6 +1972,43 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/feedback": {
+            "post": {
+                "tags": [
+                    "feedback"
+                ],
+                "summary": "Оставить обращение",
+                "parameters": [
+                    {
+                        "description": "Обращение",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.FeedbackInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "integer",
+                                "format": "int64"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/sharedspace_internal_apperror.Response"
                         }
@@ -3622,7 +3850,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Команда switch меняет файл в общей папке, сохраняя участников и позиции. Требуются Directory, Room, Device, Revision, File и Playing.",
+                "description": "Команда switch меняет файл в общей папке, сохраняя участников и позиции. Требуются Directory, Room, Device, Revision, File и Playing.\nheartbeat сообщает Active, Duration, Rate и режимы. Notify оповещает другие устройства об изменении. Команды modes, mute, rate, automatic и stop адресованы устройству аккаунта.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5600,9 +5828,26 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_admin.DailyActivity": {
+            "type": "object",
+            "properties": {
+                "day": {
+                    "type": "string"
+                },
+                "registrations": {
+                    "type": "integer"
+                },
+                "uploads": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_admin.Entry": {
             "type": "object",
             "properties": {
+                "directory_id": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -5612,6 +5857,9 @@ const docTemplate = `{
                         "directory",
                         "file"
                     ]
+                },
+                "location": {
+                    "type": "string"
                 },
                 "mime_type": {
                     "type": "string"
@@ -5630,6 +5878,26 @@ const docTemplate = `{
                     "example": ""
                 },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_admin.FeedbackInput": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "subject": {
                     "type": "string"
                 }
             }
@@ -5654,6 +5922,15 @@ const docTemplate = `{
         "internal_admin.Overview": {
             "type": "object",
             "properties": {
+                "active": {
+                    "type": "integer"
+                },
+                "activity": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_admin.DailyActivity"
+                    }
+                },
                 "average_share_links": {
                     "type": "number"
                 },
@@ -5662,6 +5939,9 @@ const docTemplate = `{
                 },
                 "average_storage_used": {
                     "type": "string"
+                },
+                "files": {
+                    "type": "integer"
                 },
                 "role_percentages": {
                     "type": "object",
@@ -5689,6 +5969,9 @@ const docTemplate = `{
                 },
                 "storage_used": {
                     "type": "string"
+                },
+                "unread": {
+                    "type": "integer"
                 },
                 "users": {
                     "type": "integer"
@@ -5723,6 +6006,31 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_admin.Reply": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "resolve": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_admin.StatusChange": {
+            "type": "object",
+            "properties": {
+                "open": {
+                    "type": "boolean"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_admin.StorageLeader": {
             "type": "object",
             "properties": {
@@ -5734,6 +6042,20 @@ const docTemplate = `{
                     "example": ""
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_admin.Template": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "title": {
                     "type": "string"
                 }
             }
@@ -6643,7 +6965,13 @@ const docTemplate = `{
                 "action": {
                     "type": "string"
                 },
+                "active": {
+                    "type": "boolean"
+                },
                 "audio": {
+                    "type": "boolean"
+                },
+                "automatic": {
                     "type": "boolean"
                 },
                 "command": {
@@ -6657,6 +6985,10 @@ const docTemplate = `{
                 },
                 "directory": {
                     "type": "string"
+                },
+                "duration": {
+                    "type": "number",
+                    "format": "float64"
                 },
                 "favoriteCursor": {
                     "type": "string"
@@ -6673,8 +7005,14 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "muted": {
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
+                },
+                "notify": {
+                    "type": "boolean"
                 },
                 "order": {
                     "type": "array",
@@ -6686,6 +7024,10 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "position": {
+                    "type": "number",
+                    "format": "float64"
+                },
+                "rate": {
                     "type": "number",
                     "format": "float64"
                 },

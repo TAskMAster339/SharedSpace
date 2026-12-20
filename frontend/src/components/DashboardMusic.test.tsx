@@ -68,3 +68,12 @@ test('track picker uses the site menu and supports escape and selection', async 
     expect(toggleTrack).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' })),
   );
 });
+
+test('hides an empty library until tracks are available', async () => {
+  (getDirectoryContents as jest.Mock)
+    .mockReset()
+    .mockResolvedValue({ id: 'root', name: 'Музыка', files: [], subdirectories: [] });
+  const { container } = render(<DashboardMusic token="t" revision={0} />);
+  await waitFor(() => expect(getDirectoryContents).toHaveBeenCalled());
+  expect(container).toBeEmptyDOMElement();
+});

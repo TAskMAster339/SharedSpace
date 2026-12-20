@@ -1,3 +1,4 @@
+import FeedbackPage from './pages/FeedbackPage';
 import { Together } from './components/Together';
 import { DeviceEngine } from './components/Devices';
 import { NotificationStream } from './components/Notifications';
@@ -94,6 +95,14 @@ const App: React.FC = () => {
           element={
             <Layout>
               <MainPage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/feedback"
+          element={
+            <Layout>
+              <FeedbackPage />
             </Layout>
           }
         />

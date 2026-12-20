@@ -5,7 +5,6 @@ import {
   Button,
   MantineProvider,
   Stack,
-  Tabs,
   Title,
   type CSSVariablesResolver,
 } from '@mantine/core';
@@ -37,8 +36,18 @@ import '@mantine/core/styles/Popover.css';
 import '@mantine/core/styles/Combobox.css';
 import '@mantine/core/styles/Progress.css';
 import '@mantine/core/styles/Tabs.css';
-import { Shield } from 'lucide-react';
-import { Account } from '../../api/admin';
+import {
+  Shield,
+  Users,
+  FolderOpen,
+  MessagesSquare,
+  History,
+  LayoutDashboard,
+  Menu,
+} from 'lucide-react';
+import './admin.css';
+import { AdminFeedback } from './AdminFeedback';
+import { Account, Overview } from '../../api/admin';
 import { ApiError } from '../../api/client';
 import { useRootTheme } from '../../hooks/useTheme';
 import { AdminAccounts } from './AdminAccounts';
@@ -92,7 +101,7 @@ const adminThemeVariables: CSSVariablesResolver = () => ({
 export default function AdminPage() {
   const theme = useRootTheme();
   const { data, error, reload } = useAdminQuery<null>('/session');
-  const [owner, setOwner] = useState<Account>();
+
   return (
     <MantineProvider
       forceColorScheme={theme}
@@ -117,29 +126,83 @@ export default function AdminPage() {
         ) : data === undefined ? (
           <QueryStatus error={error} retry={reload} />
         ) : (
-          <Tabs defaultValue="overview" keepMounted={false}>
-            <Tabs.List>
-              <Tabs.Tab value="overview">Сводка</Tabs.Tab>
-              <Tabs.Tab value="accounts">Пользователи</Tabs.Tab>
-              <Tabs.Tab value="audit">Журнал</Tabs.Tab>
-            </Tabs.List>
-            <Tabs.Panel value="overview" pt="lg">
-              <AdminOverview />
-            </Tabs.Panel>
-            <Tabs.Panel value="accounts" pt="lg">
-              <div hidden={!!owner}>
-                <AdminAccounts onBrowse={setOwner} />
-              </div>
-              {owner && (
-                <AdminFiles key={owner.id} account={owner} onBack={() => setOwner(undefined)} />
-              )}
-            </Tabs.Panel>
-            <Tabs.Panel value="audit" pt="lg">
-              <AdminAudit />
-            </Tabs.Panel>
-          </Tabs>
+          <Workspace />
         )}
       </Stack>
     </MantineProvider>
+  );
+}
+
+const sections = [
+  ['overview', 'Сводка', LayoutDashboard],
+  ['accounts', 'Пользователи', Users],
+  ['files', 'Файлы', FolderOpen],
+  ['feedback', 'Обратная связь', MessagesSquare],
+  ['audit', 'Журнал действий', History],
+] as const;
+
+function Workspace() {
+  const [tab, setTab] = useState<string>('overview');
+  const [open, toggle] = useState(false);
+  const [owner, setOwner] = useState<Account>();
+  const summary = useAdminQuery<Overview>('/overview');
+  return (
+    <div className="admin-work">
+      <aside>
+        <button
+          className="flex items-center gap-2 py-2 font-semibold lg:hidden"
+          aria-expanded={open}
+          onClick={() => toggle(!open)}
+        >
+          <Menu size={18} />
+          {sections.find((s) => s[0] === tab)?.[1]}
+        </button>
+        <nav aria-label="Администрирование" className={open ? 'block' : 'hidden lg:block'}>
+          {sections.map(([key, label, Icon]) => (
+            <button
+              key={key}
+              aria-current={tab === key ? 'page' : undefined}
+              onClick={() => {
+                setTab(key);
+                toggle(false);
+                if (key === 'overview') summary.reload();
+              }}
+            >
+              <Icon size={18} />
+              {label}
+              {key === 'feedback' && !!summary.data?.unread && (
+                <strong className="ml-auto text-brand">{summary.data.unread}</strong>
+              )}
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <div className="admin-body">
+        {tab === 'overview' && <AdminOverview {...summary} />}
+        <div hidden={tab !== 'accounts' && (tab !== 'files' || !!owner)}>
+          {tab === 'files' && !owner && (
+            <p className="mb-4 text-theme-secondary">Выберите пользователя для просмотра файлов.</p>
+          )}
+          <AdminAccounts
+            onBrowse={(a) => {
+              setOwner(a);
+              setTab('files');
+            }}
+          />
+        </div>
+        {tab === 'files' && owner && (
+          <AdminFiles
+            key={owner.id}
+            account={owner}
+            onBack={() => {
+              setOwner(undefined);
+              setTab('accounts');
+            }}
+          />
+        )}
+        {tab === 'audit' && <AdminAudit />}
+        {tab === 'feedback' && <AdminFeedback refresh={summary.reload} />}
+      </div>
+    </div>
   );
 }

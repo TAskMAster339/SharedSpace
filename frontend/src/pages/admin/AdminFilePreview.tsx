@@ -165,14 +165,19 @@ export function AdminFilePreview({
   file,
   owner,
   directory,
+  mode,
   onClose,
 }: {
   file: DirectoryEntry;
   owner: string;
   directory: string;
+  mode?: string;
   onClose: () => void;
 }) {
-  const query = new URLSearchParams({ directory_id: directory }).toString();
+  const query = new URLSearchParams({
+    directory_id: directory,
+    ...(mode ? { mode } : {}),
+  }).toString();
   const { data, error, reload } = useAdminQuery<PreviewSource>(
     `/users/${owner}/files/${file.id}/content`,
     query,

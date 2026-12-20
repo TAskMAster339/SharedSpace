@@ -1,3 +1,4 @@
+import { getFileMetadata } from '../api/files';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -6,6 +7,7 @@ import { overview, recentlyOpened, discover } from '../api/dashboard';
 import { getStorageUsage } from '../api/users';
 import { apiRequest } from '../api/client';
 import { useUploadStore } from '../store/uploadStore';
+jest.mock('../api/files', () => ({ getFileMetadata: jest.fn().mockResolvedValue({}) }));
 
 jest.mock(
   'react-router-dom',
@@ -34,6 +36,7 @@ jest.mock('../hooks/useAuth', () => ({
 }));
 const base = { hasFiles: false, activity: [], sessions: [], videos: [] };
 beforeEach(() => {
+  (getFileMetadata as jest.Mock).mockResolvedValue({});
   window.matchMedia = jest.fn().mockReturnValue({
     matches: false,
     addEventListener: jest.fn(),
@@ -200,4 +203,54 @@ test('many pins expand, collapse and preview can be cancelled', async () => {
   expect(screen.queryByText('Папка 0')).toBeNull();
   fireEvent.click(screen.getByText('Отмена'));
   expect(screen.getByText('Папка 0')).toBeVisible();
+});
+
+test('onboarding starts compact and expands to show actions', async () => {
+  (overview as jest.Mock).mockResolvedValue({ ...base, hasFiles: true });
+  show();
+  const summary = await screen.findByText('Начало работы');
+  expect(screen.getByText('Создать общую папку')).not.toBeVisible();
+  fireEvent.click(summary);
+  expect(screen.getByText('Создать общую папку')).toBeVisible();
+  expect(screen.getByText('2 из 4')).toBeVisible();
+});
+
+test('returning restores the winner and filter, revoked access replaces it', async () => {
+  (overview as jest.Mock).mockResolvedValue({ ...base, hasFiles: true });
+  (discover as jest.Mock)
+    .mockReset()
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({
+      id: 'winner',
+      directory: 'root',
+      name: 'test.pdf',
+      mime: 'application/pdf',
+      size: 10,
+    })
+    .mockResolvedValue(null);
+  (getFileMetadata as jest.Mock)
+    .mockResolvedValueOnce({
+      filename: 'test.pdf',
+      directory_id: 'root',
+      mime_type: 'application/pdf',
+      size: 10,
+    })
+    .mockRejectedValueOnce({ status: 403 });
+  const dashboard = <DashboardHome token="t" root="root" revision={0} refresh={jest.fn()} />;
+  const { unmount: leave } = render(dashboard);
+  await screen.findByText('Нет файлов этого типа');
+  fireEvent.change(screen.getByLabelText('Тип случайного файла'), {
+    target: { value: 'document' },
+  });
+  await screen.findByText('Открыть');
+  leave();
+  const { unmount: leaveAgain } = render(dashboard);
+  expect(await screen.findByText('Открыть')).toHaveAttribute('href', '/files/winner');
+  expect(screen.getByLabelText('Тип случайного файла')).toHaveValue('document');
+  expect(discover).toHaveBeenCalledTimes(2);
+  leaveAgain();
+  render(dashboard);
+  await screen.findByText('Нет файлов этого типа');
+  expect(discover).toHaveBeenCalledTimes(3);
+  expect(screen.queryByText('test.pdf')).toBeNull();
 });

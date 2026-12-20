@@ -1,3 +1,4 @@
+import { useRemote } from '../store/remotePlayback';
 import { rememberOpenedFile } from '../api/dashboard';
 import { audioSession } from '../store/sessionPlayer';
 import { useEffect, useRef } from 'react';
@@ -107,6 +108,7 @@ export function AudioEngine() {
         useAudioPlayback.setState({ playing: true });
       }}
       onPause={() => {
+        if (useRemote.getState().source) return;
         if ('mediaSession' in navigator) {
           navigator.mediaSession.playbackState = useAudioPlayback.getState().track
             ? 'paused'
@@ -115,6 +117,7 @@ export function AudioEngine() {
         useAudioPlayback.setState({ playing: false });
       }}
       onTimeUpdate={({ currentTarget }) => {
+        if (useRemote.getState().source) return;
         const { currentTime, duration, playbackRate } = currentTarget;
         if ('mediaSession' in navigator && Number.isFinite(duration) && duration > 0) {
           navigator.mediaSession.setPositionState?.({
@@ -126,6 +129,7 @@ export function AudioEngine() {
         useAudioPlayback.setState({ position: currentTime });
       }}
       onDurationChange={({ currentTarget }) =>
+        !useRemote.getState().source &&
         useAudioPlayback.setState({
           duration: Number.isFinite(currentTarget.duration) ? currentTarget.duration : 0,
         })
@@ -137,7 +141,7 @@ export function AudioEngine() {
       onPlaying={trackPlaying}
       onWaiting={watchTrackBuffering}
       onStalled={watchTrackBuffering}
-      onError={() => void recoverTrack()}
+      onError={() => !useRemote.getState().source && void recoverTrack()}
     />
   );
 }

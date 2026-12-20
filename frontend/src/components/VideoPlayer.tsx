@@ -1,3 +1,5 @@
+import { remoteCommand, useRemote } from '../store/remotePlayback';
+import { useAudioPlayback } from '../store/audioPlaybackStore';
 import { useFileSession, useSessionPlayer, requestPlayback } from '../store/sessionPlayer';
 import { DeviceButton } from './DeviceButton';
 import { TogetherButton } from './Together';
@@ -55,9 +57,40 @@ export function VideoPlayer({
   const video = useRef<HTMLVideoElement>(null);
   const group = useFileSession(fileId);
   const joined = useSessionPlayer((s) => s.joinedRoom);
-  const resume = useProgress(video, group ? undefined : fileId);
+  const source = useRemote((s) => (!group && !joined && fileId ? s.source : undefined));
+  const offline = useRemote((s) => (fileId && s.offline?.File === fileId ? s.offline : undefined));
+  const remote = source?.File === fileId ? source : undefined;
+  const mirrorTime = useAudioPlayback((s) => (remote || offline ? s.position : 0));
+  const resume = useProgress(video, group || source || offline ? undefined : fileId);
+  const requested = useRef(!source);
+  React.useEffect(() => {
+    if (source && start && fileId && !requested.current) {
+      requested.current = true;
+      if (!remote) remoteCommand('start', { Audio: false, File: fileId, Playing: true });
+    }
+  }, [source, start, fileId, remote]);
+  React.useEffect(() => {
+    const el = video.current;
+    if (remote && el && el.readyState >= 1 && Math.abs(el.currentTime - mirrorTime) > 1)
+      el.currentTime = mirrorTime;
+  }, [remote, mirrorTime]);
+  if (remote) {
+    if (previous) previous = () => remoteCommand('previous');
+    if (next) next = () => remoteCommand('next');
+    automatic = remote.Automatic;
+    if (onAutomatic) onAutomatic = (Automatic) => remoteCommand('automatic', { Automatic });
+  }
+
   const locked = !!group && (!group.control || group.busy);
   const seek = (position: number) => {
+    if (remote) {
+      remoteCommand('seek', { Position: position });
+      return;
+    }
+    if (offline) {
+      useAudioPlayback.setState({ position });
+      return;
+    }
     if (group) {
       if (!locked) group.play(group.playing, position);
     } else if (video.current) video.current.currentTime = position;
@@ -72,10 +105,11 @@ export function VideoPlayer({
   }
 
   const container = useRef<HTMLDivElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(0);
-  const [length, setLength] = useState(0);
-  const [volume, setVolume] = useState(1);
+  const [localPlaying, setPlaying] = useState(false);
+  const [localTime, setTime] = useState(0);
+  const [localLength, setLength] = useState(0);
+  const [localRate, setLocalRate] = useState(1);
+  const [localVolume, setVolume] = useState(1);
   React.useEffect(() => {
     if (group && video.current) video.current.playbackRate = 1;
   }, [group]);
@@ -83,8 +117,21 @@ export function VideoPlayer({
     const value = useSessionPlayer.getState().videoVolume;
     if (group?.file && video.current && value !== undefined) video.current.volume = value;
   }, [group?.file]);
+  const playing = remote?.Playing ?? localPlaying;
+  const time = remote || offline ? mirrorTime : localTime;
+  const length = remote?.Duration || localLength;
+  const volume = remote ? (remote.Muted ? 0 : remote.Volume) : localVolume;
   const [failed, setFailed] = useState(false);
   const toggle = () => {
+    if (offline) {
+      window.dispatchEvent(new Event('media-resume'));
+      return;
+    }
+    if (source) {
+      if (remote) remoteCommand(remote.Playing ? 'pause' : 'play');
+      else remoteCommand('start', { Audio: false, File: fileId, Playing: true });
+      return;
+    }
     if (group) {
       if (group.blocked) return group.unlock();
       if (!locked) group.play(!group.playing);
@@ -120,6 +167,10 @@ export function VideoPlayer({
       )?.webkitEnterFullscreen?.();
   };
   const mute = () => {
+    if (remote) {
+      remoteCommand('mute');
+      return;
+    }
     const el = video.current;
     if (!el) return;
     if (!el.volume) {
@@ -137,10 +188,10 @@ export function VideoPlayer({
         toggle();
         break;
       case 'arrowright':
-        seek(Math.min(length, el.currentTime + 5));
+        seek(Math.min(length, time + 5));
         break;
       case 'arrowleft':
-        seek(Math.max(0, el.currentTime - 5));
+        seek(Math.max(0, time - 5));
         break;
       case 'm':
         mute();
@@ -198,7 +249,7 @@ export function VideoPlayer({
           aria-label="Видеозапись"
           ref={video}
           data-file={fileId}
-          autoPlay={start && !joined}
+          autoPlay={start && !joined && !source && !offline}
           onEnded={onEnded}
           playsInline
           src={src}
@@ -211,6 +262,7 @@ export function VideoPlayer({
           onDurationChange={(e) =>
             setLength(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
           }
+          onRateChange={(e) => setLocalRate(e.currentTarget.playbackRate)}
           onVolumeChange={(e) => {
             const value = e.currentTarget.muted ? 0 : e.currentTarget.volume;
             setVolume(value);
@@ -234,6 +286,7 @@ export function VideoPlayer({
         </button>
       </div>
       <div className="px-3 py-2">
+        {remote && <span className="text-xs">Воспроизведение на {remote.Name}</span>}
         <input
           type="range"
           className="w-full accent-[var(--brand)]"
@@ -292,6 +345,10 @@ export function VideoPlayer({
             step={0.01}
             value={volume}
             onChange={(e) => {
+              if (remote) {
+                remoteCommand('volume', { Volume: Number(e.target.value) });
+                return;
+              }
               if (video.current) {
                 video.current.muted = false;
                 video.current.volume = Number(e.target.value);
@@ -303,9 +360,10 @@ export function VideoPlayer({
               data-expanded-control
               aria-label="Скорость"
               className="ml-auto bg-black p-2"
-              defaultValue="1"
+              value={remote?.Rate || localRate}
               onChange={(e) => {
-                if (video.current) video.current.playbackRate = Number(e.target.value);
+                if (remote) remoteCommand('rate', { Rate: Number(e.target.value) });
+                else if (video.current) video.current.playbackRate = Number(e.target.value);
               }}
             >
               {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (

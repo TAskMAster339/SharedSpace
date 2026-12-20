@@ -1,3 +1,4 @@
+import { useRemote } from '../store/remotePlayback';
 import { useSessionPlayer } from '../store/sessionPlayer';
 import { TogetherButton } from './Together';
 import { TrackFavoriteButton } from './ui/TrackFavoriteButton';
@@ -73,6 +74,7 @@ function PlaybackFill({
 }
 
 export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean }) {
+  const remote = useRemote((s) => s.source ?? s.offline);
   const activeTrack = useAudioPlayback((state) => state.track);
   const location = useLocation();
   const gesture = useRef<MobileTrackGesture>();
@@ -104,7 +106,11 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
     };
   }, [track?.id, track?.publicPath]);
 
-  if (!displayedTrack) return null;
+  if (
+    !displayedTrack ||
+    (displayedTrack.video && location.pathname === '/files/' + displayedTrack.id)
+  )
+    return null;
 
   function startGesture(event: React.PointerEvent<HTMLElement>) {
     if (!event.isPrimary) return;
@@ -207,7 +213,7 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
         preview={seekPreview}
       />
       <Link
-        to="/player"
+        to={displayedTrack.video ? trackPath(displayedTrack) : '/player'}
         state={{ returnPath: location.pathname + location.search }}
         aria-label={`Открыть плеер: ${displayedTrack.name}`}
         tabIndex={closing ? -1 : undefined}
@@ -225,7 +231,11 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
           {formatPlaybackTime(seekPreview)}
         </span>
       )}
-      {track && !track.publicPath && !closing && <TrackFavoriteButton fileId={track.id} />}
+      {remote && !closing ? (
+        <MobileRemoteToggle />
+      ) : (
+        track && !track.publicPath && !closing && <TrackFavoriteButton fileId={track.id} />
+      )}
       <StopButton
         disabled={closing}
         onStop={() => {
@@ -239,6 +249,18 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
   );
 }
 
+function MobileRemoteToggle() {
+  const playing = useAudioPlayback((s) => s.playing);
+  return (
+    <button
+      className={control + ' relative'}
+      aria-label={playing ? 'Пауза' : 'Воспроизвести'}
+      onClick={() => toggleTrack()}
+    >
+      {playing ? <Pause size={18} /> : <Play size={18} />}
+    </button>
+  );
+}
 function useMiniPlayback() {
   const track = useAudioPlayback((state) => state.track);
   const compact = useAudioPlayback((state) => state.compact);
@@ -566,10 +588,10 @@ export function DesktopAudioMiniPlayer() {
           <div className="flex items-center justify-end [grid-area:actions]">
             {!compact && (
               <>
-                {!group && <PlaybackModes hasPlaylist={hasPlaylist} />}
+                {!group && !track.video && <PlaybackModes hasPlaylist={hasPlaylist} />}
                 <PlaybackVolume floating />
                 <Link
-                  to="/player"
+                  to={track.video ? trackPath(track) : '/player'}
                   state={{ returnPath: location.pathname + location.search }}
                   aria-label="Открыть плеер на весь экран"
                   title="На весь экран"

@@ -79,6 +79,7 @@ func (m *SMTPMailer) Send(_ context.Context, to, subject, htmlBody, textBody str
 	}
 	defer conn.Close()
 
+	conn.SetDeadline(time.Now().Add(smtpHelloTimeout))
 	c, err := smtp.NewClient(conn, m.host)
 	if err != nil {
 		return fmt.Errorf("smtp new client: %w", err)
@@ -114,14 +115,13 @@ func (m *SMTPMailer) Send(_ context.Context, to, subject, htmlBody, textBody str
 	if err != nil {
 		return fmt.Errorf("smtp DATA: %w", err)
 	}
-	defer w.Close()
 
 	msg := buildMessage(m.from, m.fromName, to, subject, htmlBody, textBody, m.logoBytes)
 	if _, err := w.Write([]byte(msg)); err != nil {
 		return fmt.Errorf("smtp write body: %w", err)
 	}
 
-	return nil
+	return w.Close()
 }
 
 var logoCID = "logo@sharedspace"

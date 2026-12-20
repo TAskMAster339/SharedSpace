@@ -1,3 +1,4 @@
+import { useRemote } from '../../store/remotePlayback';
 import { useFileSession, requestPlayback } from '../../store/sessionPlayer';
 import { DeviceButton } from '../DeviceButton';
 import { TogetherButton } from '../Together';
@@ -8,6 +9,7 @@ import { ChevronDown, Maximize2, Music2, Pause, Play, SkipBack, SkipForward } fr
 import {
   advanceTrack,
   seekTrack,
+  setTrackVolume,
   stopTrack,
   toggleTrack,
   useAudioPlayback,
@@ -86,6 +88,7 @@ export function AudioPreview({
   const locked = !!group && (!group.control || group.busy);
   const index = group?.queue.findIndex((f) => f.id === session?.id) ?? -1;
   const playback = useAudioPlayback();
+  const remote = useRemote((s) => s.source);
   const active =
     !!session &&
     playback.track?.id === session.id &&
@@ -240,10 +243,22 @@ export function AudioPreview({
               onChange={(event) => seekTrack(event.currentTarget.valueAsNumber)}
             />
             <span>{formatPlaybackTime(duration)}</span>
-            <div className="hidden md:block">
+            <div className={remote ? 'block' : 'hidden md:block'}>
               <PlaybackVolume floating />
             </div>
           </div>
+          {remote && (
+            <label className="hidden items-center gap-3 text-xs text-theme-secondary [@media(hover:none)]:flex">
+              Громкость
+              <PlaybackSlider
+                aria-label="Громкость устройства"
+                max={1}
+                value={playback.muted ? 0 : playback.volume}
+                step={0.01}
+                onChange={(event) => setTrackVolume(event.currentTarget.valueAsNumber)}
+              />
+            </label>
+          )}
           <div
             role="group"
             aria-label="Управление воспроизведением"

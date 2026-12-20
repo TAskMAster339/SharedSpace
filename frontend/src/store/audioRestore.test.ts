@@ -6,6 +6,7 @@ import {
   playTrack,
   seekTrack,
   rememberAudio,
+  resumeTrack,
   stopTrack,
   useAudioPlayback,
   queueOrder,
@@ -33,6 +34,11 @@ test('restores a private queue on pause, then drops revoked audio', async () => 
   const close = rememberAudio('alice');
   await waitFor(() => expect(useAudioPlayback.getState().position).toBe(23));
   expect(audio.paused).toBe(true);
+  expect(audio.hasAttribute('src')).toBe(false);
+  jest.spyOn(audio, 'play').mockResolvedValue(undefined);
+  resumeTrack();
+  expect(audio.getAttribute('src')).toBe('/fresh-signed-url');
+  expect(audio.currentTime).toBe(23);
   expect(queueOrder()).toEqual([id]);
   expect(localStorage.getItem('sharedspace-queue:alice')).not.toContain('signed');
   window.dispatchEvent(new Event('directory-sync'));

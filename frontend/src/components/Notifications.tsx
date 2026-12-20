@@ -1,3 +1,4 @@
+import { setStreamConnected } from '../api/media';
 import { useSessionPlayer } from '../store/sessionPlayer';
 import { invitePath } from './Together';
 import { signalDirectoryChange } from '../hooks/useLiveDirectory';
@@ -109,11 +110,14 @@ export function NotificationStream() {
       socket.onopen = () => socket.send(token);
       socket.onmessage = ({ data }) => {
         if (closed) return;
+        setStreamConnected(true);
         const [kind, id] = String(data).split(':');
-        if (kind === 'ping') return;
+        if (kind === 'ping') {
+          delay = 1000;
+          return;
+        }
         if (kind === 'media' || kind === 'sync') window.dispatchEvent(new Event('media-sync'));
         if (kind === 'media') return;
-        delay = 1000;
         if (kind === 'files' || kind === 'access') {
           signalDirectoryChange(id || undefined);
           return;
@@ -127,6 +131,7 @@ export function NotificationStream() {
       };
       socket.onclose = () => {
         if (!closed) {
+          setStreamConnected(false);
           refresh();
           timer = window.setTimeout(connect, delay);
           delay = Math.min(30000, delay * 2);
@@ -138,6 +143,7 @@ export function NotificationStream() {
     window.addEventListener('focus', focus);
     return () => {
       closed = true;
+      setStreamConnected(false);
       window.clearTimeout(timer);
       socket.close();
       ids.clear();

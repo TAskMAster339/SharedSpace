@@ -10,16 +10,27 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { Overview } from '../../api/admin';
+import { Overview, AuditEvent, Page } from '../../api/admin';
 import { formatFileSize } from '../../utils/format';
 import { displayNumber, QueryStatus, roleLabels, useAdminQuery } from './shared';
 
-export function AdminOverview() {
-  const { data, error, reload } = useAdminQuery<Overview>('/overview');
+export function AdminOverview({
+  data,
+  error,
+  reload,
+}: {
+  data?: Overview;
+  error?: unknown;
+  reload: () => void;
+}) {
+  const recent = useAdminQuery<Page<AuditEvent>>('/audit');
   if (!data) return <QueryStatus error={error} retry={reload} />;
 
   const metrics = [
-    { label: 'Пользователи', value: displayNumber.format(data.users) },
+    {
+      label: 'Пользователи',
+      value: displayNumber.format(data.users) + ' · ' + data.active + ' активных',
+    },
     {
       label: 'Занято в хранилище',
       value: formatFileSize(Number(data.storage_used)),
@@ -41,9 +52,16 @@ export function AdminOverview() {
     <Stack gap="lg">
       <Group justify="space-between">
         <Title order={2} size="h4">
-          Показатели хранилища
+          Сводка
         </Title>
-        <Button variant="default" size="compact-sm" onClick={reload}>
+        <Button
+          variant="default"
+          size="compact-sm"
+          onClick={() => {
+            reload();
+            recent.reload();
+          }}
+        >
           Обновить
         </Button>
       </Group>
@@ -67,6 +85,38 @@ export function AdminOverview() {
       <Text size="xs" c="dimmed">
         Занятый объём включает корзину. В число ссылок входят отключённые ссылки.
       </Text>
+      <Group>
+        <strong>Файлов: {data.files}</strong>
+        <strong>Новых обращений: {data.unread}</strong>
+      </Group>
+      <SimpleGrid cols={{ base: 1, md: 2 }}>
+        {(['registrations', 'uploads'] as const).map((key) => {
+          const max = Math.max(1, ...data.activity.map((d) => d[key]));
+          return (
+            <figure key={key}>
+              <figcaption className="mb-3 font-semibold">
+                {key === 'uploads' ? 'Загрузки файлов' : 'Регистрации'} · 14 дней
+              </figcaption>
+              <div className="flex h-32 items-end gap-1">
+                {data.activity.map((d) => (
+                  <div
+                    className="flex h-full min-w-0 flex-1 flex-col justify-end text-center text-xs"
+                    key={d.day}
+                    title={d.day + ': ' + d[key]}
+                  >
+                    <span>{d[key] || ''}</span>
+                    <div
+                      className="my-1 min-h-px bg-brand"
+                      style={{ height: (d[key] / max) * 70 + '%' }}
+                    />
+                    <span className="text-theme-secondary">{d.day.slice(-2)}</span>
+                  </div>
+                ))}
+              </div>
+            </figure>
+          );
+        })}
+      </SimpleGrid>
       <SimpleGrid cols={{ base: 1, md: 2 }}>
         <Card withBorder radius="md">
           <Title order={3} size="h5" mb="md">
@@ -116,6 +166,25 @@ export function AdminOverview() {
           )}
         </Card>
       </SimpleGrid>
+      <h3 className="font-semibold">Последние действия</h3>
+      {!recent.data ? (
+        <QueryStatus error={recent.error} retry={recent.reload} />
+      ) : recent.data.items.length ? (
+        recent.data.items.slice(0, 5).map((a) => (
+          <div
+            key={a.id}
+            className="flex flex-wrap justify-between gap-2 border-b border-theme pb-2 text-sm"
+          >
+            <span>
+              {a.actor_username} ·{' '}
+              {a.action === 'file_delete' ? 'Удаление файла' : 'Изменение аккаунта'}
+            </span>
+            <time>{new Date(a.created_at).toLocaleString('ru-RU')}</time>
+          </div>
+        ))
+      ) : (
+        <p className="text-sm text-theme-secondary">Записей пока нет</p>
+      )}
     </Stack>
   );
 }

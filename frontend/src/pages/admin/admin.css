@@ -1,0 +1,68 @@
+.admin-work {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  align-items: start;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.admin-work aside {
+  position: sticky;
+  top: 5rem;
+}
+.admin-work aside nav button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.admin-work aside nav button:hover {
+  background: var(--bg-hover);
+}
+.admin-work aside nav button[aria-current] {
+  background: var(--brand-light);
+  color: var(--brand);
+}
+.admin-body {
+  min-width: 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: clamp(0.875rem, 2vw, 2rem);
+}
+.admin-work :is(select, input:not([class*='mantine-']), textarea:not([class*='mantine-'])) {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  padding: 0.55rem 0.75rem;
+  max-width: 100%;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+}
+.admin-body .mantine-Table-th {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  background: var(--bg-tertiary);
+  font-weight: 500;
+}
+.admin-body .mantine-Table-td {
+  padding-block: 1rem;
+}
+.admin-work :focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+  .admin-work {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .admin-work aside {
+    position: static;
+  }
+}

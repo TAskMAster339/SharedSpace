@@ -7,6 +7,8 @@ import (
 )
 
 type Device struct {
+	Duration, Rate                          float64
+	Active, Muted, Automatic                bool
 	Device, Name, File, ID, Command, Target string
 	Shuffle                                 bool
 	Repeat, FavoriteCursor                  string
@@ -16,16 +18,17 @@ type Device struct {
 	Order                                   []string
 }
 type Devices struct {
+	Now     int64
 	List    []Device
 	Pending *Device
 }
 
 func (s service) device(q Request) (Devices, error) {
-	var out Devices
+	out := Devices{Now: s.now}
 	if !valid(q.Device) {
 		return out, invalid
 	}
-	d := Device{Device: q.Device, Name: q.Name, Playing: q.Playing, File: q.File, Audio: q.Audio, Position: q.Position, Volume: q.Volume, Updated: s.now, ID: q.ID, Command: q.Command, Target: q.Target, Order: q.Order, Shuffle: q.Shuffle, Repeat: q.Repeat, FavoriteCursor: q.FavoriteCursor}
+	d := Device{Active: q.Active && q.File != "", Duration: q.Duration, Rate: q.Rate, Muted: q.Muted, Automatic: q.Automatic, Device: q.Device, Name: q.Name, Playing: q.Playing, File: q.File, Audio: q.Audio, Position: q.Position, Volume: q.Volume, Updated: s.now, ID: q.ID, Command: q.Command, Target: q.Target, Order: q.Order, Shuffle: q.Shuffle, Repeat: q.Repeat, FavoriteCursor: q.FavoriteCursor}
 	var err error
 	switch q.Action {
 	case "disconnect":
@@ -60,7 +63,15 @@ func (s service) device(q Request) (Devices, error) {
 			if ok, e := s.check.Can(s.ctx, s.uid, dir, access.ActionView); e != nil || !ok {
 				return out, denied
 			}
-		case "play", "pause", "seek", "next", "previous", "volume":
+		case "modes":
+			if q.Repeat != "off" && q.Repeat != "playlist" && q.Repeat != "track" {
+				return out, invalid
+			}
+		case "rate":
+			if q.Rate < 0.5 || q.Rate > 2 {
+				return out, invalid
+			}
+		case "release", "mute", "automatic", "stop", "play", "pause", "seek", "next", "previous", "volume":
 		default:
 			return out, invalid
 		}
@@ -83,7 +94,7 @@ func (s service) device(q Request) (Devices, error) {
 	if err != nil {
 		return out, err
 	}
-	if q.Action == "ack" || q.Action == "command" {
+	if q.Action == "ack" || q.Action == "command" || (q.Action == "heartbeat" && q.Notify) {
 		if err = s.signal(s.uid); err != nil {
 			return out, err
 		}

@@ -24,6 +24,10 @@ export interface Account extends AccountSettings {
 }
 
 export interface Overview {
+  active: number;
+  files: number;
+  unread: number;
+  activity: { day: string; registrations: number; uploads: number }[];
   users: number;
   storage_used: string;
   average_storage_used: string;
@@ -42,6 +46,8 @@ export interface Page<T> {
 }
 
 export interface DirectoryEntry {
+  directory_id?: string;
+  location?: string;
   id: string;
   name: string;
   kind: 'directory' | 'file';
