@@ -326,6 +326,7 @@ export function Memories({ items }: { items: MemoryFile[] }) {
           <Link className="min-w-0 hover:text-brand" key={f.id} to={'/files/' + f.id}>
             <span className="relative grid h-24 place-items-center overflow-hidden rounded-theme bg-theme-tertiary">
               <FilePreview
+                posterOnly
                 type={resolveFileIconType(f.mime, f.name.split('.').pop() || '')}
                 fileId={f.id}
                 tile={f.mime.startsWith('image/')}

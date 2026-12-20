@@ -171,6 +171,10 @@ export function resumeTrack() {
   intentToPlay = true;
   const request = revision;
   const track = useAudioPlayback.getState().track;
+  if (track?.src && !player.hasAttribute('src')) {
+    player.src = track.src;
+    player.currentTime = useAudioPlayback.getState().position;
+  }
   if (player.error && track) {
     recoveryAttempts = 0;
     void recoverTrack();
@@ -219,6 +223,7 @@ export function playTrack(track: PlaybackTrack, preserveOrder = false, autoplay 
   if (
     current.track?.id !== track.id ||
     current.track.publicPath !== track.publicPath ||
+    !player.hasAttribute('src') ||
     !current.track.src
   ) {
     invalidateTransition();
@@ -774,8 +779,8 @@ export function rememberAudio(user: string) {
       const { url } = await getFileContentUrl(token, file.id);
       if (!active() || !player) return;
       restoreOrder(Array.isArray(saved.order) ? saved.order : []);
-      playTrack(
-        {
+      useAudioPlayback.setState({
+        track: {
           id: file.id,
           name: file.filename,
           directoryId: file.directory_id,
@@ -784,10 +789,10 @@ export function rememberAudio(user: string) {
           favoriteCursor:
             typeof saved.favoriteCursor === 'string' ? saved.favoriteCursor : undefined,
         },
-        true,
-        false,
-      );
-      if (Number.isFinite(saved.position) && saved.position > 0) seekTrack(saved.position);
+        playing: false,
+        duration: 0,
+        position: Number.isFinite(saved.position) && saved.position > 0 ? saved.position : 0,
+      });
     } catch (e) {
       if (active() && e instanceof ApiError && [403, 404].includes(e.status)) {
         stopTrack();

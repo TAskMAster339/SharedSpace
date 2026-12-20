@@ -1,6 +1,16 @@
 import { defaults, WidgetGrip, WidgetSettings, Memories, PinnedFolders } from './DashboardWidgets';
 import { Widget, WidgetLayout } from '../api/dashboard';
-import { Settings2 } from 'lucide-react';
+import {
+  Settings2,
+  ChevronDown,
+  ListChecks,
+  UserPlus,
+  UserCheck,
+  Pencil,
+  TextCursorInput,
+  Trash2,
+  ShieldCheck,
+} from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Circle, Upload, Users, ArrowRight, FolderPlus } from 'lucide-react';
@@ -23,6 +33,15 @@ import { Card, CardTitle } from './ui/Card';
 import { Button } from './ui/Button';
 import { formatPlaybackTime } from './ui/PlaybackSlider';
 
+const activityIcons: Record<string, typeof Upload> = {
+  invite: UserPlus,
+  accepted: UserCheck,
+  edit: Pencil,
+  rename: TextCursorInput,
+  delete: Trash2,
+  role: ShieldCheck,
+  file: Upload,
+};
 type Activity = { created: string; title: string; detail: string; path: string; kind: string };
 type Props = {
   token: string;
@@ -225,7 +244,7 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
           {videos.map((v) => (
             <Link className={row} key={v.id} to={'/files/' + v.id}>
               <span className="relative block h-12 w-16 sm:w-20 shrink-0 overflow-hidden rounded-theme bg-theme-tertiary">
-                <FilePreview fileId={v.id} type="video" position={v.position} fill />
+                <FilePreview posterOnly fileId={v.id} type="video" fill />
               </span>
               <span className="min-w-0 flex-1 truncate">
                 {v.name}
@@ -301,42 +320,53 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
       <Card className="order-1 p-4">
         <CardTitle>Недавняя активность</CardTitle>
         <div className="mt-2 divide-y divide-[var(--border)]">
-          {activity.map((item) => (
-            <div key={item.path + item.created + item.kind} className="py-0.5">
-              <Link
-                className={
-                  rowBase + ' flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3'
-                }
-                to={item.path}
-              >
-                <span className="min-w-0 max-w-full sm:flex-1">
-                  <span className="block truncate font-medium">{item.title}</span>
-                  <span className="block truncate text-xs text-theme-secondary">{item.detail}</span>
-                </span>
-                <time
-                  className="shrink-0 whitespace-nowrap text-xs tabular-nums text-theme-muted"
-                  dateTime={item.created}
-                >
-                  {new Date(item.created).toLocaleString('ru', {
-                    day: 'numeric',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </time>
-              </Link>
-            </div>
-          ))}
+          {activity.map((item) => {
+            const Icon = activityIcons[item.kind] ?? Upload;
+            return (
+              <div key={item.path + item.created + item.kind} className="py-0.5">
+                <Link className={rowBase + ' items-center gap-3'} to={item.path}>
+                  <Icon aria-hidden="true" size={18} className="shrink-0 text-brand" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{item.title}</span>
+                    <span className="block truncate text-xs text-theme-secondary">
+                      {item.detail}
+                    </span>
+                  </span>
+                  <time
+                    className="shrink-0 whitespace-nowrap text-xs tabular-nums text-theme-muted"
+                    dateTime={item.created}
+                  >
+                    {new Date(item.created).toLocaleString('ru', {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </time>
+                </Link>
+              </div>
+            );
+          })}
         </div>
       </Card>
     ),
     roulette: data && (data.hasFiles || data.activity.length > 0) && (
-      <Roulette token={token} root={rootId} />
+      <Roulette key={uid} user={uid} token={token} root={rootId} />
     ),
   };
   const columns = [layout.left, layout.right].map((ids) =>
     ids.filter((id) => !layout.hidden.includes(id) && widgets[id]),
   );
+  if (
+    !editing &&
+    !data?.layout &&
+    columns[0].length <= 2 &&
+    columns[1].includes('roulette') &&
+    columns[1].includes('storage')
+  ) {
+    columns[1] = columns[1].filter((id) => id !== 'storage');
+    columns[0].push('storage');
+  }
   const configure = (
     <button
       aria-label="Настроить дашборд"
@@ -392,34 +422,48 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
           completed < 4 &&
           (empty ||
             (data.hasFiles && !data.hasFolder && !data.hasLink && data.activity.length < 4)) && (
-            <Card className="p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <CardTitle>Начало работы</CardTitle>
-                <span className="text-sm text-theme-secondary">{completed} из 4</span>
+            <details className="group border-b border-theme pb-2">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-theme px-2 text-sm hover:bg-theme-hover focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+                <ListChecks size={18} aria-hidden="true" className="text-brand" />
+                <span className="font-medium">Начало работы</span>
+                <span aria-hidden="true" className="ml-auto flex gap-1">
+                  {steps.map((step) => (
+                    <span
+                      key={step.text}
+                      className={
+                        'h-1 w-4 rounded-full ' + (step.done ? 'bg-brand' : 'bg-theme-tertiary')
+                      }
+                    />
+                  ))}
+                </span>
+                <span className="text-theme-secondary">{completed} из 4</span>
+                <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
+              </summary>
+              <div className="grid gap-x-4 px-2 sm:grid-cols-2 lg:grid-cols-4">
+                {steps.map((s, i) => (
+                  <div key={s.text} className="flex min-h-10 items-center gap-3 text-sm">
+                    {s.done ? (
+                      <Check className="text-brand" size={18} />
+                    ) : (
+                      <Circle className="text-theme-muted" size={16} />
+                    )}
+                    {s.done ? (
+                      <span className="text-theme-secondary">{s.text}</span>
+                    ) : i === 2 ? (
+                      create
+                    ) : (
+                      <button
+                        disabled={!s.action}
+                        onClick={s.action}
+                        className="text-brand hover:underline disabled:text-theme-muted"
+                      >
+                        {s.text}
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
-              {steps.map((s, i) => (
-                <div key={s.text} className="flex min-h-10 items-center gap-3 text-sm">
-                  {s.done ? (
-                    <Check className="text-brand" size={18} />
-                  ) : (
-                    <Circle className="text-theme-muted" size={16} />
-                  )}
-                  {s.done ? (
-                    <span className="text-theme-secondary">{s.text}</span>
-                  ) : i === 2 ? (
-                    create
-                  ) : (
-                    <button
-                      disabled={!s.action}
-                      onClick={s.action}
-                      className="text-brand hover:underline disabled:text-theme-muted"
-                    >
-                      {s.text}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </Card>
+            </details>
           )}
 
         {data && !empty && !columns.some((ids) => ids.length) && (
@@ -461,7 +505,9 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
                       data-widget-side={editing ? side : undefined}
                       data-widget-id={editing ? id : undefined}
                       className={
-                        editing ? 'rounded-theme border border-dashed border-theme p-1' : 'min-w-0'
+                        editing
+                          ? 'rounded-theme border border-dashed border-theme p-1'
+                          : 'min-w-0 empty:hidden'
                       }
                     >
                       {editing && <WidgetGrip header id={id} layout={layout} change={setDraft} />}

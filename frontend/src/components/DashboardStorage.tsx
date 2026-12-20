@@ -8,6 +8,7 @@ import { Button } from './ui/Button';
 import { MantineProvider, RingProgress } from '@mantine/core';
 import '@mantine/core/styles/RingProgress.css';
 import { GridItemCaption } from './ui/GridItemCaption';
+import { useAuthStore } from '../store/authStore';
 import { getFileMetadata } from '../api/files';
 import { FileIcon } from './ui/FileIcon';
 import { FilePreview } from './ui/FilePreview';
@@ -148,13 +149,22 @@ function DiscoveryPreview({ token, file, icon }: { token: string; file: Discover
       onError={() => setCover(undefined)}
     />
   ) : (
-    <FilePreview fileId={file.id} type={icon} fill size={64} className="text-brand" />
+    <FilePreview posterOnly fileId={file.id} type={icon} fill size={64} className="text-brand" />
   );
 }
 
-export function Roulette({ token, root }: { token: string; root: string }) {
-  const [type, setType] = useState('');
+let winnerCache: { user: string; type: string; file: Discovery } | undefined;
+useAuthStore.subscribe((next, prev) => {
+  if (next.user?.id !== prev.user?.id) winnerCache = undefined;
+});
+
+export function Roulette({ token, root, user }: { token: string; root: string; user: string }) {
+  const [type, setType] = useState(() => (winnerCache?.user === user ? winnerCache.type : ''));
   const [round, setRound] = useState(0);
+  const spin = () => {
+    winnerCache = undefined;
+    setRound((n) => n + 1);
+  };
   const [file, setFile] = useState<Discovery>();
   const [state, setState] = useState<'loading' | 'rolling' | 'ready' | 'empty' | 'error'>(
     'loading',
@@ -165,6 +175,33 @@ export function Roulette({ token, root }: { token: string; root: string }) {
   useEffect(() => {
     const c = new AbortController();
     setState('loading');
+    const cached =
+      winnerCache?.user === user && winnerCache.type === type ? winnerCache.file : undefined;
+    if (cached) {
+      getFileMetadata(token, cached.id, c.signal)
+        .then((metadata) => {
+          if (c.signal.aborted) return;
+          const restored = {
+            ...cached,
+            name: metadata.filename,
+            size: metadata.size,
+            mime: metadata.mime_type,
+            directory: metadata.directory_id,
+            folder: metadata.directory_id === cached.directory ? cached.folder : 'Открыть папку',
+          };
+          last.current = cached.id;
+          setFile(restored);
+          setState('ready');
+        })
+        .catch((error) => {
+          if (c.signal.aborted) return;
+          if ([403, 404, 410].includes(error.status)) {
+            winnerCache = undefined;
+            setRound((n) => n + 1);
+          } else setState('error');
+        });
+      return () => c.abort();
+    }
     let timer: number | undefined;
     const fade =
       last.current &&
@@ -182,6 +219,7 @@ export function Roulette({ token, root }: { token: string; root: string }) {
           setState('empty');
           return;
         }
+        winnerCache = { user, type, file: result };
         last.current = result.id;
         setFile(result);
         setState('rolling');
@@ -196,7 +234,7 @@ export function Roulette({ token, root }: { token: string; root: string }) {
       c.abort();
       window.clearTimeout(timer);
     };
-  }, [token, type, round]);
+  }, [token, type, round, user]);
   const start = round ? -510 : -1350;
   useLayoutEffect(() => {
     if (state !== 'rolling') return;
@@ -227,7 +265,7 @@ export function Roulette({ token, root }: { token: string; root: string }) {
           value={type}
           onChange={(e) => {
             setType(e.target.value);
-            setRound((n) => n + 1);
+            spin();
           }}
         >
           {filters.map(([v, label]) => (
@@ -331,7 +369,7 @@ export function Roulette({ token, root }: { token: string; root: string }) {
           disabled={busy}
           variant={result ? 'secondary' : 'primary'}
           className="inline-flex items-center justify-center gap-2 px-3"
-          onClick={() => setRound((n) => n + 1)}
+          onClick={spin}
         >
           <Dices size={18} />
           {state === 'error' ? 'Повторить' : busy ? 'Выбираем…' : 'Ещё раз'}

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDeviceDialog } from './DeviceButton';
 import { useSessionPlayer } from '../store/sessionPlayer';
 import { create } from 'zustand';
-import { media, deviceID } from '../api/media';
+import { media, deviceID, streamConnected } from '../api/media';
 import { useAuthStore } from '../store/authStore';
 import {
   advanceTrack,
@@ -59,7 +59,7 @@ function snapshot() {
     File,
     Audio: !useVideo,
     Active: !!File && active === (useVideo ? 'video' : 'audio'),
-    Position: el?.currentTime || 0,
+    Position: !useVideo && File && !el?.hasAttribute('src') ? state.position : el?.currentTime || 0,
     Duration: Number.isFinite(el?.duration) ? el?.duration : 0,
     Rate: el?.playbackRate || 1,
     Volume: el?.volume ?? 1,
@@ -476,7 +476,11 @@ export function DeviceEngine() {
       'ended',
     ];
     const unsubscribe = useAudioPlayback.subscribe((a, b) => {
-      if (a.track !== b.track || a.shuffle !== b.shuffle || a.repeat !== b.repeat) changed();
+      if (
+        active &&
+        (a.track?.id !== b.track?.id || a.shuffle !== b.shuffle || a.repeat !== b.repeat)
+      )
+        changed();
     });
     async function transfer(target: string, resuming = false) {
       if (transferring || useSessionPlayer.getState().joinedRoom) {
@@ -541,7 +545,14 @@ export function DeviceEngine() {
       if (Date.now() - lastSeen > 30000) disconnected();
       else tick();
     }, 250);
-    const sync = () => void refresh();
+    let syncTimer = 0;
+    const sync = () => {
+      if (syncTimer) return;
+      syncTimer = window.setTimeout(() => {
+        syncTimer = 0;
+        void refresh();
+      }, 80);
+    };
     const recheck = () => {
       const remote = useRemote.getState().source;
       const token = useAuthStore.getState().accessToken;
@@ -570,7 +581,7 @@ export function DeviceEngine() {
             )
               clearMirror();
           });
-      void refresh(true);
+      sync();
     };
     window.addEventListener('focus', recheck);
     window.addEventListener('directory-sync', recheck);
@@ -578,7 +589,26 @@ export function DeviceEngine() {
       if (own()) localStorage.removeItem(key);
     };
     void refresh(true);
-    const timer = window.setInterval(() => void refresh(true), 8000);
+    let lastIdleBeat = Date.now();
+    const timer = window.setInterval(() => {
+      if (
+        !own() &&
+        localStorage.getItem(key) &&
+        Date.now() - Number(localStorage.getItem(key)?.split(':')[1]) < 18000 &&
+        !useRemote.getState().source &&
+        !useDeviceDialog.getState().open
+      )
+        return;
+      if (
+        streamConnected &&
+        !active &&
+        !useRemote.getState().source &&
+        Date.now() - lastIdleBeat < 15000
+      )
+        return;
+      lastIdleBeat = Date.now();
+      void refresh(true);
+    }, 8000);
     events.forEach((name) => document.addEventListener(name, started, true));
     window.addEventListener('storage', onStorage);
     window.addEventListener('media-sync', sync);
@@ -602,6 +632,7 @@ export function DeviceEngine() {
       events.forEach((name) => document.removeEventListener(name, started, true));
       window.clearInterval(progress);
       window.clearTimeout(timerID);
+      window.clearTimeout(syncTimer);
       unsubscribe();
       window.removeEventListener('media-resume', resume);
       active = undefined;

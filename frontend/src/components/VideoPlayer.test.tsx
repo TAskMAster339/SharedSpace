@@ -1,6 +1,6 @@
 import { Device, releaseRemote, useRemote } from '../store/remotePlayback';
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { VideoPlayer, videoTime } from './VideoPlayer';
 test('video controls update playback and expose a fallback on error', () => {
   const next = jest.fn();
@@ -31,6 +31,6 @@ test('controls the remote video without starting the local element', () => {
     expect(send.mock.calls.map((c) => c[0])).toEqual(['pause', 'seek', 'next']);
     expect((screen.getByLabelText('Видеозапись') as HTMLVideoElement).paused).toBe(true);
   } finally {
-    releaseRemote();
+    act(() => releaseRemote());
   }
 });

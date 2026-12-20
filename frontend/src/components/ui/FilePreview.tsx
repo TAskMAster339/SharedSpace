@@ -9,6 +9,7 @@ interface FilePreviewProps {
   fileId: string;
   tile?: boolean;
   videoSrc?: string;
+  posterOnly?: boolean;
   type: string;
   size?: number;
   className?: string;
@@ -20,6 +21,7 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
   fileId,
   tile,
   videoSrc,
+  posterOnly = false,
   type,
   size = 20,
   className,
@@ -35,7 +37,7 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
   useEffect(() => {
     setSource(undefined);
     setDuration(0);
-    if (!visible || !fill || type !== 'video' || videoSrc || !token) return;
+    if (posterOnly || !visible || !fill || type !== 'video' || videoSrc || !token) return;
     const controller = new AbortController();
     getFileContentUrl(token, fileId, controller.signal)
       .then((result) => {
@@ -45,7 +47,7 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
         if (!controller.signal.aborted) setSource(undefined);
       });
     return () => controller.abort();
-  }, [fileId, fill, type, visible, videoSrc, token]);
+  }, [fileId, fill, type, visible, videoSrc, token, posterOnly]);
   const media = type === 'img' || type === 'video';
 
   useEffect(() => {
@@ -94,7 +96,7 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
       className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-theme ${fill ? 'w-full h-full' : ''} ${url ? 'bg-theme-secondary' : ''}`}
       style={fill ? undefined : { width: size, height: size }}
     >
-      {visible && fill && type === 'video' && (videoSrc || source) && (
+      {!posterOnly && visible && fill && type === 'video' && (videoSrc || source) && (
         <video
           muted
           playsInline
