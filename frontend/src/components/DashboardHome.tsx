@@ -1,5 +1,12 @@
-import { defaults, WidgetSettings, Memories, PinnedFolders } from './DashboardWidgets';
-import { Widget } from '../api/dashboard';
+import {
+  defaults,
+  WidgetGrip,
+  titles,
+  WidgetSettings,
+  Memories,
+  PinnedFolders,
+} from './DashboardWidgets';
+import { Widget, WidgetLayout } from '../api/dashboard';
 import { Settings2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -202,8 +209,9 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
     </Button>
   );
 
-  const [editing, setEditing] = useState(false);
-  const layout = data?.layout ?? defaults;
+  const [draft, setDraft] = useState<WidgetLayout>();
+  const editing = !!draft;
+  const layout = draft ?? data?.layout ?? defaults;
   const widgets: Record<Widget, React.ReactNode> = {
     music: data && <DashboardMusic token={token} revision={revision} />,
     memories: data?.memories?.length ? <Memories items={data.memories} /> : null,
@@ -341,13 +349,18 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
       aria-label="Настроить дашборд"
       title="Настроить дашборд"
       className="grid size-11 shrink-0 place-items-center rounded-theme border border-theme text-theme-secondary hover:bg-theme-hover hover:text-brand"
-      onClick={() => setEditing(true)}
+      onClick={() => setDraft(layout)}
+      disabled={editing}
     >
       <Settings2 size={19} />
     </button>
   );
   return (
-    <>
+    <div
+      className={
+        'space-y-4 ' + (editing ? 'pb-[52dvh] min-[1100px]:mr-[22rem] min-[1100px]:pb-6' : '')
+      }
+    >
       <input
         ref={input}
         hidden
@@ -378,11 +391,12 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
       {editing && (
         <WidgetSettings
           token={token}
-          initial={layout}
-          close={() => setEditing(false)}
+          draft={layout}
+          setDraft={setDraft}
+          close={() => setDraft(undefined)}
           saved={(next) => {
             setData((old) => (old ? { ...old, layout: next } : old));
-            setEditing(false);
+            setDraft(undefined);
             refresh();
           }}
         />
@@ -432,29 +446,62 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
         )}
 
       {data && !empty && !columns.some((ids) => ids.length) && (
-        <button className="text-sm text-brand" onClick={() => setEditing(true)}>
+        <button className="text-sm text-brand" onClick={() => setDraft(layout)} disabled={editing}>
           Выбрать виджеты
         </button>
       )}
       <div
         className={
           'grid grid-cols-1 items-start gap-4 ' +
-          (columns.every((ids) => ids.length)
-            ? 'lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]'
-            : '')
+          (editing
+            ? 'min-[1340px]:grid-cols-2'
+            : columns.every((ids) => ids.length)
+              ? 'lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]'
+              : '')
         }
       >
-        {columns.map(
-          (ids, i) =>
-            ids.length > 0 && (
-              <div key={i} className="min-w-0 space-y-4">
+        {columns.map((ids, i) => {
+          const side = i === 0 ? 'left' : 'right';
+          return (
+            (editing || ids.length > 0) && (
+              <div
+                key={side}
+                data-widget-side={editing ? side : undefined}
+                className="min-w-0 space-y-4"
+              >
+                {editing && (
+                  <div className="text-sm font-medium text-theme-secondary">
+                    {i === 0 ? 'Левая колонка' : 'Правая колонка'}
+                  </div>
+                )}
                 {ids.map((id) => (
-                  <React.Fragment key={id}>{widgets[id]}</React.Fragment>
+                  <div
+                    key={id}
+                    data-widget-side={editing ? side : undefined}
+                    data-widget-id={editing ? id : undefined}
+                    className={
+                      editing ? 'rounded-theme border border-dashed border-theme p-1' : 'min-w-0'
+                    }
+                  >
+                    {editing && (
+                      <div className="flex items-center gap-1 text-xs text-theme-secondary">
+                        <WidgetGrip id={id} layout={layout} change={setDraft} />
+                        {titles[id]}
+                      </div>
+                    )}
+                    {widgets[id]}
+                  </div>
                 ))}
+                {editing && (
+                  <div className="rounded-theme border border-dashed border-theme p-3 text-center text-sm text-theme-muted">
+                    Перетащите сюда
+                  </div>
+                )}
               </div>
-            ),
-        )}
+            )
+          );
+        })}
       </div>
-    </>
+    </div>
   );
 }

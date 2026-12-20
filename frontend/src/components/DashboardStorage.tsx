@@ -34,14 +34,14 @@ export function StorageChart({ usage: u }: { usage: StorageUsage }) {
   return (
     <Card className="min-w-0 p-4">
       <CardTitle>Ваше хранилище</CardTitle>
-      <div className="mt-3 flex items-center gap-3 [--mantine-scale:1]">
+      <div className="mt-3 flex flex-col items-center gap-1 text-center [--mantine-scale:1]">
         <MantineProvider
           withCssVariables={false}
           withGlobalClasses={false}
           getRootElement={() => undefined}
         >
           <RingProgress
-            size={96}
+            size={112}
             roundCaps={used > 0 && used < total / 100}
             thickness={9}
             rootColor="var(--border)"
@@ -59,7 +59,7 @@ export function StorageChart({ usage: u }: { usage: StorageUsage }) {
           />
         </MantineProvider>
         <div className="min-w-0">
-          <strong className="block text-lg tabular-nums">{formatFileSize(used)}</strong>
+          <strong className="text-lg tabular-nums">{formatFileSize(used)}</strong>{' '}
           <span className="text-sm text-theme-secondary">
             {quota > 0 ? 'из ' + formatFileSize(quota) : 'использовано'}
           </span>

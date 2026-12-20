@@ -8,6 +8,7 @@ import { useToastStore } from '../hooks/useToast';
 import { advanceTrack, toggleTrack, useAudioPlayback } from '../store/audioPlaybackStore';
 import { TrackFavoriteButton } from './ui/TrackFavoriteButton';
 import { DashboardPlayerContext } from './dashboardPlayerContext';
+import { ContextMenu } from './ui/ContextMenu';
 import { Card } from './ui/Card';
 
 const control =
@@ -31,6 +32,8 @@ export function DashboardMusic({ token, revision }: { token: string; revision: n
   const [error, setError] = useState(false);
   const [retry, reload] = useState(0);
   const [pending, setPending] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const request = useRef<AbortController>();
   useEffect(() => () => request.current?.abort(), [token]);
   useEffect(() => {
@@ -135,54 +138,92 @@ export function DashboardMusic({ token, revision }: { token: string; revision: n
       </div>
       <div className="relative min-h-0">
         {library && (library.subdirectories.length > 0 || files.length > 0) && (
-          <label
-            className={
-              control +
-              (name ? ' absolute right-0 top-0' : ' relative ml-auto') +
-              ' focus-within:ring-2 focus-within:ring-brand'
-            }
-            title="Треки и плейлисты"
-          >
-            <ListMusic size={21} />
-            <select
+          <>
+            <button
+              ref={trigger}
+              type="button"
               aria-label="Треки и плейлисты"
-              value=""
+              aria-haspopup="menu"
+              aria-expanded={!!menu}
               disabled={pending}
-              className="absolute inset-0 w-full cursor-pointer opacity-0"
-              onChange={(e) => {
-                const value = e.target.value;
-                if (value.startsWith('dir:')) {
-                  setFolder(undefined);
-                  select(value.slice(4));
-                  return;
-                }
-                const file = files.find((f) => f.id === value);
-                if (file) void start(file);
+              title="Треки и плейлисты"
+              className={
+                control +
+                (name ? ' absolute right-0 top-0' : ' ml-auto') +
+                (menu ? ' bg-brand-light text-brand' : '')
+              }
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setMenu(menu ? null : { x: r.right - 288, y: r.bottom + 4 });
               }}
             >
-              <option value="" disabled>
-                Треки и плейлисты
-              </option>
-              {files.length > 0 && (
-                <optgroup label={folder?.name}>
-                  {files.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.filename}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {library.subdirectories.length > 0 && (
-                <optgroup label="Плейлисты">
-                  {[library, ...library.subdirectories].map((d) => (
-                    <option key={d.id} disabled={d.id === folder?.id} value={'dir:' + d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          </label>
+              <ListMusic size={21} />
+            </button>
+            <ContextMenu
+              isOpen={!!menu}
+              position={menu}
+              width={288}
+              trigger={trigger.current}
+              onClose={() => setMenu(null)}
+            >
+              <div className="max-h-[min(60dvh,26rem)] overflow-y-auto overscroll-contain py-1">
+                {files.length > 0 && (
+                  <div className="truncate px-4 py-2 text-xs font-medium text-theme-muted">
+                    {folder?.name}
+                  </div>
+                )}
+                {files.map((file) => (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    key={file.id}
+                    title={file.filename}
+                    className={
+                      'flex min-h-10 w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-theme-hover focus-visible:bg-theme-hover ' +
+                      (file.id === current?.id ? 'text-brand' : 'text-theme-secondary')
+                    }
+                    onClick={() => {
+                      setMenu(null);
+                      trigger.current?.focus();
+                      void start(file);
+                    }}
+                  >
+                    {file.id === current?.id && playing ? (
+                      <Pause size={16} className="shrink-0" />
+                    ) : (
+                      <Music2 size={16} className="shrink-0" />
+                    )}
+                    <span className="truncate">{file.filename}</span>
+                  </button>
+                ))}
+                {!!library.subdirectories.length && (
+                  <>
+                    <div className="border-t border-theme px-4 py-2 text-xs font-medium text-theme-muted">
+                      Плейлисты
+                    </div>
+                    {[library, ...library.subdirectories].map((d) => (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        key={d.id}
+                        aria-current={d.id === folder?.id}
+                        className="flex min-h-10 w-full items-center gap-3 px-4 py-2 text-left text-sm text-theme-secondary hover:bg-theme-hover aria-[current=true]:text-brand"
+                        onClick={() => {
+                          if (d.id !== folder?.id) {
+                            select(d.id);
+                            setFolder(undefined);
+                          } else setMenu(null);
+                        }}
+                      >
+                        <ListMusic size={16} className="shrink-0" />
+                        <span className="truncate">{d.name}</span>
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            </ContextMenu>
+          </>
         )}
         {name && (
           <div className="mt-2 flex items-center justify-center gap-1 px-10">

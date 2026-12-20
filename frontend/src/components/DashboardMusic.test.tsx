@@ -16,6 +16,11 @@ jest.mock('../store/audioPlaybackStore', () => ({
   toggleTrack: jest.fn(),
 }));
 beforeEach(() => {
+  window.matchMedia = jest.fn().mockReturnValue({
+    matches: false,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  });
   useDirectoryStore.setState({ musicDirectoryId: 'root' });
   (getDirectoryContents as jest.Mock)
     .mockResolvedValueOnce({
@@ -48,4 +53,18 @@ test('playback errors allow retry', async () => {
   fireEvent.click(await screen.findByLabelText('Включить музыку'));
   await waitFor(() => expect(useToastStore.getState().toasts.length).toBeGreaterThan(0));
   expect(screen.getByLabelText('Включить музыку')).toBeEnabled();
+});
+
+test('track picker uses the site menu and supports escape and selection', async () => {
+  (getFileContentUrl as jest.Mock).mockResolvedValue({ url: 'audio-url' });
+  render(<DashboardMusic token="t" revision={0} />);
+  const toggle = await screen.findByLabelText('Треки и плейлисты');
+  fireEvent.click(toggle);
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  expect(screen.queryByRole('menu')).toBeNull();
+  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'a.mp3' }));
+  await waitFor(() =>
+    expect(toggleTrack).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' })),
+  );
 });

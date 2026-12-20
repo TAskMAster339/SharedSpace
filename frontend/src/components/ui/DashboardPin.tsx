@@ -41,10 +41,10 @@ export function DashboardPin({ id, close }: { id: string; close: () => void }) {
             useToastStore.getState().showToast('Не удалось изменить закрепление', 'error'),
           );
       }}
-      className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-theme-secondary hover:bg-theme-hover transition-colors group"
+      className="flex whitespace-nowrap items-center gap-3 w-full px-4 py-2.5 text-sm text-theme-secondary hover:bg-theme-hover transition-colors group"
     >
       <Icon size={16} className="shrink-0 group-hover:text-brand" />
-      {pinned ? 'Открепить от дашборда' : 'Закрепить на дашборде'}
+      {pinned ? 'Открепить' : 'Закрепить'}
     </button>
   );
 }

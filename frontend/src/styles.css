@@ -1255,3 +1255,21 @@ dialog.session-sheet.session-audio {
 .notification-center button[aria-pressed]:hover {
   color: var(--brand);
 }
+
+[data-widget-hover='true'] {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--radius, 8px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-settings {
+    animation: dashboard-panel-in 180ms ease-out;
+  }
+  @keyframes dashboard-panel-in {
+    from {
+      opacity: 0;
+      transform: translateX(1rem);
+    }
+  }
+}

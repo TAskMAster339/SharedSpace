@@ -171,3 +171,21 @@ test('dashboard shows memories and pins, saves visibility and moves between colu
   });
   expect(screen.queryByText('Случайный файл')).toBeNull();
 });
+
+test('many pins expand, collapse and preview can be cancelled', async () => {
+  (overview as jest.Mock).mockResolvedValue({
+    ...base,
+    hasFiles: true,
+    pins: Array.from({ length: 100 }, (_, i) => ({ id: String(i), name: 'Папка ' + i })),
+  });
+  show();
+  fireEvent.click(await screen.findByText('Показать все (100)'));
+  expect(screen.getByText('Папка 99')).toBeVisible();
+  fireEvent.click(screen.getByText('Свернуть'));
+  expect(screen.queryByText('Папка 99')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Настроить дашборд'));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Закреплённые папки' }));
+  expect(screen.queryByText('Папка 0')).toBeNull();
+  fireEvent.click(screen.getByText('Отмена'));
+  expect(screen.getByText('Папка 0')).toBeVisible();
+});
