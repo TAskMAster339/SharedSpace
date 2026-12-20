@@ -51,6 +51,17 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 	publicAuthLimiter := middleware.NewRateLimiter(3, time.Minute)
 
 	r.Route("/api/v1", func(r chi.Router) {
+		if adminHandler != nil {
+			submit := middleware.AppError(adminHandler.SubmitFeedback)
+			authenticated := middleware.JWTAuth(authService)(submit)
+			r.With(middleware.RateLimit(middleware.NewRateLimiter(6, time.Minute))).Post("/feedback", func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Authorization") != "" {
+					authenticated.ServeHTTP(w, r)
+					return
+				}
+				submit.ServeHTTP(w, r)
+			})
+		}
 		if inbox != nil {
 			inbox.Mount(r)
 		}

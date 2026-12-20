@@ -27,6 +27,10 @@ func NewHandler(service *Service) *Handler {
 
 func (h *Handler) Mount(r chi.Router) {
 	r.Use(h.requireAdmin)
+	r.Get("/feedback", middleware.AppError(h.inbox))
+	r.Patch("/feedback/{id}", middleware.AppError(h.changeStatus))
+	r.Post("/feedback/{id}/replies", middleware.AppError(h.reply))
+	r.Post("/feedback/templates", middleware.AppError(h.saveTemplate))
 	r.Get("/session", middleware.AppError(h.session))
 	r.Get("/overview", middleware.AppError(h.overview))
 	r.Get("/users", middleware.AppError(h.accounts))
@@ -87,6 +91,9 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) error {
 // @Param page query int false "Номер страницы, начиная с 1"
 // @Success 200 {object} Page[Account]
 // @Failure 403 {object} apperror.Response
+// @Param role query string false "role"
+// @Param active query string false "active"
+// @Param sort query string false "sort"
 // @Router /api/v1/admin/users [get]
 func (h *Handler) accounts(w http.ResponseWriter, r *http.Request) error {
 	offset, err := pageOffset(r)
@@ -97,7 +104,7 @@ func (h *Handler) accounts(w http.ResponseWriter, r *http.Request) error {
 	if len(search) > 1024 {
 		return apperror.Validation("слишком длинный запрос поиска")
 	}
-	data, err := h.service.accounts(r.Context(), search, offset)
+	data, err := h.service.accounts(r.Context(), search, offset, r.URL.Query())
 	return respond(w, data, err)
 }
 
@@ -138,6 +145,9 @@ func (h *Handler) updateAccount(w http.ResponseWriter, r *http.Request) error {
 // @Success 200 {object} Contents
 // @Failure 403 {object} apperror.Response
 // @Failure 404 {object} apperror.Response
+// @Param mode query string false "mode"
+// @Param q query string false "q"
+// @Param sort query string false "sort"
 // @Router /api/v1/admin/users/{userID}/contents [get]
 func (h *Handler) contents(w http.ResponseWriter, r *http.Request) error {
 	id, err := parseID(chi.URLParam(r, "userID"))
@@ -152,7 +162,7 @@ func (h *Handler) contents(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	data, err := h.service.contents(r.Context(), id, directory, offset)
+	data, err := h.service.contents(r.Context(), id, directory, offset, r.URL.Query())
 	return respond(w, data, err)
 }
 
@@ -168,6 +178,7 @@ func (h *Handler) contents(w http.ResponseWriter, r *http.Request) error {
 // @Failure 401 {object} apperror.Response
 // @Failure 403 {object} apperror.Response
 // @Failure 404 {object} apperror.Response
+// @Param mode query string false "mode"
 // @Router /api/v1/admin/users/{userID}/files/{fileID}/content [get]
 func (h *Handler) fileContent(w http.ResponseWriter, r *http.Request) error {
 	owner, err := parseID(chi.URLParam(r, "userID"))
@@ -183,7 +194,7 @@ func (h *Handler) fileContent(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var content files.ModerationContent
-	content, err = h.service.fileContent(r.Context(), owner, directory, fileID)
+	content, err = h.service.fileContent(r.Context(), owner, directory, fileID, r.URL.Query().Get("mode"))
 	return respond(w, content, err)
 }
 

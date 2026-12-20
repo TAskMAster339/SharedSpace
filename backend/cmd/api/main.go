@@ -143,6 +143,9 @@ func main() {
 	documentHandler := files.NewDocumentHandler(documentService, authService)
 
 	adminHandler := admin.NewHandler(admin.NewService(pool, filesService))
+	if cfg.SMTPHost != "" || cfg.LogEmails {
+		adminHandler.SetMailer(mailSvc)
+	}
 	router := server.NewRouter(authHandler, authService, usersHandler, dirsHandler, filesHandler, sharingHandler, favoritesHandler, trashHandler, shareLinksHandler, mylinksHandler, documentHandler, adminHandler, notifications.New(ctx, pool, authService, accessChecker, mailSvc, cfg.AppURL), search.NewHandler(search.NewService(search.NewRepository(pool), accessChecker)))
 
 	if err := server.New(cfg.Port, router).Run(); err != nil {

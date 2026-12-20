@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"net/url"
 
 	"github.com/jackc/pgx/v5"
 
@@ -41,10 +42,11 @@ func collectPage[T any](rows pgx.Rows, scan pgx.RowToFunc[T]) (Page[T], error) {
 	return Page[T]{Items: items}, nil
 }
 
-func (s *Service) accounts(ctx context.Context, search string, offset int) (Page[Account], error) {
+func (s *Service) accounts(ctx context.Context, search string, offset int, q url.Values) (Page[Account], error) {
 	rows, err := s.db.Query(ctx, `SELECT `+accountColumns+` FROM users
-		WHERE $1 = '' OR strpos(lower(username), lower($1)) > 0 OR strpos(lower(email), lower($1)) > 0 OR id::text = $1
-		ORDER BY username, id LIMIT $2 OFFSET $3`, search, pageSize+1, offset)
+		WHERE ($1 = '' OR strpos(lower(username), lower($1)) > 0 OR strpos(lower(email), lower($1)) > 0 OR id::text = $1)
+ AND ($4='' OR role::text=$4) AND ($5='' OR activated::text=$5)
+ ORDER BY CASE WHEN $6='size' THEN storage_used END DESC,CASE WHEN $6='date' THEN created_at END DESC,username,id LIMIT $2 OFFSET $3`, search, pageSize+1, offset, q.Get("role"), q.Get("active"), q.Get("sort"))
 	if err != nil {
 		return Page[Account]{}, accountError(err)
 	}
@@ -79,6 +81,22 @@ func (s *Service) overview(ctx context.Context) (Overview, error) {
 		&data.StorageLeaders)
 	if err != nil {
 		return Overview{}, apperror.WrapInternal("расчёт сводки", err)
+	}
+	err = s.db.QueryRow(ctx, `WITH dates AS (
+ SELECT current_date - n AS day FROM generate_series(0, 13) n
+ ), registrations AS (
+ SELECT created_at::date AS day, count(*) AS total FROM users WHERE created_at >= current_date-13 GROUP BY 1
+ ), uploads AS (
+ SELECT created_at::date AS day, count(*) AS total FROM files WHERE created_at >= current_date-13 GROUP BY 1
+ )
+ SELECT (SELECT count(*) FROM users WHERE activated),
+ (SELECT count(*) FROM files WHERE deleted_at IS NULL),
+ (SELECT count(*) FROM feedback WHERE status='new'),
+ jsonb_agg(jsonb_build_object('day',dates.day,'registrations',coalesce(registrations.total,0),
+ 'uploads',coalesce(uploads.total,0)) ORDER BY dates.day)
+ FROM dates LEFT JOIN registrations USING(day) LEFT JOIN uploads USING(day)`).Scan(&data.Active, &data.Files, &data.Unread, &data.Activity)
+	if err != nil {
+		return Overview{}, err
 	}
 	data.Roles = map[access.AccountRole]int64{access.AccountRoleCommon: common, access.AccountRolePremium: premium, access.AccountRoleAdmin: admin}
 	data.RolePercentages = make(map[access.AccountRole]float64, len(data.Roles))
@@ -118,33 +136,17 @@ func directoryPath(ctx context.Context, db querier, owner, directory string) ([]
 	return path, nil
 }
 
-func (s *Service) contents(ctx context.Context, owner, directory string, offset int) (Contents, error) {
+func (s *Service) contents(ctx context.Context, owner, directory string, offset int, q url.Values) (Contents, error) {
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return Contents{}, apperror.WrapInternal("чтение дерева директорий", err)
 	}
 	defer tx.Rollback(ctx)
-	path, err := directoryPath(ctx, tx, owner, directory)
+	path, err := browsePath(ctx, tx, owner, directory, q.Get("mode"), "")
 	if err != nil {
 		return Contents{}, err
 	}
-	rows, err := tx.Query(ctx, `SELECT e.id, e.name, e.kind, e.owner_id, u.username, e.updated_at, e.size, e.mime_type
-		FROM (
-			SELECT id, name, 'directory' AS kind, owner_id, updated_at, size_bytes AS size, '' AS mime_type
-			FROM directories WHERE parent_id = $1 AND deleted_at IS NULL
-			UNION ALL
-			SELECT id, filename, 'file', owner_id, updated_at, size, mime_type
-			FROM files WHERE directory_id = $1 AND deleted_at IS NULL
-		) e JOIN users u ON u.id = e.owner_id
-		ORDER BY e.kind, e.name, e.id LIMIT $2 OFFSET $3`, path[len(path)-1].ID, pageSize+1, offset)
-	if err != nil {
-		return Contents{}, apperror.WrapInternal("чтение содержимого папки", err)
-	}
-	page, err := collectPage(rows, pgx.RowToStructByPos[Entry])
-	if err != nil {
-		return Contents{}, apperror.WrapInternal("чтение содержимого папки", err)
-	}
-	return Contents{Page: page, Path: path}, nil
+	return listEntries(ctx, tx, owner, path, q, offset)
 }
 
 func (s *Service) audit(ctx context.Context, action, target string, offset int) (Page[AuditEvent], error) {

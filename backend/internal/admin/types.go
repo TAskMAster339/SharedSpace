@@ -47,6 +47,10 @@ type StorageLeader struct {
 }
 
 type Overview struct {
+	Active                   int64                          `json:"active"`
+	Files                    int64                          `json:"files"`
+	Unread                   int64                          `json:"unread"`
+	Activity                 []DailyActivity                `json:"activity"`
 	Users                    int64                          `json:"users"`
 	StorageUsed              string                         `json:"storage_used"`
 	AverageStorageUsed       string                         `json:"average_storage_used"`
@@ -73,6 +77,8 @@ type Entry struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 	Size          int64     `json:"size,string" swaggertype:"string"`
 	MIMEType      string    `json:"mime_type,omitempty"`
+	DirectoryID   string    `json:"directory_id"`
+	Location      string    `json:"location"`
 }
 
 type Contents struct {
@@ -95,4 +101,9 @@ type AuditEvent struct {
 	TargetID      string          `json:"target_id"`
 	Details       json.RawMessage `json:"details" swaggertype:"object"`
 	CreatedAt     time.Time       `json:"created_at"`
+}
+type DailyActivity struct {
+	Day           string `json:"day"`
+	Registrations int    `json:"registrations"`
+	Uploads       int    `json:"uploads"`
 }
