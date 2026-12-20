@@ -1,6 +1,6 @@
 import React from 'react';
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { DashboardHome } from './DashboardHome';
 import { overview, recentlyOpened, discover } from '../api/dashboard';
 import { getStorageUsage } from '../api/users';
@@ -25,7 +25,10 @@ jest.mock('../api/users', () => ({ getStorageUsage: jest.fn() }));
 jest.mock('../api/client', () => ({ apiRequest: jest.fn(), setAuthHandlers: jest.fn() }));
 jest.mock('./Invitations', () => () => null);
 jest.mock('./Together', () => ({ invitePath: jest.fn() }));
-jest.mock('./ui/FilePreview', () => ({ FilePreview: () => null }));
+jest.mock('./ui/FilePreview', () => ({
+  FilePreview: ({ fileId, fill }: { fileId: string; fill: boolean }) =>
+    fill ? <span data-testid={'preview-' + fileId} /> : null,
+}));
 jest.mock('../hooks/useAuth', () => ({
   useAuth: () => ({ user: { id: 'u', username: 'Алиса' } }),
 }));
@@ -141,9 +144,15 @@ test('roulette retries a failed automatic selection and excludes the last winner
   show();
   fireEvent.click(await screen.findByText('Повторить'));
   expect(await screen.findByText('Открыть')).toHaveAttribute('href', '/files/b');
+  const card = screen.getByRole('link', { name: /^1.0 Б pic[.]png/ });
+  expect(within(card).getByTestId('preview-b')).toBeVisible();
+  expect(card).toHaveAttribute('href', '/files/b');
+  expect(card).toHaveTextContent('pic.png');
+  expect(card).toHaveTextContent('1.0 Б');
   fireEvent.click(screen.getByText('Ещё раз'));
   expect(discover).toHaveBeenLastCalledWith('t', '', 'b', expect.any(AbortSignal));
   await screen.findByText('Нет файлов этого типа');
+  expect(screen.queryByTestId('preview-b')).toBeNull();
 });
 
 test('dashboard shows memories and pins, saves visibility and moves between columns', async () => {
@@ -160,6 +169,9 @@ test('dashboard shows memories and pins, saves visibility and moves between colu
   expect(screen.getByText('2022')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Проект' })).toHaveAttribute('href', '/directories/p');
   fireEvent.click(screen.getByLabelText('Настроить дашборд'));
+  expect(
+    screen.getAllByTitle('Перетащить: Музыка').some((handle) => handle.textContent === 'Музыка'),
+  ).toBe(true);
   fireEvent.click(screen.getByLabelText('Музыка влево'));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Случайный файл' }));
   fireEvent.click(screen.getByText('Сохранить'));

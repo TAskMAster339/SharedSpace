@@ -7,6 +7,8 @@ import { Card, CardTitle } from './ui/Card';
 import { Button } from './ui/Button';
 import { MantineProvider, RingProgress } from '@mantine/core';
 import '@mantine/core/styles/RingProgress.css';
+import { GridItemCaption } from './ui/GridItemCaption';
+import { getFileMetadata } from '../api/files';
 import { FileIcon } from './ui/FileIcon';
 import { FilePreview } from './ui/FilePreview';
 import { formatFileSize } from '../utils/format';
@@ -126,6 +128,30 @@ const winner = 36;
 const step = 60;
 const finish = -(winner + 0.5) * step;
 
+function DiscoveryPreview({ token, file, icon }: { token: string; file: Discovery; icon: string }) {
+  const [cover, setCover] = useState<string>();
+  useEffect(() => {
+    if (icon !== 'audio') return;
+    const controller = new AbortController();
+    getFileMetadata(token, file.id, controller.signal)
+      .then((metadata) => {
+        if (!controller.signal.aborted) setCover(metadata.cover_url);
+      })
+      .catch(() => setCover(undefined));
+    return () => controller.abort();
+  }, [token, file.id, icon]);
+  return cover ? (
+    <img
+      src={cover}
+      alt=""
+      className="size-full rounded-theme object-contain"
+      onError={() => setCover(undefined)}
+    />
+  ) : (
+    <FilePreview fileId={file.id} type={icon} fill size={64} className="text-brand" />
+  );
+}
+
 export function Roulette({ token, root }: { token: string; root: string }) {
   const [type, setType] = useState('');
   const [round, setRound] = useState(0);
@@ -139,11 +165,20 @@ export function Roulette({ token, root }: { token: string; root: string }) {
   useEffect(() => {
     const c = new AbortController();
     setState('loading');
-    setFile(undefined);
-    discover(token, type, last.current, c.signal)
-      .then((result) => {
+    let timer: number | undefined;
+    const fade =
+      last.current &&
+      strip.current?.animate &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ? new Promise<void>((resolve) => {
+            timer = window.setTimeout(resolve, 320);
+          })
+        : undefined;
+    Promise.all([discover(token, type, last.current, c.signal), fade])
+      .then(([result]) => {
         if (c.signal.aborted) return;
         if (!result) {
+          setFile(undefined);
           setState('empty');
           return;
         }
@@ -152,10 +187,17 @@ export function Roulette({ token, root }: { token: string; root: string }) {
         setState('rolling');
       })
       .catch(() => {
-        if (!c.signal.aborted) setState('error');
+        if (!c.signal.aborted) {
+          setFile(undefined);
+          setState('error');
+        }
       });
-    return () => c.abort();
+    return () => {
+      c.abort();
+      window.clearTimeout(timer);
+    };
   }, [token, type, round]);
+  const start = round ? -510 : -1350;
   useLayoutEffect(() => {
     if (state !== 'rolling') return;
     if (
@@ -166,15 +208,12 @@ export function Roulette({ token, root }: { token: string; root: string }) {
       return;
     }
     const animation = strip.current.animate(
-      [
-        { transform: 'translateX(' + (round ? -510 : -1350) + 'px)' },
-        { transform: 'translateX(' + finish + 'px)' },
-      ],
+      [{ transform: 'translateX(' + start + 'px)' }, { transform: 'translateX(' + finish + 'px)' }],
       { duration: round ? 3000 : 1350, easing: 'cubic-bezier(.12,.55,.18,1)' },
     );
     animation.onfinish = () => setState('ready');
     return () => animation.cancel();
-  }, [state, round]);
+  }, [state, round, start]);
   const result = state === 'ready' ? file : undefined;
   const icon = file && resolveFileIconType(file.mime, file.name.split('.').pop() || '');
   return (
@@ -199,31 +238,29 @@ export function Roulette({ token, root }: { token: string; root: string }) {
         </select>
       </div>
       <div
-        className="relative my-3 h-20 overflow-hidden rounded-theme bg-theme-tertiary"
-        aria-hidden
+        className="relative my-3 h-56 overflow-hidden rounded-theme bg-theme-tertiary"
+        data-ready={!!result}
       >
-        <div className="absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)]">
-          <div
-            ref={strip}
-            className="absolute left-1/2 top-0 flex h-full w-max items-center"
-            style={{ transform: 'translateX(' + finish + 'px)' }}
-          >
-            {Array.from({ length: winner + 13 }, (_, i) => {
-              const selected = i === winner && icon;
-              const kind = selected || tiles[(i * 5 + round * 2) % tiles.length];
-              return (
-                <div key={i} style={{ width: step }} className="grid place-items-center">
-                  <span
-                    className={
-                      'grid size-12 place-items-center overflow-hidden rounded-theme border border-theme ' +
-                      (selected && result
-                        ? 'discovery-winner bg-brand-light'
-                        : 'bg-theme-secondary')
-                    }
-                  >
-                    {selected && result ? (
-                      <FilePreview key={result.id} fileId={result.id} type={kind} size={30} />
-                    ) : (
+        <div className="discovery-reel absolute inset-x-0 top-[calc(50%-2.5rem)] h-20" aria-hidden>
+          <div className="absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)]">
+            <div
+              ref={strip}
+              className="absolute left-1/2 top-0 flex h-full w-max items-center"
+              style={{ transform: 'translateX(' + (state === 'loading' ? start : finish) + 'px)' }}
+            >
+              {Array.from({ length: winner + 13 }, (_, i) => {
+                const selected = i === winner && icon;
+                const kind = selected || tiles[(i * 5 + round * 2) % tiles.length];
+                return (
+                  <div key={i} style={{ width: step }} className="grid place-items-center">
+                    <span
+                      className={
+                        'grid size-12 place-items-center overflow-hidden rounded-theme border border-theme ' +
+                        (selected && result
+                          ? 'discovery-winner bg-brand-light'
+                          : 'bg-theme-secondary')
+                      }
+                    >
                       <FileIcon
                         type={kind}
                         size={25}
@@ -233,40 +270,44 @@ export function Roulette({ token, root }: { token: string; root: string }) {
                           ]
                         }
                       />
-                    )}
-                  </span>
-                </div>
-              );
-            })}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
+          <span className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-theme border-2 border-brand" />
+          <span className="absolute left-1/2 top-0 -translate-x-1/2 border-x-[6px] border-t-[7px] border-transparent border-t-brand" />
         </div>
-        <span className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-theme border-2 border-brand" />
-        <span className="absolute left-1/2 top-0 -translate-x-1/2 border-x-[6px] border-t-[7px] border-transparent border-t-brand" />
+        {file && icon && (
+          <div className="discovery-card absolute inset-0" aria-hidden={!result}>
+            <Link
+              to={'/files/' + file.id}
+              tabIndex={result ? 0 : -1}
+              className="flex size-full flex-col items-center justify-center rounded-theme p-2 hover:bg-theme-hover focus-visible:ring-inset"
+            >
+              <div className="h-40 w-full min-h-0">
+                <DiscoveryPreview key={file.id} token={token} file={file} icon={icon} />
+              </div>
+              <GridItemCaption name={file.name} size={formatFileSize(file.size)} />
+            </Link>
+          </div>
+        )}
       </div>
-      <div
-        className="flex h-12 min-w-0 flex-col items-center justify-center text-sm"
-        aria-live="polite"
-      >
+      <div className="flex h-5 min-w-0 items-center justify-center text-sm" aria-live="polite">
         {result ? (
-          <>
-            <Link
-              className="block w-full truncate text-center font-medium hover:text-brand"
-              title={result.name}
-              to={'/files/' + result.id}
-            >
-              {result.name}
-            </Link>
-            <Link
-              to={'/directories/' + result.directory}
-              className="mt-1 flex max-w-full items-center gap-1 text-xs text-theme-secondary hover:text-brand"
-            >
-              <FolderOpen size={14} className="shrink-0" />
-              <span className="truncate">
-                {result.directory === root ? 'Личное хранилище' : result.folder}
-              </span>
-              <span className="shrink-0">· {formatFileSize(result.size)}</span>
-            </Link>
-          </>
+          <Link
+            to={'/directories/' + result.directory}
+            className="mt-1 flex max-w-full items-center gap-1 text-xs text-theme-secondary hover:text-brand"
+          >
+            <FolderOpen size={14} className="shrink-0" />
+            <span className="truncate">
+              {result.directory === root ? 'Личное хранилище' : result.folder}
+            </span>
+            <span className="sr-only">
+              {result.name}, {formatFileSize(result.size)}
+            </span>
+          </Link>
         ) : (
           <span className="text-theme-secondary">
             {busy

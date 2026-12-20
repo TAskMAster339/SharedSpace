@@ -1273,3 +1273,73 @@ dialog.session-sheet.session-audio {
     }
   }
 }
+
+.dashboard-editing {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.dashboard-editing > div:first-child {
+  flex: 1;
+}
+.dashboard-settings {
+  bottom: 1rem;
+  max-height: 48dvh;
+  flex: none;
+}
+@media (max-width: 767px) {
+  .dashboard-settings {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 1100px) {
+  .dashboard-editing {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .dashboard-settings {
+    width: 22rem;
+    bottom: auto;
+    top: calc(var(--app-header-height) + 1rem);
+    max-height: calc(100dvh - var(--app-header-height) - 9rem);
+  }
+}
+@media (max-height: 34rem) and (max-width: 1099px) {
+  .dashboard-settings {
+    order: -1;
+  }
+}
+@media (max-height: 34rem) {
+  .dashboard-settings {
+    position: static;
+    max-height: none;
+  }
+}
+[data-ready='true'] > .discovery-reel,
+[data-ready='false'] > .discovery-card {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.94);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .discovery-reel,
+  .discovery-card {
+    transition:
+      opacity 220ms ease-out 100ms,
+      transform 220ms ease-out 100ms;
+  }
+  [data-ready='true'] > .discovery-reel,
+  [data-ready='false'] > .discovery-card {
+    transition:
+      opacity 180ms ease-in,
+      transform 180ms ease-in,
+      visibility 0s 180ms;
+  }
+  [data-ready='true'] > .discovery-reel {
+    transition-delay: 200ms, 200ms, 380ms;
+  }
+  [data-ready='true'] > .discovery-card {
+    transition-delay: 320ms;
+  }
+}

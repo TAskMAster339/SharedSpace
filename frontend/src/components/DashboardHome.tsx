@@ -1,11 +1,4 @@
-import {
-  defaults,
-  WidgetGrip,
-  titles,
-  WidgetSettings,
-  Memories,
-  PinnedFolders,
-} from './DashboardWidgets';
+import { defaults, WidgetGrip, WidgetSettings, Memories, PinnedFolders } from './DashboardWidgets';
 import { Widget, WidgetLayout } from '../api/dashboard';
 import { Settings2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -356,38 +349,136 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
     </button>
   );
   return (
-    <div
-      className={
-        'space-y-4 ' + (editing ? 'pb-[52dvh] min-[1100px]:mr-[22rem] min-[1100px]:pb-6' : '')
-      }
-    >
-      <input
-        ref={input}
-        hidden
-        multiple
-        type="file"
-        aria-label="Выбрать файлы"
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          if (rootId && files.length) useUploadStore.getState().addTasks(files, rootId);
-          e.target.value = '';
-        }}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">
-          {empty ? 'Добро пожаловать' : 'С возвращением'}, {firstName || user?.username}!
-        </h1>
-        <div className="flex items-center gap-2">
-          {data && configure}
-          {!empty && upload}
+    <div className={editing ? 'dashboard-editing' : undefined}>
+      <div className="min-w-0 space-y-4">
+        <input
+          ref={input}
+          hidden
+          multiple
+          type="file"
+          aria-label="Выбрать файлы"
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            if (rootId && files.length) useUploadStore.getState().addTasks(files, rootId);
+            e.target.value = '';
+          }}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">
+            {empty ? 'Добро пожаловать' : 'С возвращением'}, {firstName || user?.username}!
+          </h1>
+          <div className="flex items-center gap-2">
+            {data && configure}
+            {!empty && upload}
+          </div>
+        </div>
+        {failed && (
+          <button className="text-sm text-brand" onClick={() => again((n) => n + 1)}>
+            Не удалось обновить сводку. Повторить
+          </button>
+        )}
+        <Invitations onAccepted={refresh} />
+        {empty && (
+          <section className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
+            <Upload size={34} className="text-brand" />
+            <h2 className="text-xl font-semibold">Начните с первого файла</h2>
+            <p className="text-sm text-theme-secondary">
+              Перетащите файлы сюда или выберите их на устройстве. Они появятся в личном хранилище.
+            </p>
+            {upload}
+          </section>
+        )}
+        {data &&
+          completed < 4 &&
+          (empty ||
+            (data.hasFiles && !data.hasFolder && !data.hasLink && data.activity.length < 4)) && (
+            <Card className="p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <CardTitle>Начало работы</CardTitle>
+                <span className="text-sm text-theme-secondary">{completed} из 4</span>
+              </div>
+              {steps.map((s, i) => (
+                <div key={s.text} className="flex min-h-10 items-center gap-3 text-sm">
+                  {s.done ? (
+                    <Check className="text-brand" size={18} />
+                  ) : (
+                    <Circle className="text-theme-muted" size={16} />
+                  )}
+                  {s.done ? (
+                    <span className="text-theme-secondary">{s.text}</span>
+                  ) : i === 2 ? (
+                    create
+                  ) : (
+                    <button
+                      disabled={!s.action}
+                      onClick={s.action}
+                      className="text-brand hover:underline disabled:text-theme-muted"
+                    >
+                      {s.text}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </Card>
+          )}
+
+        {data && !empty && !columns.some((ids) => ids.length) && (
+          <button
+            className="text-sm text-brand"
+            onClick={() => setDraft(layout)}
+            disabled={editing}
+          >
+            Выбрать виджеты
+          </button>
+        )}
+        <div
+          className={
+            'grid grid-cols-1 items-start gap-4 ' +
+            (editing
+              ? 'min-[1340px]:grid-cols-2'
+              : columns.every((ids) => ids.length)
+                ? 'lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]'
+                : '')
+          }
+        >
+          {columns.map((ids, i) => {
+            const side = i === 0 ? 'left' : 'right';
+            return (
+              (editing || ids.length > 0) && (
+                <div
+                  key={side}
+                  data-widget-side={editing ? side : undefined}
+                  className="min-w-0 space-y-4"
+                >
+                  {editing && (
+                    <div className="text-sm font-medium text-theme-secondary">
+                      {i === 0 ? 'Левая колонка' : 'Правая колонка'}
+                    </div>
+                  )}
+                  {ids.map((id) => (
+                    <div
+                      key={id}
+                      data-widget-side={editing ? side : undefined}
+                      data-widget-id={editing ? id : undefined}
+                      className={
+                        editing ? 'rounded-theme border border-dashed border-theme p-1' : 'min-w-0'
+                      }
+                    >
+                      {editing && <WidgetGrip header id={id} layout={layout} change={setDraft} />}
+                      {widgets[id]}
+                    </div>
+                  ))}
+                  {editing && (
+                    <div className="rounded-theme border border-dashed border-theme p-3 text-center text-sm text-theme-muted">
+                      Перетащите сюда
+                    </div>
+                  )}
+                </div>
+              )
+            );
+          })}
         </div>
       </div>
-      {failed && (
-        <button className="text-sm text-brand" onClick={() => again((n) => n + 1)}>
-          Не удалось обновить сводку. Повторить
-        </button>
-      )}
-      <Invitations onAccepted={refresh} />
       {editing && (
         <WidgetSettings
           token={token}
@@ -401,107 +492,6 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
           }}
         />
       )}
-      {empty && (
-        <section className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
-          <Upload size={34} className="text-brand" />
-          <h2 className="text-xl font-semibold">Начните с первого файла</h2>
-          <p className="text-sm text-theme-secondary">
-            Перетащите файлы сюда или выберите их на устройстве. Они появятся в личном хранилище.
-          </p>
-          {upload}
-        </section>
-      )}
-      {data &&
-        completed < 4 &&
-        (empty ||
-          (data.hasFiles && !data.hasFolder && !data.hasLink && data.activity.length < 4)) && (
-          <Card className="p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <CardTitle>Начало работы</CardTitle>
-              <span className="text-sm text-theme-secondary">{completed} из 4</span>
-            </div>
-            {steps.map((s, i) => (
-              <div key={s.text} className="flex min-h-10 items-center gap-3 text-sm">
-                {s.done ? (
-                  <Check className="text-brand" size={18} />
-                ) : (
-                  <Circle className="text-theme-muted" size={16} />
-                )}
-                {s.done ? (
-                  <span className="text-theme-secondary">{s.text}</span>
-                ) : i === 2 ? (
-                  create
-                ) : (
-                  <button
-                    disabled={!s.action}
-                    onClick={s.action}
-                    className="text-brand hover:underline disabled:text-theme-muted"
-                  >
-                    {s.text}
-                  </button>
-                )}
-              </div>
-            ))}
-          </Card>
-        )}
-
-      {data && !empty && !columns.some((ids) => ids.length) && (
-        <button className="text-sm text-brand" onClick={() => setDraft(layout)} disabled={editing}>
-          Выбрать виджеты
-        </button>
-      )}
-      <div
-        className={
-          'grid grid-cols-1 items-start gap-4 ' +
-          (editing
-            ? 'min-[1340px]:grid-cols-2'
-            : columns.every((ids) => ids.length)
-              ? 'lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)]'
-              : '')
-        }
-      >
-        {columns.map((ids, i) => {
-          const side = i === 0 ? 'left' : 'right';
-          return (
-            (editing || ids.length > 0) && (
-              <div
-                key={side}
-                data-widget-side={editing ? side : undefined}
-                className="min-w-0 space-y-4"
-              >
-                {editing && (
-                  <div className="text-sm font-medium text-theme-secondary">
-                    {i === 0 ? 'Левая колонка' : 'Правая колонка'}
-                  </div>
-                )}
-                {ids.map((id) => (
-                  <div
-                    key={id}
-                    data-widget-side={editing ? side : undefined}
-                    data-widget-id={editing ? id : undefined}
-                    className={
-                      editing ? 'rounded-theme border border-dashed border-theme p-1' : 'min-w-0'
-                    }
-                  >
-                    {editing && (
-                      <div className="flex items-center gap-1 text-xs text-theme-secondary">
-                        <WidgetGrip id={id} layout={layout} change={setDraft} />
-                        {titles[id]}
-                      </div>
-                    )}
-                    {widgets[id]}
-                  </div>
-                ))}
-                {editing && (
-                  <div className="rounded-theme border border-dashed border-theme p-3 text-center text-sm text-theme-muted">
-                    Перетащите сюда
-                  </div>
-                )}
-              </div>
-            )
-          );
-        })}
-      </div>
     </div>
   );
 }

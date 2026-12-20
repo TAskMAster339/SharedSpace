@@ -18,7 +18,7 @@ import { useToastStore } from '../hooks/useToast';
 import { resolveFileIconType } from '../utils/fileType';
 import { FilePreview } from './ui/FilePreview';
 import { Card, CardTitle } from './ui/Card';
-import { createPortal } from 'react-dom';
+
 import { Button } from './ui/Button';
 
 export const titles: Record<Widget, string> = {
@@ -57,10 +57,12 @@ export function WidgetGrip({
   id,
   layout,
   change,
+  header = false,
 }: {
   id: Widget;
   layout: WidgetLayout;
   change: Change;
+  header?: boolean;
 }) {
   const cancel = useRef<() => void>();
   useEffect(() => () => cancel.current?.(), []);
@@ -147,10 +149,14 @@ export function WidgetGrip({
   return (
     <span
       title={'Перетащить: ' + titles[id]}
-      className="inline-flex min-h-9 w-7 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded-theme text-theme-secondary hover:bg-theme-hover hover:text-brand active:cursor-grabbing"
+      className={
+        'flex min-h-9 shrink-0 cursor-grab touch-none select-none items-center rounded-theme text-theme-secondary hover:bg-theme-hover hover:text-brand active:cursor-grabbing ' +
+        (header ? 'w-full gap-2 px-1.5 text-xs' : 'w-7 justify-center')
+      }
       onPointerDown={start}
     >
       <GripVertical size={17} />
+      {header && titles[id]}
     </span>
   );
 }
@@ -194,12 +200,12 @@ export function WidgetSettings({
       if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
     };
   }, [pending]);
-  return createPortal(
+  return (
     <aside
       aria-label="Виджеты дашборда"
       tabIndex={-1}
       ref={panel}
-      className="dashboard-settings fixed inset-x-0 bottom-0 z-[70] flex max-h-[50dvh] flex-col rounded-t-theme border border-theme bg-theme-secondary text-theme-primary shadow-theme-dropdown outline-none min-[1100px]:inset-y-0 min-[1100px]:left-auto min-[1100px]:max-h-none min-[1100px]:w-[22rem] min-[1100px]:rounded-none"
+      className="dashboard-settings sticky z-30 flex min-w-0 flex-col rounded-theme border border-theme bg-theme-secondary text-theme-primary shadow-theme-dropdown outline-none"
     >
       <div className="flex items-center justify-between border-b border-theme px-4 py-3">
         <h2 className="text-lg font-semibold">Виджеты</h2>
@@ -307,8 +313,7 @@ export function WidgetSettings({
           Сохранить
         </Button>
       </div>
-    </aside>,
-    document.body,
+    </aside>
   );
 }
 
