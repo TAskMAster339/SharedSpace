@@ -1,3 +1,6 @@
+import { useFileSession, requestPlayback } from '../../store/sessionPlayer';
+import { DeviceButton } from '../DeviceButton';
+import { TogetherButton } from '../Together';
 import { TrackFavoriteButton } from './TrackFavoriteButton';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Maximize2, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
@@ -79,6 +82,9 @@ export function AudioPreview({
     setHidden(false);
     timer.current = window.setTimeout(() => setHidden(true), 3000);
   }, []);
+  const group = useFileSession(session?.publicPath ? undefined : session?.id);
+  const locked = !!group && (!group.control || group.busy);
+  const index = group?.queue.findIndex((f) => f.id === session?.id) ?? -1;
   const playback = useAudioPlayback();
   const active =
     !!session &&
@@ -114,7 +120,7 @@ export function AudioPreview({
       className={cn(
         'relative flex flex-col items-center justify-center gap-5 px-4 py-6 sm:px-8 sm:py-8',
         fullScreen
-          ? 'audio-full-preview mx-auto h-full w-full max-w-5xl max-md:gap-3 max-md:py-3 md:gap-6 md:pb-8 md:pt-16'
+          ? 'audio-full-preview mx-auto min-h-full w-full max-w-5xl max-md:gap-3 max-md:py-3 md:gap-6 md:pb-8 md:pt-16'
           : 'rounded-theme border border-theme bg-theme-tertiary',
       )}
     >
@@ -131,7 +137,18 @@ export function AudioPreview({
               aria-label="Открыть плеер на весь экран"
               title="На весь экран"
               className={cn(control, 'bg-theme-secondary')}
-              onClick={onExpand}
+              onClick={() => {
+                if (
+                  session &&
+                  requestPlayback({
+                    file: session.publicPath ? undefined : session.id,
+                    name: session.name,
+                    personal: onExpand,
+                  })
+                )
+                  return;
+                onExpand();
+              }}
             >
               <Maximize2 size={20} />
             </button>
@@ -143,7 +160,9 @@ export function AudioPreview({
         className={cn(
           trackMotion,
           'relative grid aspect-square w-full place-items-center overflow-hidden rounded-theme border border-theme bg-brand-light text-brand',
-          fullScreen ? 'audio-full-art shadow-theme-card' : 'max-w-[14rem] sm:max-w-[20rem]',
+          fullScreen
+            ? 'audio-full-art shadow-theme-card'
+            : 'max-w-[14rem] sm:max-w-[clamp(10rem,100dvh-29rem,20rem)]',
         )}
       >
         {cover ? (
@@ -201,6 +220,9 @@ export function AudioPreview({
         >
           {name}
         </p>
+        {group && (
+          <p className="text-xs text-theme-secondary">{group.control ? 'Вместе' : 'Слушатель'}</p>
+        )}
         {collection && <p className="truncate text-sm text-theme-secondary">{collection}</p>}
       </div>
       {localSrc ? (
@@ -214,51 +236,74 @@ export function AudioPreview({
               step={0.1}
               value={position}
               aria-label="Позиция воспроизведения"
-              disabled={!duration}
+              disabled={!duration || locked}
               onChange={(event) => seekTrack(event.currentTarget.valueAsNumber)}
             />
             <span>{formatPlaybackTime(duration)}</span>
+            <div className="hidden md:block">
+              <PlaybackVolume floating />
+            </div>
           </div>
-          <div className="audio-preview-actions grid items-center gap-1 md:gap-2">
-            <div className="flex items-center justify-center gap-1 md:gap-2 [grid-area:transport] audio-preview-transport">
-              <button
-                type="button"
-                className={cn(control, '[grid-area:previous]')}
-                aria-label="Предыдущий трек"
-                disabled={!active || !canAdvance || playback.loadingNext}
-                onClick={() => void advanceTrack(-1)}
-              >
-                <SkipBack size={21} />
-              </button>
-              <button
-                type="button"
-                className="inline-grid size-12 md:size-14 shrink-0 [grid-area:play] place-items-center rounded-theme bg-brand text-theme-on-brand transition-colors hover:bg-brand-hover disabled:opacity-40 motion-safe:transition motion-safe:active:scale-95"
-                aria-label={playing ? 'Пауза' : 'Воспроизвести'}
-                disabled={!session}
-                onClick={() => toggleTrack(session)}
-              >
-                {playing ? (
-                  <Pause size={26} fill="currentColor" />
-                ) : (
-                  <Play size={26} fill="currentColor" />
-                )}
-              </button>
-              <button
-                type="button"
-                className={cn(control, '[grid-area:next]')}
-                aria-label="Следующий трек"
-                disabled={!active || !canAdvance || playback.loadingNext}
-                onClick={() => void advanceTrack(1)}
-              >
-                <SkipForward size={21} />
-              </button>
-            </div>
-            <div className="audio-preview-modes justify-self-start [grid-area:modes]">
-              <PlaybackModes hasPlaylist={canAdvance} />
-            </div>
-            <div className="hidden justify-self-end md:block [grid-area:volume]">
-              <PlaybackVolume />
-            </div>
+          <div
+            role="group"
+            aria-label="Управление воспроизведением"
+            data-session={!!group}
+            className="audio-preview-actions grid items-center"
+          >
+            {session && !session.publicPath && !group && (
+              <div className="justify-self-start [grid-area:device]">
+                <DeviceButton />
+              </div>
+            )}
+            {!group && (
+              <div className="audio-preview-modes">
+                <PlaybackModes hasPlaylist={canAdvance} />
+              </div>
+            )}
+            <button
+              type="button"
+              className={cn(control, '[grid-area:previous]')}
+              aria-label="Предыдущий трек"
+              disabled={
+                !active || !canAdvance || playback.loadingNext || locked || (!!group && index <= 0)
+              }
+              onClick={() => void advanceTrack(-1)}
+            >
+              <SkipBack size={21} />
+            </button>
+            <button
+              type="button"
+              className="inline-grid audio-play-button size-12 md:size-14 shrink-0 [grid-area:play] place-items-center rounded-theme bg-brand text-theme-on-brand transition-colors hover:bg-brand-hover disabled:opacity-40 motion-safe:transition motion-safe:active:scale-95"
+              aria-label={playing ? 'Пауза' : 'Воспроизвести'}
+              disabled={!session || (locked && !group?.blocked)}
+              onClick={() => toggleTrack(session)}
+            >
+              {playing ? (
+                <Pause size={26} fill="currentColor" />
+              ) : (
+                <Play size={26} fill="currentColor" />
+              )}
+            </button>
+            <button
+              type="button"
+              className={cn(control, '[grid-area:next]')}
+              aria-label="Следующий трек"
+              disabled={
+                !active ||
+                !canAdvance ||
+                playback.loadingNext ||
+                locked ||
+                (!!group && index >= group.queue.length - 1)
+              }
+              onClick={() => void advanceTrack(1)}
+            >
+              <SkipForward size={21} />
+            </button>
+            {session && !session.publicPath && (
+              <div className="justify-self-end [grid-area:together]">
+                <TogetherButton audio file={session.id} />
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -330,3 +330,67 @@ curl -fsS -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/notific
 | `access:` или `sync:` | Заново проверить текущую папку независимо от её типа |
 
 Кадры не содержат имён, путей и содержимого файлов. Клиент перечитывает метаданные, список и путь через действующий REST API. При 403 или 404 скрывает содержимое и переходит к списку общих директорий. Сигналы не записываются в историю уведомлений и работают независимо от настроек рассылки.
+
+## Синхронизация плееров
+
+Активированный пользователь отправляет JSON на `POST /api/v1/media`. Подписка на `/api/v1/notifications/stream?files=1&media=1` добавляет сигнал `media:`. После сигнала и переподключения клиент запрашивает актуальное состояние. Файлы загружаются обычным HTTP-запросом.
+
+```bash
+curl -fsS http://localhost:8080/api/v1/media -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d "{\"Action\":\"progress\",\"File\":\"$VIDEO_ID\"}"
+```
+
+Для доступного видео без истории ожидается HTTP 200 и `{"Position":0,"Revision":0}`. Команда `save` принимает эти поля и UUID файла. Позиция задаётся в секундах. Несовпадение версии даёт 409.
+
+| Action | Параметры и результат |
+|---|---|
+| heartbeat, devices, disconnect | Device (UUID браузера), состояние плеера. Возвращают List и Pending для своего аккаунта. Устройство исчезает после disconnect или через 30 секунд без heartbeat. |
+| command, ack | Device, ID команды, Target получателя и Command (play, pause, next, previous, volume, seek, prepare, start). Получатель подтверждает ID командой ack с Command ok или error. Срок доставки 10 секунд. |
+| inspect, create | Directory. Для создания нужны Device, File и Audio. Invite содержит UUID участников. Ответ включает Files, Members, Room и Now в миллисекундах Unix. |
+| join, pulse, leave, end, invite, control, playback | Directory, Room и Device. Ведущий отправляет Invite или меняет Control. Для playback нужны Revision, Playing, File и Position. Без связи с ведущим сеанс истекает через 60 секунд. |
+| switch | Directory, Room, Device, Revision, File и Playing. Ведущий или участник с правом управления выбирает другой файл в этой же папке. Сервер определяет Audio, возвращает Room.ChangedBy, увеличивает Revision и восстанавливает позицию файла в этом сеансе. Command со значением ended сбрасывает позицию завершённого файла. Устаревшая ревизия даёт 409. |
+
+При утрате членства запрос возвращает 403. Публичный токен не предоставляет доступ к сеансу. Приглашения используют настройку session, по умолчанию включены в приложении и выключены для почты.
+
+Для смены файла возьмите из ответа `inspect` идентификатор сеанса, текущую ревизию и UUID другого файла из `Files`. Используйте устройство подключённого участника с правом управления.
+
+```bash
+curl -fsS http://localhost:8080/api/v1/media -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d "{\"Action\":\"switch\",\"Directory\":\"$DIR_ID\",\"Room\":\"$ROOM_ID\",\"Device\":\"$DEVICE_ID\",\"Revision\":$REVISION,\"File\":\"$FILE_ID\",\"Playing\":true}"
+```
+
+Ожидается HTTP 200. В `Room` сохраняются `ID`, ведущий, права и подключённые участники. Поле `File` содержит выбранный UUID, а `Audio` равно `true` для музыки. При первом запуске позиция равна нулю. Карта позиций хранится в JSON сеанса и не выдаётся клиентам.
+
+Сначала обновите API, затем фронтенд. Проверьте переход с видео на трек и обратно на двух устройствах. Для отката верните прежний фронтенд, затем API. У старого сервера нет поддержки сохранённых позиций других файлов. Миграция и изменения MinIO не требуются.
+
+## Дашборд и случайный файл
+
+Оба запроса требуют активированной учётной записи. Ответы не кешируются.
+
+```bash
+curl -fsS -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/dashboard
+curl -i -H "Authorization: Bearer $TOKEN" 'http://localhost:8080/api/v1/files/random?scope=accessible&type=image'
+```
+
+Первый запрос возвращает HTTP 200 и признаки `hasFiles`, `hasFolder`, `hasLink`, а также массивы `videos`, `sessions` и `activity`. У пустой учётной записи массивы пусты. Видео требуют сохранённой позиции для текущей версии файла. В списке сеансов учитываются только доступные общие папки и неистёкшие сеансы.
+
+Второй запрос возвращает HTTP 200 и поля `id`, `name`, `folder`, `directory`, `mime`, `size` либо HTTP 204 без тела, если подходящих файлов нет. Без фильтра доступны все собственные файлы в личном дереве, кроме удалённых, общих и находящихся внутри удалённых папок. С параметром `scope=accessible` выборка также включает файлы доступных общих папок. Другие непустые значения `scope` дают HTTP 400. Допустимые значения `type` — `image`, `audio`, `video`, `document`. Параметр `last` принимает UUID предыдущего результата. При наличии альтернатив этот файл не выпадет снова. Неверный параметр даёт HTTP 400.
+
+Сначала обновите API, затем клиент. Проверьте первую загрузку, выбор файла и отзыв доступа участника на двух аккаунтах. При откате верните сначала клиент, затем сервер. Миграции и новые настройки не нужны.
+
+### Настройки и закрепления дашборда
+
+Для активированной учётной записи сводка дополнительно возвращает `layout` (до первой записи — `null`), `pins` и `memories`. Параметр `timezone` принимает имя часового пояса IANA, по умолчанию UTC. Ошибочный пояс даёт HTTP 400. Воспоминания отбираются по `created_at` среди доступных собственных файлов за тот же месяц и день прошлых лет, до шести последних.
+
+```bash
+base=http://localhost:8080/api/v1/dashboard
+curl -fsS -H "Authorization: Bearer $TOKEN" "$base?timezone=Europe%2FMoscow"
+curl -i -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"left":["pins","videos","sessions","recent","activity"],"right":["music","memories","roulette","storage"],"hidden":[]}' "$base/layout"
+curl -i -X PUT -H "Authorization: Bearer $TOKEN" "$base/pins/$DIRECTORY_ID"
+curl -fsS -H "Authorization: Bearer $TOKEN" "$base/pins"
+curl -i -X DELETE -H "Authorization: Bearer $TOKEN" "$base/pins/$DIRECTORY_ID"
+```
+
+Укажите UUID доступной папки в `DIRECTORY_ID`. Запись и удаление возвращают HTTP 204. GET возвращает HTTP 200 и JSON, для закреплений это массив объектов с полями `id`, `name`, `shared`. Закрепление недоступной папки даёт HTTP 404. Каждый виджет должен встретиться ровно один раз в двух колонках, включая скрытые. Нарушение формата даёт HTTP 400.

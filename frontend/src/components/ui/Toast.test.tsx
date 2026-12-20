@@ -71,3 +71,11 @@ test('runs undo when clicked and removes the notification', () => {
   expect(undo).toHaveBeenCalledTimes(1);
   expect(useToastStore.getState().toasts).toHaveLength(0);
 });
+
+test('keeps session notifications visible after the dialog is detached', () => {
+  const release = useToastStore.getState().registerDialog(document.createElement('dialog'));
+  showToast('Сеанс завершён', 'info');
+  render(<ToastContainer />);
+  expect(screen.getByRole('region', { name: 'Уведомления' })).toHaveTextContent('Сеанс завершён');
+  act(() => release());
+});

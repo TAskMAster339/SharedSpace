@@ -1,3 +1,7 @@
+import { useFileSession, useSessionPlayer, requestPlayback } from '../store/sessionPlayer';
+import { DeviceButton } from './DeviceButton';
+import { TogetherButton } from './Together';
+import { useProgress } from '../hooks/useProgress';
 import React, { useRef, useState } from 'react';
 import {
   Play,
@@ -14,6 +18,7 @@ import {
 } from 'lucide-react';
 
 interface VideoPlayerProps {
+  fileId?: string;
   src: string;
   start?: boolean;
   automatic?: boolean;
@@ -35,6 +40,7 @@ export function videoTime(value: number) {
   return parts.join(':');
 }
 export function VideoPlayer({
+  fileId,
   src,
   previous,
   next,
@@ -47,15 +53,55 @@ export function VideoPlayer({
   onClose,
 }: VideoPlayerProps) {
   const video = useRef<HTMLVideoElement>(null);
+  const group = useFileSession(fileId);
+  const joined = useSessionPlayer((s) => s.joinedRoom);
+  const resume = useProgress(video, group ? undefined : fileId);
+  const locked = !!group && (!group.control || group.busy);
+  const seek = (position: number) => {
+    if (group) {
+      if (!locked) group.play(group.playing, position);
+    } else if (video.current) video.current.currentTime = position;
+  };
+  if (group) {
+    start = false;
+    onEnded = undefined;
+    onAutomatic = undefined;
+    const index = group.queue.findIndex((f) => f.id === fileId);
+    previous = group.control && index > 0 ? () => group.step(-1) : undefined;
+    next = group.control && index + 1 < group.queue.length ? () => group.step(1) : undefined;
+  }
+
   const container = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [length, setLength] = useState(0);
   const [volume, setVolume] = useState(1);
+  React.useEffect(() => {
+    if (group && video.current) video.current.playbackRate = 1;
+  }, [group]);
+  React.useLayoutEffect(() => {
+    const value = useSessionPlayer.getState().videoVolume;
+    if (group?.file && video.current && value !== undefined) video.current.volume = value;
+  }, [group?.file]);
   const [failed, setFailed] = useState(false);
   const toggle = () => {
+    if (group) {
+      if (group.blocked) return group.unlock();
+      if (!locked) group.play(!group.playing);
+      return;
+    }
     const el = video.current;
     if (!el) return;
+    if (
+      el.paused &&
+      requestPlayback({
+        file: fileId,
+        personal: () => {
+          if (el.isConnected) void el.play().catch(() => setFailed(true));
+        },
+      })
+    )
+      return;
     if (el.paused)
       void el.play().catch((err) => {
         if (err.name === 'NotSupportedError') setFailed(true);
@@ -91,10 +137,10 @@ export function VideoPlayer({
         toggle();
         break;
       case 'arrowright':
-        el.currentTime = Math.min(length, el.currentTime + 5);
+        seek(Math.min(length, el.currentTime + 5));
         break;
       case 'arrowleft':
-        el.currentTime = Math.max(0, el.currentTime - 5);
+        seek(Math.max(0, el.currentTime - 5));
         break;
       case 'm':
         mute();
@@ -132,10 +178,27 @@ export function VideoPlayer({
       className="flex flex-col bg-black text-white focus-visible:outline-brand [&:fullscreen_video]:max-h-[calc(100dvh-7rem)]"
     >
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
+        {!group && resume > 0 && (
+          <div className="absolute z-10 flex flex-wrap justify-center gap-3 rounded-xl bg-black/80 p-3 text-sm">
+            <button
+              type="button"
+              onClick={() => {
+                if (video.current) video.current.currentTime = resume;
+                toggle();
+              }}
+            >
+              Продолжить с {videoTime(resume)}
+            </button>
+            <button type="button" onClick={toggle}>
+              С начала
+            </button>
+          </div>
+        )}
         <video
           aria-label="Видеозапись"
           ref={video}
-          autoPlay={start}
+          data-file={fileId}
+          autoPlay={start && !joined}
           onEnded={onEnded}
           playsInline
           src={src}
@@ -148,10 +211,15 @@ export function VideoPlayer({
           onDurationChange={(e) =>
             setLength(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
           }
-          onVolumeChange={(e) => setVolume(e.currentTarget.muted ? 0 : e.currentTarget.volume)}
+          onVolumeChange={(e) => {
+            const value = e.currentTarget.muted ? 0 : e.currentTarget.volume;
+            setVolume(value);
+            if (group) useSessionPlayer.setState({ videoVolume: value });
+          }}
         />
         <button
           type="button"
+          aria-disabled={locked && !group?.blocked}
           aria-label={playing ? 'Приостановить' : 'Начать просмотр'}
           onClick={() => {
             container.current?.focus();
@@ -160,7 +228,7 @@ export function VideoPlayer({
           onDoubleClick={fullscreen}
           className="absolute inset-0 grid place-items-center"
         >
-          {!playing && (
+          {!playing && (!locked || group?.blocked) && (
             <Play fill="currentColor" size={52} className="rounded-full bg-black/60 p-3" />
           )}
         </button>
@@ -169,6 +237,7 @@ export function VideoPlayer({
         <input
           type="range"
           className="w-full accent-[var(--brand)]"
+          disabled={locked}
           aria-label="Позиция видео"
           aria-valuetext={videoTime(time)}
           min={0}
@@ -176,7 +245,7 @@ export function VideoPlayer({
           step={0.1}
           value={time}
           onChange={(e) => {
-            if (video.current) video.current.currentTime = Number(e.target.value);
+            seek(Number(e.target.value));
           }}
         />
         <div className="video-controls flex flex-wrap items-center gap-1 text-xs tabular-nums [&_button]:p-2 [&_button]:rounded-theme [&_button:hover]:bg-white/20">
@@ -190,7 +259,12 @@ export function VideoPlayer({
               <SkipBack size={18} />
             </button>
           )}
-          <button type="button" aria-label={playing ? 'Пауза' : 'Воспроизвести'} onClick={toggle}>
+          <button
+            type="button"
+            disabled={locked && !group?.blocked}
+            aria-label={playing ? 'Пауза' : 'Воспроизвести'}
+            onClick={toggle}
+          >
             {playing ? <Pause size={20} /> : <Play size={20} />}
           </button>
           {next && (
@@ -224,21 +298,23 @@ export function VideoPlayer({
               }
             }}
           />
-          <select
-            data-expanded-control
-            aria-label="Скорость"
-            className="ml-auto bg-black p-2"
-            defaultValue="1"
-            onChange={(e) => {
-              if (video.current) video.current.playbackRate = Number(e.target.value);
-            }}
-          >
-            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
-              <option key={rate} value={rate}>
-                {rate}×
-              </option>
-            ))}
-          </select>
+          {!group && (
+            <select
+              data-expanded-control
+              aria-label="Скорость"
+              className="ml-auto bg-black p-2"
+              defaultValue="1"
+              onChange={(e) => {
+                if (video.current) video.current.playbackRate = Number(e.target.value);
+              }}
+            >
+              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
+                <option key={rate} value={rate}>
+                  {rate}×
+                </option>
+              ))}
+            </select>
+          )}
           {onAutomatic && (
             <button
               type="button"
@@ -292,6 +368,12 @@ export function VideoPlayer({
             <button type="button" aria-label="Закрыть мини-плеер" onClick={onClose}>
               <X size={18} />
             </button>
+          )}
+          {fileId && (!onRestore || group) && (
+            <div className="ml-auto flex items-center gap-1">
+              {!group && <DeviceButton />}
+              <TogetherButton file={fileId} />
+            </div>
           )}
           <button type="button" aria-label="Полный экран" onClick={fullscreen}>
             <Maximize size={18} />

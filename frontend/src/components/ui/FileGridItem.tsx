@@ -31,6 +31,7 @@ interface FileGridItemProps {
   onRename?: (id: string) => void;
   onDelete?: (id: string) => void;
   onMove?: (id: string) => void;
+  together?: { label: string; run: () => void };
   onShare?: (id: string) => void;
   onDownload?: (id: string) => void;
   onConvert?: (id: string) => void;
@@ -57,6 +58,7 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
   onRename,
   onDelete,
   onMove,
+  together,
   onShare,
   onDownload,
   onConvert,
@@ -140,6 +142,7 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
         }
       >
         <ItemActionsMenu
+          together={together}
           triggerImage={videoDate ? menuIcon : undefined}
           documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
           properties={showProperties ? { kind: 'file', id } : undefined}

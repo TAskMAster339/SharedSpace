@@ -1,3 +1,5 @@
+import { DashboardPlayerContext } from './dashboardPlayerContext';
+import { useFileSession } from '../store/sessionPlayer';
 import React, {
   createContext,
   useContext,
@@ -51,7 +53,19 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
   const showSidebar = isAuthenticated && !workspace;
   const isOnLandingPage = location.pathname === '/';
   const audioTrack = useAudioPlayback((state) => state.track);
-  const showMobileMiniPlayer = !!audioTrack && (isAuthenticated || !!audioTrack.publicPath);
+  const group = useFileSession(audioTrack?.id);
+  const [embedded, setEmbedded] = useState(false);
+  const dashboardPlayer =
+    embedded &&
+    location.pathname === '/dashboard' &&
+    !!audioTrack &&
+    !audioTrack.publicPath &&
+    !group;
+  const showMobileMiniPlayer =
+    !dashboardPlayer &&
+    !!audioTrack &&
+    !(group && location.pathname === '/files/' + audioTrack.id) &&
+    (isAuthenticated || !!audioTrack.publicPath);
   const showMiniPlayer =
     showMobileMiniPlayer &&
     (audioTrack.publicPath
@@ -93,7 +107,11 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
               )}
             >
               <ReaderLayout.Provider value={setReader}>
-                <ItemPropertiesProvider>{children ? children : <Outlet />}</ItemPropertiesProvider>
+                <DashboardPlayerContext.Provider value={setEmbedded}>
+                  <ItemPropertiesProvider>
+                    {children ? children : <Outlet />}
+                  </ItemPropertiesProvider>
+                </DashboardPlayerContext.Provider>
               </ReaderLayout.Provider>
             </div>
           </div>
@@ -104,7 +122,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
         </div>
       </div>
 
-      {!workspace && <MobileAudioMiniPlayer hasBottomNav={isAuthenticated} />}
+      {!workspace && !dashboardPlayer && (!group || showMobileMiniPlayer) && (
+        <MobileAudioMiniPlayer hasBottomNav={isAuthenticated} />
+      )}
       {isAuthenticated && !workspace && <MobileBottomNav />}
       {isAuthenticated && !reader && <StorageUsageModal />}
       {isAuthenticated && <UploadProgressModal />}

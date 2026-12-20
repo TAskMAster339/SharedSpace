@@ -1,8 +1,9 @@
+import { audioSession, requestPlayback } from './sessionPlayer';
 import { create } from 'zustand';
 import { ApiError } from '../api/client';
 import { getDirectoryContents } from '../api/directories';
 import { getFavorites } from '../api/favorites';
-import { getFileContentUrl } from '../api/files';
+import { getFileMetadata, getFileContentUrl } from '../api/files';
 import { useToastStore } from '../hooks/useToast';
 import { shuffleTracks, trackCandidates } from './audioQueue';
 import { useAuthStore } from './authStore';
@@ -60,6 +61,32 @@ export const useAudioPlayback = create<PlaybackState>(() => ({
 }));
 
 let player: HTMLAudioElement | null = null;
+let suspended = false;
+export function suspendQueue() {
+  const user = useAuthStore.getState().user?.id;
+  suspended = true;
+  clearAudio();
+  if (player) player.loop = false;
+  return () => {
+    clearAudio();
+    suspended = false;
+    if (player) player.loop = useAudioPlayback.getState().repeat === 'track';
+    if (user === useAuthStore.getState().user?.id)
+      window.dispatchEvent(new Event('directory-sync'));
+  };
+}
+export function clearGroupTrack() {
+  if (suspended) clearAudio();
+}
+export function loadGroupTrack(track: PlaybackTrack) {
+  if (!suspended || !player) return;
+  player.pause();
+  player.loop = false;
+  invalidateTransition();
+  useAudioPlayback.setState({ track, position: 0, duration: 0, playing: false });
+  player.src = track.src;
+}
+
 let revision = 0;
 let shuffleOrder: string[] = [];
 const mobilePlayback =
@@ -120,6 +147,8 @@ function reportPlaybackError() {
 }
 
 export function resumeTrack() {
+  const shared = audioSession();
+  if (shared) return shared.blocked ? shared.unlock() : shared.play(true);
   if (!player || !useAudioPlayback.getState().track) return;
   intentToPlay = true;
   const request = revision;
@@ -145,6 +174,14 @@ export function resumeTrack() {
 }
 
 export function playTrack(track: PlaybackTrack, preserveOrder = false, autoplay = true) {
+  if (suspended) {
+    requestPlayback({
+      file: track.publicPath ? undefined : track.id,
+      name: track.name,
+      personal: () => playTrack(track, preserveOrder, autoplay),
+    });
+    return;
+  }
   if (!preserveOrder) shuffleOrder = [];
   if (!player) return;
   const current = useAudioPlayback.getState();
@@ -168,6 +205,26 @@ export function playTrack(track: PlaybackTrack, preserveOrder = false, autoplay 
 }
 
 export function toggleTrack(track?: PlaybackTrack) {
+  if (
+    track &&
+    requestPlayback({
+      file: track.publicPath ? undefined : track.id,
+      name: track.name,
+      personal: () => playTrack(track),
+    })
+  )
+    return;
+  const shared = audioSession();
+  if (shared) {
+    if (track && track.id !== shared.file) {
+      if (shared.queue.some((f) => f.id === track.id)) shared.play(true, 0, track.id);
+      else shared.participants();
+      return;
+    }
+    if (shared.blocked) return shared.unlock();
+    return shared.play(!shared.playing);
+  }
+
   if (!player) return;
   const active = useAudioPlayback.getState().track;
   if (track && (track.id !== active?.id || track.publicPath !== active.publicPath)) {
@@ -182,12 +239,21 @@ export function toggleTrack(track?: PlaybackTrack) {
 }
 
 export function pauseTrack() {
+  const shared = audioSession();
+  if (shared) return shared.play(false);
   intentToPlay = false;
   invalidateTransition();
   player?.pause();
 }
 
 export function stopTrack() {
+  if (suspended) {
+    audioSession()?.participants();
+    return;
+  }
+  clearAudio();
+}
+function clearAudio() {
   invalidateTransition();
   intentToPlay = false;
   recoveryAttempts = 0;
@@ -207,6 +273,8 @@ export function stopTrack() {
 }
 
 export function seekTrack(position: number) {
+  const shared = audioSession();
+  if (shared) return shared.play(shared.playing, position);
   if (player) player.currentTime = position;
   useAudioPlayback.setState({ position });
 }
@@ -299,6 +367,7 @@ export function trackPlaying() {
 }
 
 export function prepareNextTrack() {
+  if (suspended) return;
   window.clearTimeout(preparationTimer);
   const { track, repeat } = useAudioPlayback.getState();
   if (!track || repeat === 'track' || pendingNext?.revision === revision) return;
@@ -312,6 +381,10 @@ export function prepareNextTrack() {
 }
 
 export async function advanceTrack(direction: -1 | 1, finished = false) {
+  if (suspended) {
+    if (!finished) audioSession()?.step(direction);
+    return;
+  }
   const { track, loadingNext } = useAudioPlayback.getState();
   if (!track || loadingNext || (finished && !intentToPlay)) return;
   window.clearTimeout(preparationTimer);
@@ -457,7 +530,17 @@ async function resolveAdjacent(
     entries = favorites.map(favoriteTrack);
   } else if (track.directoryId && accessToken) {
     const directory = await getDirectoryContents(accessToken, track.directoryId);
-    entries = directory.files
+    const files = [...directory.files];
+    let cursor = directory.next_files_cursor;
+    while (cursor && revision === request) {
+      const page = await getDirectoryContents(accessToken, track.directoryId, {
+        files_cursor: cursor,
+        files_limit: 100,
+      });
+      files.push(...page.files);
+      cursor = page.next_files_cursor;
+    }
+    entries = files
       .filter((entry) => entry.mime_type.startsWith('audio/'))
       .map((entry) => ({
         id: entry.id,
@@ -517,4 +600,126 @@ async function resolveAdjacent(
       }
     }
   }
+}
+
+export function queueOrder() {
+  return [...shuffleOrder];
+}
+export function restoreOrder(order: string[], modes?: { Shuffle: boolean; Repeat: string }) {
+  if (modes) {
+    const repeat = modes.Repeat === 'track' || modes.Repeat === 'playlist' ? modes.Repeat : 'off';
+    useAudioPlayback.setState({ shuffle: modes.Shuffle, repeat });
+    if (player) player.loop = repeat === 'track';
+    savePlaybackSettings();
+  }
+  shuffleOrder = order.filter((id) => typeof id === 'string');
+}
+export function rememberAudio(user: string) {
+  const key = 'sharedspace-queue:' + user;
+  let closed = false;
+  let last = '';
+  const save = () => {
+    if (suspended) return;
+    const { track, position } = useAudioPlayback.getState();
+    if (!track || track.publicPath || useAuthStore.getState().user?.id !== user) return;
+    const value = JSON.stringify({
+      id: track.id,
+      position: Math.floor(position),
+      favoriteCursor: track.favoriteCursor,
+      order: shuffleOrder,
+    });
+    if (value !== last) {
+      try {
+        localStorage.setItem(key, value);
+        last = value;
+      } catch {
+        return;
+      }
+    }
+  };
+  const unsubscribe = useAudioPlayback.subscribe((next, prev) => {
+    if (suspended) return;
+    if (
+      prev.track &&
+      !prev.track.publicPath &&
+      !next.track &&
+      useAuthStore.getState().user?.id === user
+    ) {
+      try {
+        localStorage.removeItem(key);
+        last = '';
+      } catch {
+        return;
+      }
+    }
+    save();
+  });
+  let seq = 0;
+  async function sync(initial = false) {
+    const current = useAudioPlayback.getState().track;
+    const token = useAuthStore.getState().accessToken;
+    if (suspended || !token || current?.publicPath || (!current && !initial)) return;
+    const request = ++seq;
+    const active = () =>
+      !suspended &&
+      !closed &&
+      request === seq &&
+      current === useAudioPlayback.getState().track &&
+      useAuthStore.getState().user?.id === user;
+    try {
+      const saved = current ?? JSON.parse(localStorage.getItem(key) ?? 'null');
+      if (!saved || typeof saved.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(saved.id)) return;
+      const file = await getFileMetadata(token, saved.id);
+      if (!active()) return;
+      if (!file.mime_type.startsWith('audio/')) {
+        stopTrack();
+        return;
+      }
+      if (current) {
+        invalidateTransition();
+        useAudioPlayback.setState({
+          track: {
+            ...current,
+            name: file.filename,
+            directoryId: file.directory_id,
+            cover: file.cover_url,
+          },
+        });
+        scheduleNextTrackPreparation();
+        return;
+      }
+      const { url } = await getFileContentUrl(token, file.id);
+      if (!active() || !player) return;
+      restoreOrder(Array.isArray(saved.order) ? saved.order : []);
+      playTrack(
+        {
+          id: file.id,
+          name: file.filename,
+          directoryId: file.directory_id,
+          cover: file.cover_url,
+          src: url,
+          favoriteCursor:
+            typeof saved.favoriteCursor === 'string' ? saved.favoriteCursor : undefined,
+        },
+        true,
+        false,
+      );
+      if (Number.isFinite(saved.position) && saved.position > 0) seekTrack(saved.position);
+    } catch (e) {
+      if (active() && e instanceof ApiError && [403, 404].includes(e.status)) {
+        stopTrack();
+        localStorage.removeItem(key);
+      }
+    }
+  }
+  const refresh = () => void sync(!useAudioPlayback.getState().track);
+  void sync(true);
+  window.addEventListener('directory-sync', refresh);
+  window.addEventListener('pagehide', save);
+  return () => {
+    closed = true;
+    unsubscribe();
+    window.removeEventListener('directory-sync', refresh);
+    window.removeEventListener('pagehide', save);
+  };
 }

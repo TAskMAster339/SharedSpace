@@ -1,3 +1,4 @@
+import { SessionBanner, togetherAction } from '../components/Together';
 import { useLiveDirectory, readDirectoryWindow } from '../hooks/useLiveDirectory';
 import { useDirectorySearch } from '../hooks/useDirectorySearch';
 import videoActions from '../assets/video/actions.svg';
@@ -540,6 +541,7 @@ const DirectoryPage: React.FC = () => {
       dates: { createdAt: f.created_at, updatedAt: f.updated_at },
       size: formatFileSize(f.size),
       type: resolveFileIconType(f.mime_type, f.extension),
+      mime: f.mime_type,
       isFavorite: isFavorite(f.id),
       has_share_links: f.has_share_links,
     }));
@@ -550,7 +552,7 @@ const DirectoryPage: React.FC = () => {
   }, []);
 
   const handleFilesDrop = useCallback(
-    (files: FileList) => {
+    (files: FileList | File[]) => {
       if (!accessToken || !actualId) return;
       setIsUploadModalOpen(false);
       const allowed = filterMediaFiles(files, directoryInfo?.purpose);
@@ -1461,6 +1463,11 @@ const DirectoryPage: React.FC = () => {
         onMove={handleMoveFile}
         onDownload={handleDownload}
         onConvert={handleConvert}
+        together={
+          isSharedDirectory && actualId && /^(audio|video)\//.test(file.mime)
+            ? togetherAction(actualId, file.id, file.mime.startsWith('audio/'))
+            : undefined
+        }
         onShare={(id) => {
           const f = formattedFiles.find((d) => d.id === id);
           if (f)
@@ -1512,6 +1519,11 @@ const DirectoryPage: React.FC = () => {
         onMove={handleMoveFile}
         onDownload={handleDownload}
         onConvert={handleConvert}
+        together={
+          isSharedDirectory && actualId && /^(audio|video)\//.test(file.mime)
+            ? togetherAction(actualId, file.id, file.mime.startsWith('audio/'))
+            : undefined
+        }
         onShare={(id) => {
           const f = formattedFiles.find((d) => d.id === id);
           if (f)
@@ -1910,6 +1922,7 @@ const DirectoryPage: React.FC = () => {
         </div>
       )}
       {!isEmpty && explorerActions}
+      {isSharedDirectory && actualId && <SessionBanner key={actualId} directory={actualId} />}
       <div className="mt-3">
         {isVideoDirectory ? (
           <div data-explorer-background>

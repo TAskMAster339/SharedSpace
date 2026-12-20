@@ -98,3 +98,19 @@ test('reveals idle controls on movement and click without replacing buttons', ()
   jest.useRealTimers();
   expect(getReturnButton()).toBeInTheDocument();
 });
+
+test.each([false, true])('keeps devices in the transport row (fullscreen %s)', (fullScreen) => {
+  const track = { id: 'f', name: 'Music', src: '/audio', directoryId: 'd' };
+  render(
+    <AudioPreview
+      name={track.name}
+      session={track}
+      fullScreen={fullScreen}
+      onExpand={fullScreen ? undefined : jest.fn()}
+      onCollapse={jest.fn()}
+    />,
+  );
+  const controls = screen.getByRole('group', { name: 'Управление воспроизведением' });
+  expect(controls).toContainElement(screen.getByLabelText('Устройства воспроизведения'));
+  expect(controls).toContainElement(screen.getByLabelText('Следующий трек'));
+});

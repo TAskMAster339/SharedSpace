@@ -1,3 +1,5 @@
+import { rememberOpenedFile } from '../api/dashboard';
+import { useFileSession } from '../store/sessionPlayer';
 import { ItemActionsMenu } from '../components/ui/ItemActionsMenu';
 import { useVideoPlaylist } from '../hooks/useVideoPlaylist';
 import { VideoWatch } from '../components/VideoWatch';
@@ -149,9 +151,13 @@ const FileViewPage: React.FC = () => {
 
   const [file, setFile] = useState<FileMetadata | null>(null);
   const [expandedPhotoId, setExpandedPhotoId] = useState<string>();
+  useEffect(() => {
+    if (user?.id && file?.id && file.id === id) rememberOpenedFile(user.id, file.id);
+  }, [user?.id, file?.id, id]);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [directory, setDirectory] = useState<Directory | null>(null);
   const [revision, refreshQueue] = useState(0);
+  const group = useFileSession(id);
   const clips = useVideoPlaylist(
     isFavoritesPlaylist && file?.mime_type.startsWith('video/')
       ? 'favorites'
@@ -500,13 +506,13 @@ const FileViewPage: React.FC = () => {
             ? directory.name
             : undefined;
         const session =
-          fileUrl && directory?.purpose === 'audio'
+          fileUrl && directory
             ? {
                 id: file.id,
                 name: file.filename,
                 cover: file.cover_url,
                 src: fileUrl,
-                directoryId: directory?.purpose === 'audio' ? directory.id : undefined,
+                directoryId: directory.id,
                 collection,
                 favoriteCursor: isFavoritesPlaylist
                   ? (searchParams.get('cursor') ?? undefined)
@@ -514,26 +520,28 @@ const FileViewPage: React.FC = () => {
               }
             : undefined;
         return (
-          <AudioPreview
-            key={file.id}
-            name={file.filename}
-            cover={file.cover_url}
-            collection={collection}
-            session={session}
-            favoriteFileId={file.id}
-            localSrc={!session ? (fileUrl ?? undefined) : undefined}
-            onExpand={
-              session
-                ? () => {
-                    if (useAudioPlayback.getState().track?.id !== session.id)
-                      playTrack(session, false, false);
-                    navigate('/player', {
-                      state: { returnPath: location.pathname + location.search },
-                    });
-                  }
-                : undefined
-            }
-          />
+          <>
+            <AudioPreview
+              key={file.id}
+              name={file.filename}
+              cover={file.cover_url}
+              collection={collection}
+              session={session}
+              favoriteFileId={file.id}
+              localSrc={!session ? (fileUrl ?? undefined) : undefined}
+              onExpand={
+                session
+                  ? () => {
+                      if (useAudioPlayback.getState().track?.id !== session.id)
+                        playTrack(session, false, false);
+                      navigate('/player', {
+                        state: { returnPath: location.pathname + location.search },
+                      });
+                    }
+                  : undefined
+              }
+            />
+          </>
         );
       }
 
@@ -729,7 +737,7 @@ const FileViewPage: React.FC = () => {
           owner={file.owner_id === user?.id ? user.username : getOwnerDisplayName()}
           playlist={isFavoritesPlaylist ? 'Избранное' : directory?.name}
           browse={
-            !isFavoritesPlaylist && directory?.purpose === 'video'
+            !group && !isFavoritesPlaylist && directory?.purpose === 'video'
               ? {
                   path: [directory.id],
                   select: (target) =>
@@ -737,13 +745,21 @@ const FileViewPage: React.FC = () => {
                 }
               : undefined
           }
-          clips={clips}
-          start={location.state?.playVideo === file.id}
-          onSelect={(target) =>
-            navigate('/files/' + target + (isFavoritesPlaylist ? '?playlist=favorites' : ''), {
-              replace: true,
-              state: { playVideo: target },
-            })
+          clips={group?.queue ?? clips}
+          start={!group && location.state?.playVideo === file.id}
+          onSelect={
+            group
+              ? group.control
+                ? (target) => group.play(true, 0, target)
+                : undefined
+              : (target) =>
+                  navigate(
+                    '/files/' + target + (isFavoritesPlaylist ? '?playlist=favorites' : ''),
+                    {
+                      replace: true,
+                      state: { playVideo: target },
+                    },
+                  )
           }
           onBack={handleGoBack}
           onDownload={perms?.download ? downloadFile : undefined}

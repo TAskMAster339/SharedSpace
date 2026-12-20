@@ -1,6 +1,6 @@
 import { PlaylistBrowser, BrowseSource } from './PlaylistBrowser';
 import React from 'react';
-import { ArrowLeft, Download, Share2, Star } from 'lucide-react';
+import { ArrowLeft, Download, Music2, Share2, Star } from 'lucide-react';
 import { PlayerSlot, Clip } from './VideoDock';
 import { FilePreview } from './ui/FilePreview';
 import { Avatar } from './ui/Avatar';
@@ -134,7 +134,13 @@ export function VideoWatch({
                     className="flex w-full items-center gap-3 rounded-xl text-left p-1.5 hover:bg-theme-hover aria-[current=true]:bg-brand-light"
                   >
                     <span className="relative block w-2/5 shrink-0 aspect-video overflow-hidden rounded-theme bg-theme-tertiary">
-                      <FilePreview fileId={clip.id} videoSrc={clip.url} type="video" fill tile />
+                      {clip.audio ? (
+                        <span className="grid size-full place-items-center bg-brand-light text-brand">
+                          <Music2 aria-label="Музыка" size={26} />
+                        </span>
+                      ) : (
+                        <FilePreview fileId={clip.id} videoSrc={clip.url} type="video" fill tile />
+                      )}
                     </span>
                     <span className="min-w-0">
                       <span className="line-clamp-2 text-sm font-medium text-theme-primary [overflow-wrap:anywhere]">

@@ -1,9 +1,11 @@
+import { DashboardPin } from './DashboardPin';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MoreVertical,
   ExternalLink,
   Trash2,
   Move,
+  Users,
   Share2,
   Download,
   Image,
@@ -23,6 +25,7 @@ export interface ItemActionsMenuProps {
   onRename?: () => void;
   onDelete?: () => void;
   onMove?: () => void;
+  together?: { label: string; run: () => void };
   onShare?: () => void;
   onDownload?: () => void;
   onConvert?: () => void;
@@ -87,6 +90,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
   onRename,
   onDelete,
   onMove,
+  together,
   onShare,
   onDownload,
   onConvert,
@@ -140,6 +144,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
     onRename ||
     onDelete ||
     onMove ||
+    together ||
     onShare ||
     onDownload ||
     onConvert ||
@@ -213,6 +218,17 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
           Обложка
         </button>
       )}
+      {together && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={(e) => handleSelect(e, together.run)}
+          className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
+        >
+          <Users size={18} />
+          {together.label}
+        </button>
+      )}
       {onShare && (
         <button
           type="button"
@@ -267,6 +283,9 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
           <Trash2 size={18} className="group-hover:text-red-500 transition-colors" />
           <span className="whitespace-nowrap">Удалить</span>
         </button>
+      )}
+      {isOpen && properties?.kind === 'directory' && (
+        <DashboardPin id={properties.id} close={handleClose} />
       )}
       {properties && (
         <ItemPropertiesAction

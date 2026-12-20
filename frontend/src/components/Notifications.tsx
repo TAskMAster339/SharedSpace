@@ -1,6 +1,22 @@
+import { useSessionPlayer } from '../store/sessionPlayer';
+import { invitePath } from './Together';
 import { signalDirectoryChange } from '../hooks/useLiveDirectory';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Bell, Check, CheckCheck, FileText, Users, Settings, ShieldCheck, X } from 'lucide-react';
+import {
+  ChevronRight,
+  Clock3,
+  Music2,
+  Film,
+  UserPlus,
+  Bell,
+  Check,
+  CheckCheck,
+  FileText,
+  Users,
+  Settings,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { create } from 'zustand';
 import { API_BASE_URL, apiRequest } from '../api/client';
@@ -58,10 +74,14 @@ export function NotificationStream() {
             n.path && !window.location.pathname.endsWith('/edit') ? 'Открыть' : undefined,
             () => {
               void mark(token, { id: n.id });
-              navigate(n.path);
+              if (n.kind === 'session') invitePath(n.path);
+              else navigate(n.path);
             },
           );
-          store.updateToast(id, { title: n.title });
+          store.updateToast(id, {
+            title: n.title,
+            sessionId: n.kind === 'session' && n.path ? sessionId(n.path) : undefined,
+          });
         }
         ids.clear();
       })
@@ -84,12 +104,15 @@ export function NotificationStream() {
       const url = new URL(API_BASE_URL + '/notifications/stream', window.location.href);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       url.searchParams.set('files', '1');
+      url.searchParams.set('media', '1');
       socket = new WebSocket(url);
       socket.onopen = () => socket.send(token);
       socket.onmessage = ({ data }) => {
         if (closed) return;
         const [kind, id] = String(data).split(':');
         if (kind === 'ping') return;
+        if (kind === 'media' || kind === 'sync') window.dispatchEvent(new Event('media-sync'));
+        if (kind === 'media') return;
         delay = 1000;
         if (kind === 'files' || kind === 'access') {
           signalDirectoryChange(id || undefined);
@@ -134,7 +157,40 @@ function day(date: string) {
     ? 'Вчера'
     : d.toLocaleDateString('ru', { month: 'long', day: 'numeric' });
 }
+function sessionId(path: string) {
+  return new URL(path, window.location.origin).searchParams.get('session') ?? undefined;
+}
+
+function noticeGroups(items: Notice[]) {
+  const groups: Notice[][] = [];
+  for (const item of items) {
+    const previous = groups[groups.length - 1];
+    if (
+      item.kind === 'session' &&
+      !item.path &&
+      previous?.[0].kind === 'session' &&
+      !previous[0].path &&
+      day(previous[0].created) === day(item.created)
+    )
+      previous.push(item);
+    else groups.push([item]);
+  }
+  return groups;
+}
+function noticeIcon(n: Notice) {
+  if (n.kind === 'login') return ShieldCheck;
+  if (n.kind === 'invite') return UserPlus;
+  if (n.kind === 'session')
+    return !n.path
+      ? Clock3
+      : /\.(mp3|wav|flac|ogg|aac|m4a|opus|aiff|wma) · /i.test(n.detail)
+        ? Music2
+        : Film;
+  return ['rename', 'delete', 'edit'].includes(n.kind) ? FileText : Users;
+}
+
 export function NotificationBell({ leave }: { leave?: (action: () => void) => void }) {
+  const joinedRoom = useSessionPlayer((s) => s.joinedRoom);
   const count = useInbox((s) => s.count);
   const version = useInbox((s) => s.version);
   const token = useAuthStore((s) => s.accessToken);
@@ -177,6 +233,20 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
     d.showModal();
     return useToastStore.getState().registerDialog(d);
   }, [open]);
+  async function readRow(button: HTMLButtonElement, id: number) {
+    if (!token) return;
+    const row = button.closest('article');
+    const animation =
+      unread && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ? row?.animate?.([{ opacity: 1 }, { opacity: 0, transform: 'translateX(6px)' }], {
+            duration: 140,
+            fill: 'forwards',
+          })
+        : undefined;
+    await animation?.finished.catch(() => {});
+    await mark(token, { id });
+    animation?.cancel();
+  }
   function go(path: string) {
     dialog.current?.close();
     const action = () => navigate(path);
@@ -222,19 +292,30 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
             if (e.target === e.currentTarget) dialog.current?.close();
           }}
           aria-label="Центр уведомлений"
-          className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-theme-secondary p-0 text-theme-primary shadow-theme-dropdown backdrop:bg-black/20 md:inset-auto md:right-6 md:top-16 md:h-auto md:w-[26rem] md:rounded-theme md:border md:border-theme md:backdrop:bg-transparent"
+          className="notification-center fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-theme-secondary p-0 text-theme-primary shadow-theme-dropdown backdrop:bg-black/20 md:inset-auto md:right-6 md:top-16 md:h-auto md:w-[28rem] md:rounded-theme md:border md:border-theme md:backdrop:bg-transparent"
         >
           <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] md:max-h-[min(75dvh,42rem)]">
             <div className="flex items-center gap-2 px-4 pt-4">
-              <h2 className="flex-1 text-lg font-semibold">Уведомления</h2>
+              <h2 className="flex-1 text-lg font-semibold">
+                Уведомления
+                {count > 0 && (
+                  <span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-brand-light px-1.5 align-middle text-xs font-medium text-brand">
+                    {count}
+                  </span>
+                )}
+              </h2>
               <button
-                className="p-2"
+                className="grid size-10 place-items-center rounded-theme hover:bg-theme-hover motion-safe:transition-colors"
                 aria-label="Настройки уведомлений"
                 onClick={() => go('/settings#notifications')}
               >
                 <Settings size={18} />
               </button>
-              <button className="p-2" aria-label="Закрыть" onClick={() => dialog.current?.close()}>
+              <button
+                className="grid size-10 place-items-center rounded-theme hover:bg-theme-hover motion-safe:transition-colors"
+                aria-label="Закрыть"
+                onClick={() => dialog.current?.close()}
+              >
                 <X size={20} />
               </button>
             </div>
@@ -244,7 +325,7 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
                   key={label}
                   aria-pressed={unread === !!i}
                   className={
-                    'py-3 border-b-2 ' +
+                    'py-3 border-b-2 hover:text-brand motion-safe:transition-colors ' +
                     (unread === !!i
                       ? 'border-brand text-brand'
                       : 'border-transparent text-theme-secondary')
@@ -271,7 +352,7 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
               </button>
             </div>
             <div
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 md:flex-auto"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 md:flex-auto notice-list"
               onScroll={(e) => {
                 const el = e.currentTarget;
                 if (page?.next && !error && el.scrollHeight - el.scrollTop - el.clientHeight < 60)
@@ -291,37 +372,83 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
                       : 'За последние 30 дней уведомлений нет'}
                 </p>
               ) : (
-                page.items.map((n, i) => {
-                  const Icon =
-                    n.kind === 'login'
-                      ? ShieldCheck
-                      : ['rename', 'delete', 'edit'].includes(n.kind)
-                        ? FileText
-                        : Users;
-                  return (
-                    <React.Fragment key={n.id}>
-                      {(!i || day(n.created) !== day(page.items[i - 1].created)) && (
-                        <h3 className="px-4 pb-1 pt-4 text-xs font-medium text-theme-muted">
-                          {day(n.created)}
-                        </h3>
-                      )}
+                noticeGroups(page.items).map((group, i, groups) => {
+                  const first = group[0];
+                  const rows = group.map((n) => {
+                    const joined =
+                      n.kind === 'session' &&
+                      n.path &&
+                      joinedRoom &&
+                      sessionId(n.path) === joinedRoom;
+                    const Icon = noticeIcon(n);
+                    return (
                       <article
+                        key={n.id}
                         className={
-                          'flex items-start gap-3 px-4 py-3 ' + (n.seen ? '' : 'bg-brand/5')
+                          'notice-row mx-2 flex items-start gap-2.5 rounded-theme px-2 py-3 hover:bg-theme-hover focus-within:bg-theme-hover motion-safe:transition-colors ' +
+                          (n.seen ? '' : 'notice-new')
                         }
                       >
-                        <Icon size={18} className="mt-1 shrink-0 text-theme-secondary" />
+                        <span
+                          className={
+                            'grid size-9 shrink-0 place-items-center rounded-theme ' +
+                            (n.kind === 'session' && !n.path
+                              ? 'bg-theme-tertiary text-theme-muted'
+                              : n.kind === 'login'
+                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                : 'bg-brand-light text-brand')
+                          }
+                        >
+                          <Icon size={18} aria-hidden="true" />
+                        </span>
                         <div className="min-w-0 flex-1">
                           <button
-                            className="block w-full text-left text-sm [overflow-wrap:anywhere]"
+                            disabled={!n.path && n.seen}
+                            className="block w-full rounded-theme text-left text-sm focus-visible:outline-brand [overflow-wrap:anywhere]"
                             onClick={() => {
                               if (!n.seen && token) void mark(token, { id: n.id });
-                              if (n.path) go(n.path);
+                              if (joined) {
+                                dialog.current?.close();
+                                invitePath(n.path);
+                              } else if (n.path) go(n.path);
                             }}
                           >
                             <span className="font-semibold">{n.title}</span>
                             <span className="mt-1 block text-theme-secondary">{n.detail}</span>
                           </button>
+                          {joined ? (
+                            <span className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand">
+                              <Check size={16} />
+                              Вы в сеансе
+                            </span>
+                          ) : (
+                            n.kind === 'session' &&
+                            n.path && (
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                <Button
+                                  size="sm"
+                                  onClick={() => {
+                                    dialog.current?.close();
+                                    if (token) void mark(token, { id: n.id });
+                                    invitePath(n.path);
+                                  }}
+                                >
+                                  Присоединиться
+                                </Button>
+                                {!n.seen && (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => {
+                                      if (token) void mark(token, { id: n.id });
+                                    }}
+                                  >
+                                    Отклонить
+                                  </Button>
+                                )}
+                              </div>
+                            )
+                          )}
                           {n.invitation && (
                             <div className="mt-3 flex flex-wrap gap-2">
                               {['Принять', 'Отклонить'].map((label, j) => (
@@ -339,7 +466,7 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
                           )}
                         </div>
                         <div className="flex flex-col items-end gap-1">
-                          <time className="text-xs text-theme-muted">
+                          <time className="pt-0.5 text-xs tabular-nums text-theme-muted">
                             {new Date(n.created).toLocaleTimeString('ru', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -348,15 +475,55 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
                           {!n.seen && (
                             <button
                               aria-label="Отметить прочитанным"
-                              className="group grid size-8 place-items-center text-brand"
-                              onClick={() => token && void mark(token, { id: n.id })}
+                              className="group grid size-8 place-items-center rounded-theme text-brand hover:bg-brand-light"
+                              onClick={(e) => void readRow(e.currentTarget, n.id)}
                             >
-                              <span className="size-2 rounded-full bg-brand group-hover:hidden" />
-                              <Check size={16} className="hidden group-hover:block" />
+                              <span className="size-2 rounded-full bg-brand group-hover:hidden group-focus-visible:hidden" />
+                              <Check
+                                size={16}
+                                className="hidden group-hover:block group-focus-visible:block"
+                              />
                             </button>
                           )}
                         </div>
                       </article>
+                    );
+                  });
+                  return (
+                    <React.Fragment key={first.id}>
+                      {(!i || day(first.created) !== day(groups[i - 1][0].created)) && (
+                        <h3 className="px-4 pb-1 pt-4 text-xs font-medium text-theme-muted">
+                          {day(first.created)}
+                        </h3>
+                      )}
+                      {group.length === 1 ? (
+                        rows
+                      ) : (
+                        <details className="group/history">
+                          <summary className="mx-2 flex min-h-14 cursor-pointer list-none items-center gap-2.5 rounded-theme px-2 text-sm hover:bg-theme-hover motion-safe:transition-colors">
+                            <span className="grid size-9 shrink-0 place-items-center rounded-theme bg-theme-tertiary text-theme-secondary">
+                              <Clock3 size={18} />
+                            </span>
+                            <span className="flex-1 font-medium">
+                              Завершённые и недоступные сеансы
+                            </span>
+                            <span className="text-xs tabular-nums text-theme-secondary">
+                              {group.length}
+                            </span>
+                            {group.some((n) => !n.seen) && (
+                              <span
+                                aria-label="Есть непрочитанные"
+                                className="size-2 rounded-full bg-brand"
+                              />
+                            )}
+                            <ChevronRight
+                              size={16}
+                              className="shrink-0 text-theme-muted motion-safe:transition-transform group-open/history:rotate-90"
+                            />
+                          </summary>
+                          {rows}
+                        </details>
+                      )}
                     </React.Fragment>
                   );
                 })

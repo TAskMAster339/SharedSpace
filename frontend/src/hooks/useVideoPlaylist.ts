@@ -19,6 +19,15 @@ export function useVideoPlaylist(
     directoryId ? state.directorySorts[directoryId] : undefined,
   );
   const [playlist, setPlaylist] = useState<Playlist>();
+  const [liveRevision, bump] = useState(0);
+  useEffect(() => {
+    const refresh = () => {
+      setPlaylist(undefined);
+      bump((n) => n + 1);
+    };
+    window.addEventListener('directory-sync', refresh);
+    return () => window.removeEventListener('directory-sync', refresh);
+  }, []);
   const current = playlist?.directoryId === directoryId ? playlist : undefined;
   const index = fileId ? (current?.clips.findIndex((c) => c.id === fileId) ?? -1) : -1;
   useEffect(() => {
@@ -67,6 +76,6 @@ export function useVideoPlaylist(
     return () => {
       cancelled = true;
     };
-  }, [directoryId, token, revision]);
+  }, [directoryId, token, revision, liveRevision]);
   return current?.clips ?? [];
 }

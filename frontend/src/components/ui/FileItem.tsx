@@ -33,6 +33,7 @@ interface FileItemProps {
   onRename?: (id: string) => void;
   onDelete?: (id: string) => void;
   onMove?: (id: string) => void;
+  together?: { label: string; run: () => void };
   onShare?: (id: string) => void;
   onDownload?: (id: string) => void;
   onConvert?: (id: string) => void;
@@ -62,6 +63,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   onRename,
   onDelete,
   onMove,
+  together,
   onShare,
   onDownload,
   onConvert,
@@ -153,6 +155,7 @@ export const FileItem: React.FC<FileItemProps> = ({
           <TrackFavoriteButton fileId={id} />
         )}
         <ItemActionsMenu
+          together={together}
           documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
           properties={showProperties ? { kind: 'file', id } : undefined}
           isFavorite={isFavorite}

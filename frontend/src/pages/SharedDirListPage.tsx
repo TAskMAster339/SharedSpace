@@ -1,3 +1,4 @@
+import { DashboardPin } from '../components/ui/DashboardPin';
 import React, { useEffect, useState, useCallback } from 'react';
 import { preventModalContextMenu } from '../components/ui/preventModalContextMenu';
 import { Users, Plus, X, Check, UserPlus, Pencil } from 'lucide-react';
@@ -49,7 +50,9 @@ const SharedDirListPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(
+    () => !atDirsLimit && window.location.hash === '#create',
+  );
   const [newName, setNewName] = useState('');
   const [createError, setCreateError] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -344,6 +347,7 @@ const SharedDirListPage: React.FC = () => {
           <UserPlus size={16} className="group-hover:text-green-500 transition-colors" />
           Пригласить
         </button>
+        {contextMenuDir && <DashboardPin id={contextMenuDir.id} close={closeContextMenu} />}
         {contextMenuDir && (
           <ItemPropertiesAction
             separated

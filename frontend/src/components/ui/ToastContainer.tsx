@@ -6,6 +6,7 @@ import { useToastStore } from '../../hooks/useToast';
 export type { ToastVariant };
 
 export interface ToastItem {
+  sessionId?: string;
   id: string;
   title?: string;
   message: string;
@@ -36,7 +37,7 @@ export const ToastContainer: React.FC = () => {
 
   React.useLayoutEffect(() => {
     const element = stack.current;
-    if (!element || !supportsPopover) return;
+    if (!element?.isConnected || !supportsPopover) return;
     if (shown && !element.matches(':popover-open')) element.showPopover();
     if (!shown && element.matches(':popover-open')) element.hidePopover();
   }, [shown, supportsPopover, dialog, fullscreen]);
@@ -165,6 +166,6 @@ export const ToastContainer: React.FC = () => {
       </div>
     </>
   );
-  const target = dialog || fullscreen;
+  const target = dialog?.isConnected ? dialog : fullscreen?.isConnected ? fullscreen : null;
   return target ? createPortal(content, target) : content;
 };

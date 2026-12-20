@@ -16,7 +16,9 @@ import (
 
 	"sharedspace/internal/access"
 	"sharedspace/internal/auth"
+	"sharedspace/internal/dashboard"
 	"sharedspace/internal/mailer"
+	"sharedspace/internal/media"
 	"sharedspace/internal/middleware"
 )
 
@@ -38,6 +40,15 @@ func New(ctx context.Context, db *pgxpool.Pool, a auth.AuthService, c *access.Ch
 }
 
 func (s *Service) Mount(r chi.Router) {
+	dash := dashboard.Handler{DB: s.db}
+	private := r.With(middleware.JWTAuth(s.auth), middleware.RequireActivated)
+	private.Get("/dashboard", middleware.AppError(dash.Get))
+	private.Put("/dashboard/layout", middleware.AppError(dash.SaveLayout))
+	private.Get("/dashboard/pins", middleware.AppError(dash.Pins))
+	private.Put("/dashboard/pins/{id}", middleware.AppError(dash.ChangePin))
+	private.Delete("/dashboard/pins/{id}", middleware.AppError(dash.ChangePin))
+	private.Get("/files/random", middleware.AppError(dash.Random))
+	r.With(middleware.JWTAuth(s.auth), middleware.RequireActivated).Post("/media", middleware.AppError(media.Handler{DB: s.db}.Serve))
 	r.Get("/notifications/stream", s.stream)
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.JWTAuth(s.auth))
@@ -54,13 +65,13 @@ type Settings struct {
 	Toasts bool            `json:"toasts"`
 }
 
-var titles = map[string]string{"invite": "Приглашение в общую папку", "accepted": "Приглашение принято", "declined": "Приглашение отклонено", "removed": "Доступ отозван", "role": "Роль изменена", "login": "Вход в аккаунт", "edit": "Документ изменён", "rename": "Файл переименован", "delete": "Файл удалён"}
+var titles = map[string]string{"session": "Приглашение в совместный сеанс", "invite": "Приглашение в общую папку", "accepted": "Приглашение принято", "declined": "Приглашение отклонено", "removed": "Доступ отозван", "role": "Роль изменена", "login": "Вход в аккаунт", "edit": "Документ изменён", "rename": "Файл переименован", "delete": "Файл удалён"}
 
 func defaults() Settings {
 	p := Settings{map[string]bool{}, map[string]bool{}, true}
 	for k := range titles {
 		p.App[k] = k != "login"
-		p.Email[k] = k != "edit" && k != "rename" && k != "declined"
+		p.Email[k] = k != "session" && k != "edit" && k != "rename" && k != "declined"
 	}
 	return p
 }
@@ -105,7 +116,22 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 // @Router /api/v1/notifications/settings [put]
 func (s *Service) save(w http.ResponseWriter, r *http.Request) {
 	var p Settings
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&p) != nil || len(p.App) != len(titles) || len(p.Email) != len(titles) {
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&p) != nil || p.App == nil || p.Email == nil {
+		http.Error(w, "invalid settings", 400)
+		return
+	}
+	_, appSession := p.App["session"]
+	_, mailSession := p.Email["session"]
+	if !appSession && !mailSession && len(p.App) == len(titles)-1 && len(p.Email) == len(titles)-1 {
+		current, e := s.preferences(r.Context(), user(r))
+		if e != nil {
+			respond(w, nil, e)
+			return
+		}
+		p.App["session"] = current.App["session"]
+		p.Email["session"] = current.Email["session"]
+	}
+	if len(p.App) != len(titles) || len(p.Email) != len(titles) {
 		http.Error(w, "invalid settings", 400)
 		return
 	}
@@ -166,10 +192,10 @@ type Page struct {
 	Toasts bool   `json:"toasts"`
 }
 
-const selection = `SELECT n.id,n.kind,n.seen,n.created_at,coalesce(u.username,'Участник'),coalesce(i.status,''),coalesce(i.id::text,''),coalesce(d.name,''),coalesce(d.id::text,''),coalesce(f.filename,''),coalesce(f.directory_id::text,''),coalesce(f.id::text,''),coalesce(m.role,i.role,'')
+const selection = `SELECT n.id,n.kind,n.seen,n.created_at,coalesce(u.username,'Участник'),coalesce(i.status,''),coalesce(i.id::text,room.id::text,''),coalesce(d.name,playing.filename||' · '||folder.name,''),coalesce(d.id::text,playing.directory_id::text,''),coalesce(f.filename,''),coalesce(f.directory_id::text,''),coalesce(f.id::text,''),coalesce(m.role,i.role,'')
  FROM notifications n LEFT JOIN users u ON u.id=n.actor
  LEFT JOIN directory_invitations i ON n.kind='invite' AND i.id=n.target AND i.invited_user_id=n.recipient
- LEFT JOIN shared_directories sd ON sd.id=coalesce(i.shared_directory_id,n.target)
+ LEFT JOIN media_rooms room ON n.kind='session' AND room.id=n.target AND room.expires>now() LEFT JOIN files playing ON playing.id=NULLIF(room.state->>'File','')::uuid AND playing.directory_id=room.directory AND playing.deleted_at IS NULL LEFT JOIN directories folder ON folder.id=room.directory AND folder.deleted_at IS NULL LEFT JOIN shared_directories sd ON sd.id=coalesce(i.shared_directory_id,n.target)
  LEFT JOIN shared_directory_members m ON m.shared_directory_id=sd.id AND m.user_id=n.recipient
  LEFT JOIN directories d ON d.id=sd.directory_id AND d.deleted_at IS NULL AND (i.status='pending' OR m.id IS NOT NULL OR sd.owner_id=n.recipient)
  LEFT JOIN files f ON f.id=n.target AND f.owner_id=n.recipient AND (f.deleted_at IS NULL OR n.kind='delete')
@@ -183,6 +209,14 @@ func scan(row pgx.Row) (Item, error) {
 	x.Detail = "Объект больше недоступен"
 	label := map[string]string{"admin": "Администратор", "editor": "Редактор", "viewer": "Читатель"}[role]
 	switch x.Kind {
+	case "session":
+		x.Detail = "Сеанс завершён или недоступен"
+		if dir != "" && inv != "" {
+			x.directory = dir
+			x.Path = "/directories/" + dir + "?session=" + inv
+			x.Detail = actor + " приглашает в совместный сеанс · " + name
+		}
+
 	case "login":
 		x.Detail = "Выполнен вход по паролю. Если это были не вы, смените пароль."
 		x.Path = "/settings#security"

@@ -1,9 +1,12 @@
+import { rememberOpenedFile } from '../api/dashboard';
+import { audioSession } from '../store/sessionPlayer';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   advanceTrack,
   bindAudioPlayer,
   loadPlaybackSettings,
+  rememberAudio,
   trackPlaying,
   recoverTrack,
   pauseTrack,
@@ -26,6 +29,7 @@ export function AudioEngine() {
   useEffect(() => {
     stopTrack();
     loadPlaybackSettings();
+    if (userId) return rememberAudio(userId);
   }, [userId]);
 
   useEffect(() => {
@@ -34,6 +38,7 @@ export function AudioEngine() {
     const priorPath = priorTrack?.publicPath;
     if (
       track &&
+      !audioSession() &&
       priorTrack &&
       priorTrack.id !== track.id &&
       (priorPath ? pathname + search === priorPath : pathname === `/files/${priorTrack.id}`)
@@ -93,9 +98,11 @@ export function AudioEngine() {
 
   return (
     <audio
+      data-personal-audio=""
       ref={bindAudioPlayer}
       preload="auto"
       onPlay={() => {
+        if (userId && track && !track.publicPath) rememberOpenedFile(userId, track.id);
         if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
         useAudioPlayback.setState({ playing: true });
       }}
