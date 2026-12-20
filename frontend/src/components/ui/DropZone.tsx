@@ -1,9 +1,10 @@
+import { droppedFiles, hasFiles } from '../../utils/droppedFiles';
 import React, { useCallback, useState } from 'react';
 import { Upload, File } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
 interface DropZoneProps {
-  onFilesDrop: (files: FileList) => void;
+  onFilesDrop: (files: FileList | File[]) => void;
   className?: string;
   multiple?: boolean;
   accept?: string;
@@ -19,6 +20,7 @@ export const DropZone: React.FC<DropZoneProps> = ({
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
+    if (!hasFiles(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(true);
@@ -31,17 +33,20 @@ export const DropZone: React.FC<DropZoneProps> = ({
   }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
+    if (!hasFiles(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
   }, []);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
+      setIsDragging(false);
+      const files = droppedFiles(e.dataTransfer);
+      if (!files.length) return;
       e.preventDefault();
       e.stopPropagation();
-      setIsDragging(false);
-      const files = e.dataTransfer.files;
-      if (files.length > 0) onFilesDrop(files);
+      onFilesDrop(files);
     },
     [onFilesDrop],
   );

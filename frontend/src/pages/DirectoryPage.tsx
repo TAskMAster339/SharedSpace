@@ -552,7 +552,7 @@ const DirectoryPage: React.FC = () => {
   }, []);
 
   const handleFilesDrop = useCallback(
-    (files: FileList) => {
+    (files: FileList | File[]) => {
       if (!accessToken || !actualId) return;
       setIsUploadModalOpen(false);
       const allowed = filterMediaFiles(files, directoryInfo?.purpose);

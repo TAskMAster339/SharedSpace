@@ -1,3 +1,4 @@
+import { useToastStore } from '../hooks/useToast';
 import { filterMediaFiles } from '../utils/mediaUpload';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -8,6 +9,7 @@ import { useDragDropStore } from '../store/dragDropStore';
 import { useUploadStore } from '../store/uploadStore';
 import { cn } from '../utils/cn';
 
+import { hasFiles, droppedFiles } from '../utils/droppedFiles';
 interface GlobalDropZoneProps {
   children: React.ReactNode;
 }
@@ -20,56 +22,47 @@ export const GlobalDropZone: React.FC<GlobalDropZoneProps> = ({ children }) => {
   const addTasks = useUploadStore((s) => s.addTasks);
 
   const [isDragging, setIsDragging] = useState(false);
-  const [currentDirectoryId, setCurrentDirectoryId] = useState<string | null>(null);
-  const dropZoneRef = useRef<HTMLDivElement>(null);
-
-  const getTargetDirectory = useCallback(() => {
-    if (targetDirectoryId) return targetDirectoryId;
-    const path = location.pathname;
-    if (path.startsWith('/directories/')) {
-      const id = path.split('/directories/')[1];
-      if (id && id !== 'personal') return id;
-    }
-    return personalStorageId;
-  }, [location.pathname, personalStorageId, targetDirectoryId]);
-
-  useEffect(() => {
-    setCurrentDirectoryId(getTargetDirectory());
-  }, [getTargetDirectory]);
-
+  const depth = useRef(0);
+  const reset = useCallback(() => {
+    depth.current = 0;
+    setIsDragging(false);
+  }, []);
   const handleDragEnter = useCallback((e: DragEvent) => {
+    if (!hasFiles(e.dataTransfer)) return;
     e.preventDefault();
-    e.stopPropagation();
-    if (e.dataTransfer?.types.includes('Files')) {
-      setIsDragging(true);
-    }
+    depth.current++;
+    setIsDragging(true);
   }, []);
-
   const handleDragOver = useCallback((e: DragEvent) => {
+    if (!hasFiles(e.dataTransfer)) return;
     e.preventDefault();
-    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    setIsDragging(true);
   }, []);
-
-  const handleDragLeave = useCallback((e: DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (dropZoneRef.current && !dropZoneRef.current.contains(e.relatedTarget as Node)) {
-      setIsDragging(false);
-    }
+  const handleDragLeave = useCallback(() => {
+    depth.current = Math.max(0, depth.current - 1);
+    if (!depth.current) setIsDragging(false);
   }, []);
-
   const handleDrop = useCallback(
     (e: DragEvent) => {
+      const transfer = e.dataTransfer;
+      if (!transfer || !hasFiles(transfer)) return;
       e.preventDefault();
-      e.stopPropagation();
-      setIsDragging(false);
-
-      const files = e.dataTransfer?.files;
-      if (!files || files.length === 0 || !accessToken) return;
-
-      const targetDirId = currentDirectoryId || personalStorageId;
-      if (!targetDirId || targetDirId === 'personal') return;
-
+      if (!accessToken) return;
+      const files = droppedFiles(transfer);
+      if (!files.length) {
+        useToastStore
+          .getState()
+          .showToast('Браузер не передал файлы. Выберите их через «Загрузить».', 'error');
+        return;
+      }
+      const pathId = location.pathname.match(/^\/directories\/([^/]+)/)?.[1];
+      const targetDirId =
+        pathId && pathId !== 'personal' ? pathId : targetDirectoryId || personalStorageId;
+      if (!targetDirId || targetDirId === 'personal') {
+        useToastStore.getState().showToast('Папка ещё загружается. Попробуйте снова.', 'error');
+        return;
+      }
       const isOnFavorites = location.pathname === '/favorites';
       const target = useDragDropStore.getState();
       const allowed = filterMediaFiles(
@@ -78,37 +71,37 @@ export const GlobalDropZone: React.FC<GlobalDropZoneProps> = ({ children }) => {
       );
       if (allowed.length) addTasks(allowed, targetDirId, { toFavorites: isOnFavorites });
     },
-    [accessToken, currentDirectoryId, personalStorageId, location.pathname, addTasks],
+    [accessToken, targetDirectoryId, personalStorageId, location.pathname, addTasks],
   );
 
   useEffect(() => {
-    const handleDragLeaveDocument = (e: DragEvent) => {
-      if (e.relatedTarget === null) setIsDragging(false);
-    };
-
     document.addEventListener('dragenter', handleDragEnter);
     document.addEventListener('dragover', handleDragOver);
     document.addEventListener('dragleave', handleDragLeave);
+    document.addEventListener('drop', reset, true);
     document.addEventListener('drop', handleDrop);
-    document.addEventListener('dragleave', handleDragLeaveDocument);
+    window.addEventListener('blur', reset);
+    document.addEventListener('dragend', reset);
 
     return () => {
       document.removeEventListener('dragenter', handleDragEnter);
       document.removeEventListener('dragover', handleDragOver);
       document.removeEventListener('dragleave', handleDragLeave);
+      document.removeEventListener('drop', reset, true);
       document.removeEventListener('drop', handleDrop);
-      document.removeEventListener('dragleave', handleDragLeaveDocument);
+      window.removeEventListener('blur', reset);
+      document.removeEventListener('dragend', reset);
     };
-  }, [handleDragEnter, handleDragOver, handleDragLeave, handleDrop]);
+  }, [handleDragEnter, handleDragOver, handleDragLeave, handleDrop, reset]);
 
   return (
-    <div ref={dropZoneRef} className="relative w-full h-full flex flex-col">
+    <div className="relative w-full h-full flex flex-col">
       {children}
 
       {isDragging && (
         <div
           className={cn(
-            'fixed inset-0 z-[100] flex items-center justify-center',
+            'pointer-events-none fixed inset-0 z-[100] flex items-center justify-center',
             'bg-theme-primary/80 backdrop-blur-[2px]',
             'transition-opacity duration-200 opacity-100',
           )}
