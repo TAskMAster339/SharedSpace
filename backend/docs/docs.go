@@ -3850,7 +3850,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Команда switch меняет файл в общей папке, сохраняя участников и позиции. Требуются Directory, Room, Device, Revision, File и Playing.",
+                "description": "Команда switch меняет файл в общей папке, сохраняя участников и позиции. Требуются Directory, Room, Device, Revision, File и Playing.\nheartbeat сообщает Active, Duration, Rate и режимы. Notify оповещает другие устройства об изменении. Команды modes, mute, rate, automatic и stop адресованы устройству аккаунта.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6965,7 +6965,13 @@ const docTemplate = `{
                 "action": {
                     "type": "string"
                 },
+                "active": {
+                    "type": "boolean"
+                },
                 "audio": {
+                    "type": "boolean"
+                },
+                "automatic": {
                     "type": "boolean"
                 },
                 "command": {
@@ -6979,6 +6985,10 @@ const docTemplate = `{
                 },
                 "directory": {
                     "type": "string"
+                },
+                "duration": {
+                    "type": "number",
+                    "format": "float64"
                 },
                 "favoriteCursor": {
                     "type": "string"
@@ -6995,8 +7005,14 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "muted": {
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
+                },
+                "notify": {
+                    "type": "boolean"
                 },
                 "order": {
                     "type": "array",
@@ -7008,6 +7024,10 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "position": {
+                    "type": "number",
+                    "format": "float64"
+                },
+                "rate": {
                     "type": "number",
                     "format": "float64"
                 },

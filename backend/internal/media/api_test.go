@@ -149,7 +149,17 @@ func TestMediaIntegration(t *testing.T) {
 		t.Fatal("moved file still available")
 	}
 	target := uuid.NewString()
-	call(owner, Request{Action: "heartbeat", Device: target}, 200, nil)
+	var snapshot Devices
+	call(owner, Request{Action: "heartbeat", Device: target, File: file, Active: true, Notify: true, Duration: 120, Rate: 1.5, Position: 7, Repeat: "track", Shuffle: true}, 200, &snapshot)
+	if len(snapshot.List) != 1 || !snapshot.List[0].Active || snapshot.List[0].Duration != 120 || snapshot.List[0].Playing || snapshot.Now < snapshot.List[0].Updated {
+		t.Fatal(snapshot)
+	}
+	var isolated Devices
+	call(other, Request{Action: "devices", Device: device}, 200, &isolated)
+	if len(isolated.List) != 0 {
+		t.Fatal(isolated)
+	}
+	call(owner, Request{Action: "command", Device: device, Target: target, ID: uuid.NewString(), Command: "rate", Rate: 0}, 400, nil)
 	command := Request{Action: "command", Device: device, Target: target, Command: "pause", ID: uuid.NewString()}
 	call(other, command, 409, nil)
 	call(owner, command, 200, nil)
@@ -169,7 +179,7 @@ func TestMediaIntegration(t *testing.T) {
 	}
 }
 func TestInvalidMedia(t *testing.T) {
-	for _, q := range []Request{{File: "bad"}, {Volume: 2}, {Position: -1}, {Invite: []string{"invalid"}}} {
+	for _, q := range []Request{{File: "bad"}, {Duration: -1}, {Rate: 5}, {Volume: 2}, {Position: -1}, {Invite: []string{"invalid"}}} {
 		if q.validate() == nil {
 			t.Fatal(q)
 		}

@@ -3846,7 +3846,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Команда switch меняет файл в общей папке, сохраняя участников и позиции. Требуются Directory, Room, Device, Revision, File и Playing.",
+                "description": "Команда switch меняет файл в общей папке, сохраняя участников и позиции. Требуются Directory, Room, Device, Revision, File и Playing.\nheartbeat сообщает Active, Duration, Rate и режимы. Notify оповещает другие устройства об изменении. Команды modes, mute, rate, automatic и stop адресованы устройству аккаунта.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6961,7 +6961,13 @@
                 "action": {
                     "type": "string"
                 },
+                "active": {
+                    "type": "boolean"
+                },
                 "audio": {
+                    "type": "boolean"
+                },
+                "automatic": {
                     "type": "boolean"
                 },
                 "command": {
@@ -6975,6 +6981,10 @@
                 },
                 "directory": {
                     "type": "string"
+                },
+                "duration": {
+                    "type": "number",
+                    "format": "float64"
                 },
                 "favoriteCursor": {
                     "type": "string"
@@ -6991,8 +7001,14 @@
                         "type": "string"
                     }
                 },
+                "muted": {
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
+                },
+                "notify": {
+                    "type": "boolean"
                 },
                 "order": {
                     "type": "array",
@@ -7004,6 +7020,10 @@
                     "type": "boolean"
                 },
                 "position": {
+                    "type": "number",
+                    "format": "float64"
+                },
+                "rate": {
                     "type": "number",
                     "format": "float64"
                 },

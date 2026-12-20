@@ -16,6 +16,8 @@ import (
 
 type Handler struct{ DB *pgxpool.Pool }
 type Request struct {
+	Duration, Rate                                           float64
+	Active, Notify, Muted, Automatic                         bool
 	Action                                                   string
 	Directory, File, Room, Device, Target, Name, Command, ID string
 	Invite                                                   []string
@@ -48,7 +50,7 @@ func valid(id string) bool {
 	return e == nil && id == v.String() && v != uuid.Nil
 }
 func (q Request) validate() error {
-	if len(q.FavoriteCursor) > 1024 || len(q.Repeat) > 12 || q.Position < 0 || q.Position > 31536000 || q.Volume < 0 || q.Volume > 1 || len(q.Name) > 100 || len(q.Order) > 1000 || len(q.Invite) > 500 {
+	if q.Duration < 0 || q.Duration > 31536000 || q.Rate < 0 || q.Rate > 4 || len(q.FavoriteCursor) > 1024 || len(q.Repeat) > 12 || q.Position < 0 || q.Position > 31536000 || q.Volume < 0 || q.Volume > 1 || len(q.Name) > 100 || len(q.Order) > 1000 || len(q.Invite) > 500 {
 		return invalid
 	}
 	for _, ids := range [][]string{{q.Directory, q.File, q.Room, q.Device, q.Target, q.ID}, q.Order, q.Invite} {
@@ -65,6 +67,7 @@ func (q Request) validate() error {
 // @Description Команда switch меняет файл в общей папке, сохраняя участников и позиции. Требуются Directory, Room, Device, Revision, File и Playing.
 // @Tags media
 // @Security BearerAuth
+// @Description heartbeat сообщает Active, Duration, Rate и режимы. Notify оповещает другие устройства об изменении. Команды modes, mute, rate, automatic и stop адресованы устройству аккаунта.
 // @Accept json
 // @Produce json
 // @Param request body Request true "Команда плеера"

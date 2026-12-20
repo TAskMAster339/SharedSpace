@@ -1,3 +1,4 @@
+import { remoteCommand, useRemote, releaseRemote } from './remotePlayback';
 import { audioSession, requestPlayback } from './sessionPlayer';
 import { create } from 'zustand';
 import { ApiError } from '../api/client';
@@ -9,6 +10,7 @@ import { shuffleTracks, trackCandidates } from './audioQueue';
 import { useAuthStore } from './authStore';
 
 export interface PlaybackTrack {
+  video?: boolean;
   id: string;
   src: string;
   name: string;
@@ -63,6 +65,7 @@ export const useAudioPlayback = create<PlaybackState>(() => ({
 let player: HTMLAudioElement | null = null;
 let suspended = false;
 export function suspendQueue() {
+  releaseRemote();
   const user = useAuthStore.getState().user?.id;
   suspended = true;
   clearAudio();
@@ -146,7 +149,22 @@ function reportPlaybackError() {
   useToastStore.getState().showToast('Не удалось воспроизвести трек', 'error');
 }
 
+export async function startLocalAudio() {
+  if (!player || !useAudioPlayback.getState().track?.src) throw Error();
+  intentToPlay = true;
+  try {
+    await player.play();
+  } catch (error) {
+    intentToPlay = false;
+    throw error;
+  }
+}
 export function resumeTrack() {
+  if (remoteCommand('play')) return;
+  if (useRemote.getState().offline) {
+    window.dispatchEvent(new Event('media-resume'));
+    return;
+  }
   const shared = audioSession();
   if (shared) return shared.blocked ? shared.unlock() : shared.play(true);
   if (!player || !useAudioPlayback.getState().track) return;
@@ -182,10 +200,27 @@ export function playTrack(track: PlaybackTrack, preserveOrder = false, autoplay 
     });
     return;
   }
+  if (!track.publicPath && useRemote.getState().source) {
+    if (autoplay)
+      remoteCommand('start', {
+        File: track.id,
+        Audio: true,
+        Playing: true,
+        FavoriteCursor: track.favoriteCursor,
+        Shuffle: useAudioPlayback.getState().shuffle,
+        Repeat: useAudioPlayback.getState().repeat,
+      });
+    return;
+  }
+  if (track.publicPath || useRemote.getState().offline) releaseRemote();
   if (!preserveOrder) shuffleOrder = [];
   if (!player) return;
   const current = useAudioPlayback.getState();
-  if (current.track?.id !== track.id || current.track.publicPath !== track.publicPath) {
+  if (
+    current.track?.id !== track.id ||
+    current.track.publicPath !== track.publicPath ||
+    !current.track.src
+  ) {
     invalidateTransition();
     intentToPlay = autoplay;
     recoveryAttempts = 0;
@@ -229,6 +264,8 @@ export function toggleTrack(track?: PlaybackTrack) {
   const active = useAudioPlayback.getState().track;
   if (track && (track.id !== active?.id || track.publicPath !== active.publicPath)) {
     playTrack(track);
+  } else if (useRemote.getState().source) {
+    remoteCommand(useAudioPlayback.getState().playing ? 'pause' : 'play');
   } else if (useAudioPlayback.getState().loadingNext || recoveryRevision === revision) {
     pauseTrack();
   } else if (player.paused) {
@@ -239,6 +276,7 @@ export function toggleTrack(track?: PlaybackTrack) {
 }
 
 export function pauseTrack() {
+  if (remoteCommand('pause')) return;
   const shared = audioSession();
   if (shared) return shared.play(false);
   intentToPlay = false;
@@ -247,11 +285,27 @@ export function pauseTrack() {
 }
 
 export function stopTrack() {
+  if (remoteCommand('stop')) return;
+  releaseRemote();
   if (suspended) {
     audioSession()?.participants();
     return;
   }
   clearAudio();
+}
+export function clearMirror() {
+  releaseRemote();
+  clearAudio();
+}
+export function mirrorTrack(track: PlaybackTrack) {
+  invalidateTransition();
+  intentToPlay = false;
+  if (player) {
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+  }
+  useAudioPlayback.setState({ track, loadingNext: false });
 }
 function clearAudio() {
   invalidateTransition();
@@ -275,11 +329,13 @@ function clearAudio() {
 export function seekTrack(position: number) {
   const shared = audioSession();
   if (shared) return shared.play(shared.playing, position);
+  if (remoteCommand('seek', { Position: position })) return;
   if (player) player.currentTime = position;
   useAudioPlayback.setState({ position });
 }
 
 export function setTrackVolume(volume: number) {
+  if (remoteCommand('volume', { Volume: volume })) return;
   useAudioPlayback.setState({ volume, muted: false });
   applyTrackVolume();
   try {
@@ -290,6 +346,7 @@ export function setTrackVolume(volume: number) {
 }
 
 export function toggleTrackMute() {
+  if (remoteCommand('mute')) return;
   const muted = !useAudioPlayback.getState().muted;
   useAudioPlayback.setState({ muted });
   applyTrackVolume();
@@ -305,6 +362,8 @@ export function toggleTrackRepeat(hasPlaylist = true) {
       : current === 'playlist'
         ? 'track'
         : 'off';
+  if (remoteCommand('modes', { Shuffle: useAudioPlayback.getState().shuffle, Repeat: repeat }))
+    return;
   if (player) player.loop = repeat === 'track';
   useAudioPlayback.setState({ repeat });
   savePlaybackSettings();
@@ -313,6 +372,13 @@ export function toggleTrackRepeat(hasPlaylist = true) {
 }
 
 export function toggleTrackShuffle() {
+  if (
+    remoteCommand('modes', {
+      Shuffle: !useAudioPlayback.getState().shuffle,
+      Repeat: useAudioPlayback.getState().repeat,
+    })
+  )
+    return;
   shuffleOrder = [];
   useAudioPlayback.setState((state) => ({ shuffle: !state.shuffle }));
   savePlaybackSettings();
@@ -381,6 +447,10 @@ export function prepareNextTrack() {
 }
 
 export async function advanceTrack(direction: -1 | 1, finished = false) {
+  if (useRemote.getState().source) {
+    if (!finished) remoteCommand(direction === 1 ? 'next' : 'previous');
+    return;
+  }
   if (suspended) {
     if (!finished) audioSession()?.step(direction);
     return;
@@ -607,12 +677,14 @@ export function queueOrder() {
 }
 export function restoreOrder(order: string[], modes?: { Shuffle: boolean; Repeat: string }) {
   if (modes) {
+    invalidateTransition();
     const repeat = modes.Repeat === 'track' || modes.Repeat === 'playlist' ? modes.Repeat : 'off';
     useAudioPlayback.setState({ shuffle: modes.Shuffle, repeat });
     if (player) player.loop = repeat === 'track';
     savePlaybackSettings();
   }
   shuffleOrder = order.filter((id) => typeof id === 'string');
+  if (modes) scheduleNextTrackPreparation();
 }
 export function rememberAudio(user: string) {
   const key = 'sharedspace-queue:' + user;
@@ -621,12 +693,14 @@ export function rememberAudio(user: string) {
   const save = () => {
     if (suspended) return;
     const { track, position } = useAudioPlayback.getState();
-    if (!track || track.publicPath || useAuthStore.getState().user?.id !== user) return;
+    if (!track || track.video || track.publicPath || useAuthStore.getState().user?.id !== user)
+      return;
     const value = JSON.stringify({
       id: track.id,
       position: Math.floor(position),
       favoriteCursor: track.favoriteCursor,
-      order: shuffleOrder,
+      order:
+        useRemote.getState().source?.Order ?? useRemote.getState().offline?.Order ?? shuffleOrder,
     });
     if (value !== last) {
       try {
@@ -658,11 +732,20 @@ export function rememberAudio(user: string) {
   async function sync(initial = false) {
     const current = useAudioPlayback.getState().track;
     const token = useAuthStore.getState().accessToken;
-    if (suspended || !token || current?.publicPath || (!current && !initial)) return;
+    if (
+      useRemote.getState().source ||
+      current?.video ||
+      suspended ||
+      !token ||
+      current?.publicPath ||
+      (!current && !initial)
+    )
+      return;
     const request = ++seq;
     const active = () =>
       !suspended &&
       !closed &&
+      !useRemote.getState().source &&
       request === seq &&
       current === useAudioPlayback.getState().track &&
       useAuthStore.getState().user?.id === user;

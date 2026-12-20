@@ -352,10 +352,22 @@ curl -fsS http://localhost:8080/api/v1/media -H "Authorization: Bearer $TOKEN" \
 | Action | Параметры и результат |
 |---|---|
 | heartbeat, devices, disconnect | Device (UUID браузера), состояние плеера. Возвращают List и Pending для своего аккаунта. Устройство исчезает после disconnect или через 30 секунд без heartbeat. |
-| command, ack | Device, ID команды, Target получателя и Command (play, pause, next, previous, volume, seek, prepare, start). Получатель подтверждает ID командой ack с Command ok или error. Срок доставки 10 секунд. |
+| command, ack | Device, ID команды, Target получателя и Command (play, pause, next, previous, volume, seek, prepare, start, release, mute, modes, rate, automatic, stop). Получатель подтверждает ID командой ack с Command ok или error. Срок доставки 10 секунд. |
 | inspect, create | Directory. Для создания нужны Device, File и Audio. Invite содержит UUID участников. Ответ включает Files, Members, Room и Now в миллисекундах Unix. |
 | join, pulse, leave, end, invite, control, playback | Directory, Room и Device. Ведущий отправляет Invite или меняет Control. Для playback нужны Revision, Playing, File и Position. Без связи с ведущим сеанс истекает через 60 секунд. |
 | switch | Directory, Room, Device, Revision, File и Playing. Ведущий или участник с правом управления выбирает другой файл в этой же папке. Сервер определяет Audio, возвращает Room.ChangedBy, увеличивает Revision и восстанавливает позицию файла в этом сеансе. Command со значением ended сбрасывает позицию завершённого файла. Устаревшая ревизия даёт 409. |
+
+Для личного плеера `heartbeat` передаёт `Active` (источник сохраняется на паузе), `Playing`, `Audio`, UUID файла, позицию и длительность в секундах (`Position`, `Duration`), скорость `Rate`, `Volume`, `Muted`, `Automatic`, `Shuffle`, `Repeat`, `Order` и `FavoriteCursor`. При изменении состояния `Notify: true` инициирует событие `media:`. В ответе `Now` и `List[].Updated` указаны в миллисекундах серверного времени. Новые поля необязательны. Схема PostgreSQL и настройки MinIO остаются прежними. Сначала обновите API, затем интерфейс.
+
+Чтобы увидеть устройства своего аккаунта, выполните запрос с токеном активированного пользователя и UUID браузера. Ожидается HTTP 200 с полями `Now`, `List` и `Pending`. Если аккаунт ни на одном устройстве не передал состояние, список равен `null`.
+
+```bash
+curl -fsS http://localhost:8080/api/v1/media -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d "{\"Action\":\"devices\",\"Device\":\"$DEVICE_ID\"}"
+```
+
+Команда `modes` задаёт `Repeat` (off, playlist, track) и `Shuffle`. Команда `rate` принимает скорость от 0,5 до 2. Для переноса принимающий плеер проверяет файл через `prepare`, прежний источник приостанавливается через `release` или локально, затем `start` передаёт позицию и параметры воспроизведения. Подписанные URL устройства получают самостоятельно.
 
 При утрате членства запрос возвращает 403. Публичный токен не предоставляет доступ к сеансу. Приглашения используют настройку session, по умолчанию включены в приложении и выключены для почты.
 
