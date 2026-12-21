@@ -2,6 +2,7 @@ import { DeviceButton } from './DeviceButton';
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
+  Gem,
   Settings,
   ShieldCheck,
   LogOut,
@@ -228,6 +229,12 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
               Как начать
             </Link>
             <Link
+              to="/subscription"
+              className="text-sm font-medium text-theme-secondary hover:text-theme-primary"
+            >
+              Тарифы
+            </Link>
+            <Link
               to="/#faq"
               onClick={scrollToSection('faq')}
               className="text-sm font-medium text-theme-secondary hover:text-theme-primary"
@@ -311,6 +318,17 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                     }}
                   >
                     <Settings size={16} className="text-theme-muted" /> Настройки
+                  </Link>
+                  <Link
+                    to="/subscription"
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-theme-secondary hover:bg-theme-hover"
+                    onClick={(event) => {
+                      setDropdownOpen(false);
+                      navigateFromHeader(event, '/subscription');
+                    }}
+                  >
+                    <Gem size={16} />
+                    Тарифы
                   </Link>
                   <DeviceButton menu={() => setDropdownOpen(false)} />
                   {accessToken && adminToken === accessToken && (

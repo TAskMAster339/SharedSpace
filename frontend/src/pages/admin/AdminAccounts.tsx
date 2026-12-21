@@ -1,3 +1,4 @@
+import { AccountSubscription } from './AdminSubscriptions';
 import { Avatar } from '../../components/ui/Avatar';
 import { ContextMenu } from '../../components/ui/ContextMenu';
 import { Ellipsis, FolderOpen, UserRound } from 'lucide-react';
@@ -176,118 +177,121 @@ function AccountEditor({
           </Group>
         </Stack>
       ) : (
-        <form onSubmit={review}>
-          <Stack>
-            <dl className="grid gap-2 rounded-theme border border-theme p-3 text-sm sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <dt>ID</dt>
-                <dd className="break-all text-theme-muted">{account.id}</dd>
-              </div>
-              <div>
-                <dt>Создан</dt>
-                <dd>{displayDate.format(new Date(account.created_at))}</dd>
-              </div>
-              <div>
-                <dt>Обновлён</dt>
-                <dd>{displayDate.format(new Date(account.updated_at))}</dd>
-              </div>
-              <div>
-                <dt>Занято</dt>
-                <dd>{displayNumberOfBytes(account.storage_used)} байт</dd>
-              </div>
-              <div>
-                <dt>Публичных ссылок</dt>
-                <dd>{account.share_links_count}</dd>
-              </div>
-              <div>
-                <dt>Общих директорий</dt>
-                <dd>{account.shared_dirs_count}</dd>
-              </div>
-            </dl>
-            <SimpleGrid cols={{ base: 1, xs: 2 }}>
-              <TextInput
-                label={accountFields.username}
-                required
-                maxLength={50}
-                value={draft.username}
-                onChange={(e) => updateField('username', e.currentTarget.value)}
+        <>
+          <AccountSubscription account={account} />
+          <form onSubmit={review}>
+            <Stack>
+              <dl className="grid gap-2 rounded-theme border border-theme p-3 text-sm sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <dt>ID</dt>
+                  <dd className="break-all text-theme-muted">{account.id}</dd>
+                </div>
+                <div>
+                  <dt>Создан</dt>
+                  <dd>{displayDate.format(new Date(account.created_at))}</dd>
+                </div>
+                <div>
+                  <dt>Обновлён</dt>
+                  <dd>{displayDate.format(new Date(account.updated_at))}</dd>
+                </div>
+                <div>
+                  <dt>Занято</dt>
+                  <dd>{displayNumberOfBytes(account.storage_used)} байт</dd>
+                </div>
+                <div>
+                  <dt>Публичных ссылок</dt>
+                  <dd>{account.share_links_count}</dd>
+                </div>
+                <div>
+                  <dt>Общих директорий</dt>
+                  <dd>{account.shared_dirs_count}</dd>
+                </div>
+              </dl>
+              <SimpleGrid cols={{ base: 1, xs: 2 }}>
+                <TextInput
+                  label={accountFields.username}
+                  required
+                  maxLength={50}
+                  value={draft.username}
+                  onChange={(e) => updateField('username', e.currentTarget.value)}
+                />
+                <TextInput
+                  label={accountFields.email}
+                  required
+                  type="email"
+                  maxLength={255}
+                  value={draft.email}
+                  onChange={(e) => updateField('email', e.currentTarget.value)}
+                />
+                <TextInput
+                  label={accountFields.first_name}
+                  maxLength={50}
+                  value={draft.first_name ?? ''}
+                  onChange={(e) => updateField('first_name', e.currentTarget.value)}
+                />
+                <TextInput
+                  label={accountFields.second_name}
+                  maxLength={50}
+                  value={draft.second_name ?? ''}
+                  onChange={(e) => updateField('second_name', e.currentTarget.value)}
+                />
+                <Select
+                  label={accountFields.role}
+                  data={roles}
+                  value={draft.role}
+                  onChange={(role) => role && updateField('role', role as AccountRole)}
+                  allowDeselect={false}
+                />
+                <TextInput
+                  label={accountFields.storage_quota}
+                  required
+                  inputMode="numeric"
+                  value={draft.storage_quota}
+                  onChange={(e) => updateField('storage_quota', e.currentTarget.value)}
+                />
+                <TextInput
+                  label={accountFields.share_links_quota}
+                  required
+                  type="number"
+                  min={0}
+                  max={2147483647}
+                  value={Number.isNaN(draft.share_links_quota) ? '' : draft.share_links_quota}
+                  onChange={(e) => updateField('share_links_quota', e.currentTarget.valueAsNumber)}
+                />
+                <TextInput
+                  label={accountFields.shared_dirs_quota}
+                  required
+                  type="number"
+                  min={0}
+                  max={2147483647}
+                  value={Number.isNaN(draft.shared_dirs_quota) ? '' : draft.shared_dirs_quota}
+                  onChange={(e) => updateField('shared_dirs_quota', e.currentTarget.valueAsNumber)}
+                />
+              </SimpleGrid>
+              <Switch
+                label={accountFields.activated}
+                checked={draft.activated}
+                onChange={(e) => updateField('activated', e.currentTarget.checked)}
               />
-              <TextInput
-                label={accountFields.email}
-                required
-                type="email"
-                maxLength={255}
-                value={draft.email}
-                onChange={(e) => updateField('email', e.currentTarget.value)}
-              />
-              <TextInput
-                label={accountFields.first_name}
-                maxLength={50}
-                value={draft.first_name ?? ''}
-                onChange={(e) => updateField('first_name', e.currentTarget.value)}
-              />
-              <TextInput
-                label={accountFields.second_name}
-                maxLength={50}
-                value={draft.second_name ?? ''}
-                onChange={(e) => updateField('second_name', e.currentTarget.value)}
-              />
-              <Select
-                label={accountFields.role}
-                data={roles}
-                value={draft.role}
-                onChange={(role) => role && updateField('role', role as AccountRole)}
-                allowDeselect={false}
-              />
-              <TextInput
-                label={accountFields.storage_quota}
-                required
-                inputMode="numeric"
-                value={draft.storage_quota}
-                onChange={(e) => updateField('storage_quota', e.currentTarget.value)}
-              />
-              <TextInput
-                label={accountFields.share_links_quota}
-                required
-                type="number"
-                min={0}
-                max={2147483647}
-                value={Number.isNaN(draft.share_links_quota) ? '' : draft.share_links_quota}
-                onChange={(e) => updateField('share_links_quota', e.currentTarget.valueAsNumber)}
-              />
-              <TextInput
-                label={accountFields.shared_dirs_quota}
-                required
-                type="number"
-                min={0}
-                max={2147483647}
-                value={Number.isNaN(draft.shared_dirs_quota) ? '' : draft.shared_dirs_quota}
-                onChange={(e) => updateField('shared_dirs_quota', e.currentTarget.valueAsNumber)}
-              />
-            </SimpleGrid>
-            <Switch
-              label={accountFields.activated}
-              checked={draft.activated}
-              onChange={(e) => updateField('activated', e.currentTarget.checked)}
-            />
-            {error && (
-              <Alert color="red" role="alert">
-                {error}
-              </Alert>
-            )}
-            <Group justify="flex-end">
-              <Button variant="subtle" type="button" onClick={onBrowse}>
-                Открыть файлы
-              </Button>
-              <Button variant="default" onClick={onClose}>
-                Отмена
-              </Button>
-              <Button type="submit" disabled={fields.length === 0}>
-                Проверить изменения
-              </Button>
-            </Group>
-          </Stack>
-        </form>
+              {error && (
+                <Alert color="red" role="alert">
+                  {error}
+                </Alert>
+              )}
+              <Group justify="flex-end">
+                <Button variant="subtle" type="button" onClick={onBrowse}>
+                  Открыть файлы
+                </Button>
+                <Button variant="default" onClick={onClose}>
+                  Отмена
+                </Button>
+                <Button type="submit" disabled={fields.length === 0}>
+                  Проверить изменения
+                </Button>
+              </Group>
+            </Stack>
+          </form>
+        </>
       )}
     </Modal>
   );
@@ -442,13 +446,13 @@ export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => vo
                           {account.email}
                         </Text>
                         <Text size="xs" c="dimmed" className="md:hidden">
-                          {roleLabels[account.role]}
+                          {roleLabels[account.effective_role ?? account.role]}
                           {!account.activated && ' · Не активирован'}
                         </Text>
                       </Table.Td>
                       <Table.Td className="hidden md:table-cell">
                         <Badge variant="light" color={account.role === 'admin' ? 'blue' : 'gray'}>
-                          {roleLabels[account.role]}
+                          {roleLabels[account.effective_role ?? account.role]}
                         </Badge>
                         {!account.activated && (
                           <Text size="xs" mt={4} c="dimmed">
@@ -459,7 +463,8 @@ export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => vo
                       <Table.Td className="hidden whitespace-nowrap lg:table-cell">
                         {formatFileSize(Number(account.storage_used))}{' '}
                         <small className="text-theme-secondary">
-                          из {formatFileSize(Number(account.storage_quota))}
+                          из{' '}
+                          {formatFileSize(Number(account.effective_quota ?? account.storage_quota))}
                         </small>
                         <progress
                           className="mt-1 block h-1.5 w-32 accent-brand"
@@ -530,7 +535,10 @@ export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => vo
             setSelected(undefined);
             onBrowse(selected);
           }}
-          onClose={() => setSelected(undefined)}
+          onClose={() => {
+            setSelected(undefined);
+            reload();
+          }}
           onSaved={() => {
             setSelected(undefined);
             setNotice('Изменения сохранены');

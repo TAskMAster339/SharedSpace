@@ -104,6 +104,15 @@ export const StorageUsageModal: React.FC = () => {
               <div className="h-full bg-brand" style={{ width: `${percentage}%` }} />
             </div>
           </div>
+          {data.used_bytes > data.quota_bytes && (
+            <p role="alert">
+              Превышен лимит. Для новых загрузок освободите место и очистите корзину или продлите
+              Premium.
+            </p>
+          )}
+          <Link to="/subscription" onClick={close}>
+            Сравнить тарифы
+          </Link>
           <ul aria-label="Содержимое хранилища">
             {rows.map(({ name, bytes, to, icon: Icon }) => (
               <li

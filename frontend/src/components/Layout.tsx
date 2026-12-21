@@ -48,11 +48,11 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
   useEffect(() => {
     localStorage.setItem('sharedspace-sidebar-collapsed', String(collapsed));
   }, [collapsed]);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const location = useLocation();
   const admin = location.pathname === '/admin';
   const showSidebar = isAuthenticated && !admin && !workspace;
-  const isOnLandingPage = location.pathname === '/';
+  const isOnLandingPage = location.pathname === '/' || location.pathname === '/subscription';
   const audioTrack = useAudioPlayback((state) => state.track);
   const group = useFileSession(audioTrack?.id);
   const [embedded, setEmbedded] = useState(false);
@@ -93,6 +93,18 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
         )}
 
         <div className="flex-1 flex flex-col min-h-0 min-w-0">
+          {user &&
+            user.storage_used > user.storage_quota &&
+            !workspace &&
+            !admin &&
+            location.pathname !== '/subscription' && (
+              <a
+                className="block p-3 text-center text-sm font-medium bg-theme-tertiary underline"
+                href="/subscription"
+              >
+                Превышен лимит хранилища. Освободите место или продлите Premium
+              </a>
+            )}
           <div
             data-explorer-workspace
             className={cn(

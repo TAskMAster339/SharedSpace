@@ -12,11 +12,26 @@ import {
 } from './shared';
 
 const actions = {
+  subscription: 'Подписка',
+  price: 'Цена Premium',
   account_update: 'Изменение аккаунта',
   file_delete: 'Удаление файла',
 };
 
 function AuditDetails({ details }: Pick<AuditEvent, 'details'>) {
+  if ('monthly_price' in details)
+    return (
+      <Text>
+        {details.old_price} ₽ → {details.monthly_price} ₽
+      </Text>
+    );
+  if ('kind' in details)
+    return (
+      <Text>
+        {{ grant: 'Выдача', extend: 'Продление', revoke: 'Отзыв' }[details.kind]} ·{' '}
+        {displayDate.format(new Date(details.expires_at))}
+      </Text>
+    );
   if ('reason' in details) {
     return (
       <Stack gap={4}>
