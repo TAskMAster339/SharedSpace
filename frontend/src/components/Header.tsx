@@ -182,7 +182,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
     >
       <div
         className={cn(
-          'flex min-w-0 items-center gap-2',
+          'header-brand flex min-w-0 items-center gap-2',
           workspace || sidebar ? 'lg:gap-4' : 'sm:gap-8',
         )}
       >

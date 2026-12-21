@@ -1,6 +1,15 @@
 import React, { useEffect, useSyncExternalStore } from 'react';
 
 const snowKey = 'sharedspace-winter-motion';
+const preview = '.item-grid-preview, .item-list-thumbnail, .photo-gallery__tile';
+
+function snowTarget(target: Element) {
+  const control = target.closest('button, a, [data-explorer-open], [data-explorer-item]');
+  if (!control || control.matches(':disabled')) return;
+  if (control.matches('button.snow-button, ' + preview)) return control;
+  return control.querySelector(preview);
+}
+
 function subscribe(notify: () => void) {
   window.addEventListener('storage', notify);
   window.addEventListener(snowKey, notify);
@@ -28,31 +37,38 @@ export function WinterScene() {
   useEffect(() => {
     if (!motion) return;
     const root = document.documentElement;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     root.toggleAttribute('data-snowfall', true);
     function shed(event: MouseEvent) {
-      const button =
-        event.target instanceof Element && event.target.closest('button.snow-button:enabled');
-      if (button && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-        button.setAttribute('data-shed', '');
+      if (reducedMotion?.matches || !(event.target instanceof Element) || event.button !== 0)
+        return;
+      snowTarget(event.target)?.setAttribute('data-shed', '');
     }
     function clear(event: AnimationEvent) {
       if (event.animationName === 'snow-return' && event.target instanceof Element)
         event.target.removeAttribute('data-shed');
     }
-    document.addEventListener('click', shed, true);
-    document.addEventListener('animationend', clear);
-    return () => {
-      root.removeAttribute('data-snowfall');
+    function resetCaps() {
       document
         .querySelectorAll('[data-shed]')
-        .forEach((button) => button.removeAttribute('data-shed'));
+        .forEach((element) => element.removeAttribute('data-shed'));
+    }
+    reducedMotion?.addEventListener?.('change', resetCaps);
+    document.addEventListener('click', shed, true);
+    document.addEventListener('animationend', clear);
+    document.addEventListener('animationcancel', clear);
+    return () => {
+      root.removeAttribute('data-snowfall');
+      resetCaps();
+      reducedMotion?.removeEventListener?.('change', resetCaps);
       document.removeEventListener('click', shed, true);
       document.removeEventListener('animationend', clear);
+      document.removeEventListener('animationcancel', clear);
     };
   }, [motion]);
   return (
     <div aria-hidden="true" className="winter-scene">
-      <div className="winter-forest" />
+      <div className="winter-flakes winter-far" />
       <div className="winter-flakes" />
       <div className="winter-flakes winter-near" />
     </div>

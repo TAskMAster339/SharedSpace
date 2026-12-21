@@ -2132,7 +2132,7 @@ const DirectoryPage: React.FC = () => {
           Отменить скачивание
         </Button>
       )}
-      <div className="min-h-16 flex-1" data-explorer-background />
+      <div className="min-h-16 flex-1" data-explorer-background="spacer" />
 
       <ConfirmModal
         isOpen={batchModal === 'trash'}

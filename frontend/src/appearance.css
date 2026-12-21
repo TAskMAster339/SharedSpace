@@ -83,14 +83,10 @@
   --sample-bg: #362345;
   --sample-ink: #e3a8ff;
 }
-[data-sample='winter'],
-.dark [data-sample='winter'] {
-  --sample-ink: #a4f3df;
-  --sample-bg: #11405a;
-  --sample-accent: #148876;
+[data-sample='winter'] {
   background:
-    url('./assets/winter/forest.svg') left bottom/auto 27% repeat-x,
-    url('./assets/winter/flakes.svg') center/65% auto,
+    url('./assets/winter/bullfinches.webp') right bottom / 54% auto no-repeat,
+    url('./assets/winter/flakes.svg') center / 72% auto,
     var(--sample-bg);
 }
 .sample-bar,
@@ -186,121 +182,154 @@
     align-self: flex-end;
   }
 }
-:root[data-appearance='winter'] {
-  --bg-primary: #e5f2f6;
-  --bg-secondary: #fbfffe;
-  --bg-tertiary: #eff8f8;
-  --bg-hover: #e3f3f0;
-  --bg-active: #d2ede6;
-  --text-primary: #11313d;
-  --text-secondary: #3b5965;
-  --text-muted: #506c76;
-  --brand: #07695e;
-  --brand-hover: #095145;
-  --brand-dark: #08463e;
-  --brand-light: #d3f0e9;
-  --border: #bbd7da;
-  --border-hover: #8eb8bf;
-  --border-dashed: #83a8b1;
-  accent-color: var(--brand);
-}
-:root.dark[data-appearance='winter'] {
-  --bg-primary: #081c30;
-  --bg-secondary: #102a40;
-  --bg-tertiary: #163449;
-  --bg-hover: #204359;
-  --bg-active: #185052;
-  --text-primary: #f5fcff;
-  --text-secondary: #c0d7e5;
-  --text-muted: #a0bdca;
-  --brand: #83e5cf;
-  --brand-hover: #b7f5e3;
-  --brand-dark: #d5fff2;
-  --brand-light: #154b4d;
-  --border: #345467;
-  --border-hover: #608496;
-  --border-dashed: #517386;
-}
-[data-appearance='winter']
-  :is(.active-section, .bg-brand.text-theme-on-brand, .bg-brand.text-white, .bg-brand-gradient) {
-  background: linear-gradient(110deg, #07594f, #0a7469);
-  color: white;
-}
-[data-appearance='winter'] :is(.active-section svg, [data-tab-idx][aria-current]) {
-  color: white;
-}
-[data-appearance='winter'] button.bg-brand.text-theme-on-brand:enabled:hover {
-  background: #07564d;
-}
 [data-appearance='winter'] :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
-}
-[data-appearance='winter'] ::selection {
-  background: #a9efdf;
-  color: #073f3c;
 }
 .winter-scene {
   position: fixed;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(#9acede70, transparent 58%);
+  background:
+    radial-gradient(ellipse at 60% 55%, #fff8ed80, transparent 62%),
+    linear-gradient(#edf5ff 10%, #d2e5fc 85%, #edf5ff);
 }
 .dark .winter-scene {
-  background: linear-gradient(#16506865, transparent 57%);
+  background: linear-gradient(#060a12 12%, #16273e 80%, #293c56);
 }
-.winter-forest {
+[data-appearance='winter'] [data-explorer-background='spacer'] {
+  min-height: 0;
+}
+.winter-postcard {
+  pointer-events: none;
+  position: relative;
+  flex: 1 0 clamp(6rem, 10vw, 9rem);
+  max-height: min(32vw, 36vh);
+  background: linear-gradient(transparent 78%, #c1d9f596 92%, #ecf5ff);
+}
+.winter-postcard::before,
+.winter-postcard::after {
+  content: '';
   position: absolute;
-  inset: auto 0 0;
-  height: clamp(7rem, 18vh, 12rem);
-  background: url('./assets/winter/forest.svg') right bottom/auto 100% repeat-x;
-  opacity: 0.58;
+  bottom: 0;
+  background-repeat: no-repeat;
 }
-.dark .winter-forest {
-  opacity: 0.18;
+.winter-postcard::before {
+  left: 0;
+  height: 100%;
+  aspect-ratio: 3;
+  max-width: 100%;
+  background: url('./assets/winter/forest.webp') left bottom / contain no-repeat;
+  mask-image: linear-gradient(to right, black 68%, transparent);
+}
+.winter-postcard::after {
+  right: 0;
+  width: min(44%, 25rem);
+  height: 100%;
+  background-image: url('./assets/winter/bullfinches.webp');
+  background-image: image-set(
+    url('./assets/winter/bullfinches.webp') 1x,
+    url('./assets/winter/bullfinches@2x.webp') 2x
+  );
+  background-size: contain;
+  background-position: right bottom;
+}
+.dark .winter-postcard {
+  background: linear-gradient(transparent 78%, #55759d80 92%, #7999bf);
+}
+.dark .winter-postcard::before {
+  opacity: 0.72;
+}
+[data-appearance='winter'] .sidebar-sections::after {
+  content: '';
+  max-height: 8.5rem;
+  margin: auto -0.5rem 0;
+}
+[data-appearance='winter'] .sidebar-sections::after,
+.winter-scene + header .header-brand::after {
+  flex: 1 0 0;
+  pointer-events: none;
+  background: url('./assets/winter/spruce.webp') left center / contain no-repeat;
+  background-image: image-set(
+    url('./assets/winter/spruce.webp') 1x,
+    url('./assets/winter/spruce@2x.webp') 2x
+  );
 }
 .winter-flakes {
+  --drop: 342px;
+  --drift: 36px;
   position: absolute;
-  inset: -400px -60px 0;
-  background: url('./assets/winter/flakes.svg') repeat;
-  opacity: 0.82;
-  translate: 0 0;
+  inset: calc(-1 * var(--drop)) -48px 0;
+  background: url('./assets/winter/flakes.svg') 0 0 / var(--drop) var(--drop);
 }
-.dark .winter-flakes {
-  opacity: 0.36;
+.winter-far {
+  --drop: 218px;
+  --drift: -21px;
+  opacity: 0.82;
+  background-position: 54px 137px;
 }
 .winter-near {
-  inset-block-start: -540px;
-  background-size: 540px;
-  background-position: 65px 130px;
-  opacity: 0.96;
+  --drop: 494px;
+  --drift: -42px;
+  background-position: 86px 220px;
+  mask-image: linear-gradient(transparent, black 45%);
+}
+.dark .winter-flakes {
+  opacity: 0.44;
+}
+.dark .winter-far {
+  opacity: 0.24;
 }
 .dark .winter-near {
-  opacity: 0.54;
+  opacity: 0.57;
 }
-[data-appearance='winter'] .snow-button:where(:not(.absolute, .fixed, .sticky)) {
+[data-appearance='winter']
+  :is(
+    .item-list-thumbnail,
+    .photo-gallery__tile,
+    .snow-button:where(:not(.absolute, .fixed, .sticky))
+  ) {
   position: relative;
 }
-[data-appearance='winter'] .snow-button::before,
-[data-appearance='winter'] .snow-button::after {
+[data-appearance='winter'] .item-grid-preview {
+  --cap-top: -10px;
+  --cap-height: 16px;
+}
+[data-appearance='winter'] :where([data-explorer-item]:nth-child(3n + 2)) .item-grid-preview {
+  --cap-top: -8px;
+  --cap-height: 14px;
+}
+[data-appearance='winter'] .item-list-thumbnail {
+  --cap-top: -6px;
+  --cap-height: 10px;
+}
+[data-appearance='winter'] :is(.video-tile, .video-folder) .item-grid-preview,
+[data-appearance='winter'] .photo-gallery__tile {
+  --cap-top: -3px;
+  --cap-height: 11px;
+}
+[data-appearance='winter'] [data-explorer-item]:nth-child(even) {
+  --cap-direction: -1;
+}
+[data-appearance='winter']
+  :is(.snow-button, .item-grid-preview, .item-list-thumbnail, .photo-gallery__tile)::before,
+[data-appearance='winter']
+  :is(.snow-button, .item-grid-preview, .item-list-thumbnail, .photo-gallery__tile)::after {
   content: '';
   position: absolute;
   pointer-events: none;
-  top: -7px;
-  height: 12px;
+  top: var(--cap-top, -7px);
+  height: var(--cap-height, 12px);
   left: 1%;
   width: 98%;
   background: url('./assets/winter/cap.svg') center / 100% 100% no-repeat;
-  translate: 0 0;
-  rotate: 0deg;
-  scale: 1;
   transform-origin: bottom;
-}
-[data-appearance='winter'] .snow-button::before {
+  transform: scaleX(var(--cap-direction, 1));
   clip-path: polygon(0 0, 51% 0, 46% 100%, 0 100%);
 }
-[data-appearance='winter'] .snow-button::after {
+[data-appearance='winter']
+  :is(.snow-button, .item-grid-preview, .item-list-thumbnail, .photo-gallery__tile)::after {
   clip-path: polygon(50% 0, 100% 0, 100% 100%, 45% 100%);
   --fall-x: 14px;
   --tilt: 18deg;
@@ -318,8 +347,14 @@
   :root[data-appearance='winter'] header.sticky::after {
     height: 16px;
   }
-  .winter-forest {
-    bottom: 3.75rem;
+  .winter-scene + header .header-brand {
+    flex: 1;
+  }
+  .winter-scene + header .header-brand::after {
+    content: '';
+    height: calc(var(--app-header-height) - 0.5rem);
+    margin: 0 0.375rem;
+    background-position: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -332,15 +367,18 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-snowfall] .winter-flakes {
-    animation: drifts 20s linear infinite;
+    animation: drifts 10s linear infinite;
+  }
+  [data-snowfall] .winter-far {
+    animation-duration: 14s;
+    animation-delay: -7s;
   }
   [data-snowfall] .winter-near {
-    --drop: 540px;
-    animation-duration: 12s;
+    animation-duration: 8s;
     animation-delay: -4s;
   }
-  [data-snowfall] .snow-button[data-shed]::before,
-  [data-snowfall] .snow-button[data-shed]::after {
+  [data-snowfall] [data-shed]::before,
+  [data-snowfall] [data-shed]::after {
     animation: snow-return 5s linear;
   }
 }
@@ -349,10 +387,10 @@
     translate: 0 0;
   }
   50% {
-    translate: 36px calc(var(--drop, 400px) / 2);
+    translate: var(--drift) calc(var(--drop) / 2);
   }
   100% {
-    translate: 0 var(--drop, 400px);
+    translate: 0 var(--drop);
   }
 }
 @keyframes snow-return {
@@ -360,8 +398,8 @@
     animation-timing-function: ease-in;
   }
   8% {
-    translate: var(--fall-x, -14px) 2.8rem;
-    rotate: var(--tilt, -18deg);
+    translate: calc(var(--cap-direction, 1) * var(--fall-x, -14px)) 2.8rem;
+    rotate: calc(var(--cap-direction, 1) * var(--tilt, -18deg));
     opacity: 0;
   }
   9%,

@@ -85,3 +85,68 @@ test('sheds snow on button activation and removes effects when disabled or unmou
   view.unmount();
   expect(document.documentElement).not.toHaveAttribute('data-snowfall');
 });
+
+test('only the activated file or folder sheds snow and the preview can be activated again', () => {
+  const select = jest.fn();
+  render(
+    <>
+      <WinterScene />
+      <div data-explorer-item="folder" onClick={select}>
+        <a href="#folder" className="item-grid-preview" aria-label="Папка">
+          <svg role="img" aria-label="Значок папки" />
+        </a>
+        <span>Поездка</span>
+        <button>Действия</button>
+      </div>
+      <a href="#file">
+        <span className="item-list-thumbnail" role="img" aria-label="Миниатюра файла" />
+        <span>Билеты.txt</span>
+      </a>
+      <button className="photo-gallery__tile">Фото</button>
+    </>,
+  );
+  const folder = screen.getByRole('link', { name: 'Папка' });
+  const file = screen.getByRole('img', { name: 'Миниатюра файла' });
+  fireEvent.mouseOver(folder);
+  fireEvent.click(screen.getByText('Действия'));
+  expect(folder).not.toHaveAttribute('data-shed');
+  fireEvent.click(screen.getByRole('img', { name: 'Значок папки' }));
+  expect(select).toHaveBeenCalledTimes(2);
+  expect(folder).toHaveAttribute('data-shed');
+  expect(file).not.toHaveAttribute('data-shed');
+  fireEvent.click(screen.getByText('Билеты.txt'));
+  expect(file).toHaveAttribute('data-shed');
+  fireEvent(
+    folder,
+    Object.assign(new Event('animationend', { bubbles: true }), { animationName: 'snow-return' }),
+  );
+  expect(folder).not.toHaveAttribute('data-shed');
+  fireEvent.click(screen.getByText('Поездка'));
+  expect(folder).toHaveAttribute('data-shed');
+  fireEvent.click(screen.getByText('Фото'));
+  expect(screen.getByText('Фото')).toHaveAttribute('data-shed');
+});
+
+test('resets snow when reduced motion is enabled during a fall', () => {
+  const matchMedia = window.matchMedia;
+  const preference = Object.assign(new EventTarget(), { matches: false });
+  window.matchMedia = jest.fn().mockReturnValue(preference);
+  try {
+    render(
+      <>
+        <WinterScene />
+        <button className="item-grid-preview">Папка</button>
+      </>,
+    );
+    const folder = screen.getByRole('button');
+    fireEvent.click(folder);
+    expect(folder).toHaveAttribute('data-shed');
+    preference.matches = true;
+    preference.dispatchEvent(new Event('change'));
+    expect(folder).not.toHaveAttribute('data-shed');
+    fireEvent.click(folder);
+    expect(folder).not.toHaveAttribute('data-shed');
+  } finally {
+    window.matchMedia = matchMedia;
+  }
+});

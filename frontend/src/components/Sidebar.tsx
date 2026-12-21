@@ -51,7 +51,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
         </div>
       ) : (
         <>
-          <div className="mt-2 flex flex-1 flex-col space-y-1">
+          <div
+            className={cn('mt-2 flex flex-1 flex-col space-y-1', !collapsed && 'sidebar-sections')}
+          >
             {menuItems.map((item) => {
               const personal = item.path.startsWith('/directories/');
               const musicPath = musicDirectoryId ? `/directories/${musicDirectoryId}` : undefined;

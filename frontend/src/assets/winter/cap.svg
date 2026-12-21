@@ -1,4 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="14" viewBox="0 0 120 14" preserveAspectRatio="none">
-  <path fill="#bedfeb" stroke="#89bccd" stroke-width=".6" d="M1 10Q2 4 11 5Q15 0 27 3Q35 0 43 5Q53 3 62 6Q69 3 78 4Q91 -1 102 5Q116 3 119 10Q119 14 114 12Q112 10 101 10Q97 15 92 11Q75 8 52 10Q42 12 35 10Q24 9 18 11Q15 15 10 11Q7 10 4 12Q1 13 1 10"/>
-  <path fill="#fff" d="M2 9Q4 4 12 6Q15 1 27 4Q35 1 43 6Q53 4 62 7Q69 4 78 5Q91 0 102 6Q115 4 118 10Q100 8 95 10Q80 7 58 9Q40 10 29 8Q16 10 2 9"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="18" viewBox="0 0 144 18" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="powder" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".54" stop-color="#f8fcff"/>
+      <stop offset=".83" stop-color="#d8ebff"/>
+      <stop offset="1" stop-color="#a9c8ef"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#powder)" stroke="#aac7e6" stroke-width=".7" d="M1 13Q3 6 13 7Q16 3 24 4Q29 0 41 3Q51 2 58 7Q65 5 72 8Q79 5 90 6Q101 1 109 4Q120 0 129 7Q141 6 143 13C143 16 138 15 135 14Q131 13 127 14Q122 19 117 14Q106 12 96 14Q92 17 89 14Q77 12 65 14Q58 16 51 14Q38 11 25 14Q22 18 18 15Q15 12 6 15Q1 17 1 13Z"/>
+  <path d="M5 11Q9 7 15 9Q18 5 25 6Q32 1 42 5Q48 3 58 9M91 8Q101 3 109 6Q120 2 128 9Q136 8 139 11" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
 </svg>
