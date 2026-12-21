@@ -1460,7 +1460,7 @@ const DirectoryPage: React.FC = () => {
             : undefined
         }
         onDelete={perms?.delete ? handleDeleteFile : undefined}
-        onMove={handleMoveFile}
+        onMove={perms?.delete ? handleMoveFile : undefined}
         onDownload={handleDownload}
         onConvert={handleConvert}
         together={
@@ -1516,7 +1516,7 @@ const DirectoryPage: React.FC = () => {
             : undefined
         }
         onDelete={perms?.delete ? handleDeleteFile : undefined}
-        onMove={handleMoveFile}
+        onMove={perms?.delete ? handleMoveFile : undefined}
         onDownload={handleDownload}
         onConvert={handleConvert}
         together={
@@ -2066,7 +2066,7 @@ const DirectoryPage: React.FC = () => {
                             });
                         }
                       : undefined,
-                    onMove: perms?.rename ? () => handleMoveFile(photo.id, inViewer) : undefined,
+                    onMove: perms?.delete ? () => handleMoveFile(photo.id, inViewer) : undefined,
                     onDelete: perms?.delete ? () => void handleDeleteFile(photo.id) : undefined,
                   })}
                 />
