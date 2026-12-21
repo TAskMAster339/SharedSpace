@@ -1335,23 +1335,216 @@ dialog.session-sheet.session-audio {
   }
 }
 
-[data-premium] {
-  --premium-ink: #5941be;
-  --premium-ribbon: linear-gradient(110deg, #275fe5, #7752e6 52%, #b144bc);
+:root[data-premium] {
+  --brand: #792aba;
+  --brand-hover: #9c207f;
+  --brand-light: #f5ebff;
+  --brand-dark: #552086;
+  --bg-active: var(--brand-light);
+  --premium-ink: var(--brand);
+  --premium-ribbon: linear-gradient(
+    110deg var(--premium-space,),
+    #6329c4,
+    #9828b5 44%,
+    #ad156e 73%,
+    #7629bf
+  );
+  --premium-wash: linear-gradient(110deg var(--premium-space,), #8a45fa1f, #f6389a18);
+  --premium-edge: linear-gradient(110deg var(--premium-space,), #7234d1, #b633c2, #dc237c);
+  accent-color: var(--brand);
 }
-.dark [data-premium] {
-  --premium-ink: #c4b5ff;
+@supports (background: linear-gradient(in oklab, red, blue)) {
+  :root[data-premium] {
+    --premium-space: in oklab;
+  }
+}
+:root.dark[data-premium] {
+  --brand: #d3a6ff;
+  --brand-hover: #ff9acf;
+  --brand-light: #392547;
+  --brand-dark: #f7ccff;
+  --premium-wash: linear-gradient(110deg var(--premium-space,), #ac73ff2c, #fe70bc21);
+  --premium-edge: linear-gradient(110deg var(--premium-space,), #b58aff, #ec88ff, #ff74b7);
+}
+[data-premium] ::selection {
+  color: #fff;
+  background: #8825a3;
+}
+[data-premium] :is(input, textarea, [contenteditable]) {
+  caret-color: var(--brand);
+}
+[data-premium] :focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+[data-premium] :is(.video-panel, .premium-scene) :focus-visible {
+  outline-color: #f8c0ff;
+}
+[data-premium]
+  :is(.active-section, .bg-brand.text-theme-on-brand, .bg-brand.text-white, .bg-brand-gradient) {
+  color: white;
+  background-image: var(--premium-ribbon);
+  background-size: 145% 100%;
+  background-position: 45% 50%;
+}
+[data-premium]
+  :is(.active-section svg, [data-tab-idx][aria-current], [data-tab-idx][aria-expanded='true']) {
+  color: white;
+}
+[data-premium] .active-subsection,
+[data-premium] [aria-pressed='true'].bg-brand-light {
+  background-image: var(--premium-wash);
+  font-weight: 600;
+}
+[data-premium] :is(button, a).bg-brand.text-theme-on-brand:not(:disabled):hover {
+  filter: brightness(0.94);
+}
+[data-premium] :is(.active-section, .bg-brand.text-theme-on-brand):focus-visible {
+  outline-offset: -4px;
+  outline-color: white;
+}
+[data-premium] .explorer-marquee {
+  border: 0;
+  background: linear-gradient(115deg, #8945ff36, #f43ca532);
+}
+[data-premium] .explorer-selection-frame {
+  box-shadow: none;
+  background: var(--premium-wash);
+}
+[data-premium]
+  [data-explorer-selected]:not([data-explorer-drop-active])
+  :is(.item-grid-preview, .photo-gallery__tile) {
+  position: relative;
+  outline-color: transparent;
+  background-image: var(--premium-wash);
+}
+[data-premium] :is(.explorer-selection-frame, .explorer-marquee)::after,
+[data-premium]
+  [data-explorer-selected]:not([data-explorer-drop-active])
+  :is(.item-grid-preview, .photo-gallery__tile)::after {
+  content: '';
+  border-radius: inherit;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  padding: 2px;
+  background: var(--premium-edge);
+  -webkit-mask:
+    linear-gradient(white 0 0) content-box,
+    linear-gradient(white 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(white 0 0) content-box,
+    linear-gradient(white 0 0);
+  mask-composite: exclude;
+}
+[data-premium]
+  [data-explorer-selected]
+  :is(.item-grid-preview, .photo-gallery__tile):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+@supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+  [data-premium] :is(.explorer-selection-frame, .explorer-marquee)::after,
+  [data-premium]
+    [data-explorer-selected]:not([data-explorer-drop-active])
+    :is(.item-grid-preview, .photo-gallery__tile)::after {
+    background: transparent;
+    border: 2px solid var(--brand);
+  }
+}
+@media (forced-colors: active) {
+  [data-premium] :is(.explorer-selection-frame, .explorer-marquee, .active-section),
+  [data-premium]
+    [data-explorer-selected]:not([data-explorer-drop-active])
+    :is(.item-grid-preview, .photo-gallery__tile) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+@keyframes premium-sweep {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+@keyframes premium-glint {
+  0% {
+    background-position:
+      110% 50%,
+      0% 50%;
+  }
+  27% {
+    background-position:
+      -10% 50%,
+      58% 50%;
+  }
+  50% {
+    background-position:
+      -10% 50%,
+      100% 50%;
+  }
+  100% {
+    background-position:
+      -10% 50%,
+      0% 50%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .premium-avatar {
+    animation: premium-sweep 4.5s ease-in-out infinite alternate;
+  }
+  :root[data-premium]
+    :is(
+      .active-section,
+      .bg-brand.text-theme-on-brand,
+      .bg-brand.text-white,
+      .bg-brand-gradient,
+      .premium-inner .premium-button,
+      .premium-period [aria-pressed='true'],
+      #compare thead th:last-child,
+      .account-quota .bg-brand,
+      .premium-avatar > svg
+    ) {
+    background-image:
+      linear-gradient(
+        112deg,
+        transparent 39%,
+        #ffffff0a 45%,
+        #ffffff24 49%,
+        #ffffff2b 50%,
+        #ffffff12 54%,
+        transparent 61%
+      ),
+      var(--premium-ribbon);
+    background-size:
+      245% 100%,
+      155% 100%;
+    background-repeat: no-repeat;
+    animation: premium-glint 6s ease-in-out infinite;
+  }
+  [data-premium] .explorer-selection-frame::after,
+  [data-premium] [data-explorer-selected] :is(.item-grid-preview, .photo-gallery__tile)::after {
+    background-size: 155% 100%;
+    animation: premium-sweep 650ms ease-out both;
+  }
 }
 .premium-avatar {
   position: relative;
   display: inline-flex;
+  flex: none;
   border-radius: 50%;
-  background: var(--premium-ribbon);
+  background: var(--premium-edge);
+  background-size: 180% 100%;
   padding: 2px;
 }
-.premium-avatar > div {
-  border-radius: 50%;
+.premium-avatar > .rounded-theme {
+  border-radius: inherit;
   background: var(--bg-secondary);
+  color: var(--premium-ink);
 }
 .premium-avatar > svg {
   position: absolute;
@@ -1359,7 +1552,7 @@ dialog.session-sheet.session-audio {
   bottom: -2px;
   border: 1.5px solid var(--bg-secondary);
   padding: 1px;
-  background: #6540d6;
+  background: var(--premium-ribbon);
   color: white;
   border-radius: 50%;
 }

@@ -26,8 +26,9 @@ jest.mock(
 );
 
 jest.mock('../api/admin', () => ({ adminGet: jest.fn() }));
+let mockPremium = false;
 jest.mock('../hooks/useAuth', () => ({
-  useAuth: () => ({ isAuthenticated: true, user: { username: 'fixture' } }),
+  useAuth: () => ({ isAuthenticated: true, user: { username: 'fixture', premium: mockPremium } }),
 }));
 jest.mock('../hooks/useTheme', () => ({
   useTheme: () => ({ theme: 'light', mode: 'light', setChoice: jest.fn() }),
@@ -117,4 +118,17 @@ test('shows the short admin link for an administrator', async () => {
     unmount();
     useAuthStore.setState({ accessToken: null });
   }
+});
+
+test('removes Premium styling from the shell and portals as soon as the subscription ends', () => {
+  mockPremium = true;
+  const { rerender } = render(<Layout>Файлы</Layout>);
+  expect(document.documentElement).toHaveAttribute('data-premium');
+  expect(screen.getByRole('button', { name: 'Меню аккаунта Premium' })).toHaveTextContent(
+    'Premium',
+  );
+  mockPremium = false;
+  rerender(<Layout>Файлы</Layout>);
+  expect(document.documentElement).not.toHaveAttribute('data-premium');
+  expect(screen.getByRole('button', { name: 'Меню аккаунта' })).not.toHaveTextContent('Premium');
 });

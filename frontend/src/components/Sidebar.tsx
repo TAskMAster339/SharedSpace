@@ -79,7 +79,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                     className={cn(
                       'group flex min-h-10 items-center gap-3 overflow-hidden whitespace-nowrap rounded-theme px-[14px] py-2.5 text-sm font-medium transition-colors',
                       isActive
-                        ? 'bg-brand-light text-brand dark:bg-brand-light'
+                        ? 'active-section bg-brand-light text-brand dark:bg-brand-light'
                         : 'text-theme-secondary hover:bg-theme-hover',
                     )}
                   >
@@ -160,7 +160,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                                 aria-current={currentPath === path ? 'page' : undefined}
                                 className={cn(
                                   'group flex min-h-9 items-center gap-2 rounded-theme px-3 hover:bg-theme-hover',
-                                  currentPath === path ? 'text-brand' : 'text-theme-secondary',
+                                  currentPath === path
+                                    ? 'active-subsection text-brand'
+                                    : 'text-theme-secondary',
                                 )}
                               >
                                 <Icon

@@ -288,7 +288,10 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                 className="flex items-center gap-2 rounded-theme p-1 transition-colors hover:bg-theme-hover"
               >
                 <span className={user?.premium ? 'premium-avatar' : undefined}>
-                  <Avatar username={user?.username ?? ''} className="w-8 h-8 border border-theme" />
+                  <Avatar
+                    username={user?.username ?? ''}
+                    className={user?.premium ? 'size-8' : 'size-8 border border-theme'}
+                  />
                   {user?.premium && <Gem size={15} aria-hidden="true" />}
                 </span>
                 <span

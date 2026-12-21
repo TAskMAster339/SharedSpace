@@ -50,6 +50,12 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
   }, [collapsed]);
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
+  const premium = isAuthenticated && !!user?.premium;
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute('data-premium', premium);
+    return () => root.removeAttribute('data-premium');
+  }, [premium]);
   const admin = location.pathname === '/admin';
   const showSidebar = isAuthenticated && !admin && !workspace;
   const isOnLandingPage = location.pathname === '/' || location.pathname === '/subscription';
@@ -74,10 +80,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
       : location.pathname !== `/files/${audioTrack.id}`);
 
   return (
-    <div
-      data-premium={user?.premium || undefined}
-      className={cn('bg-theme-primary flex flex-col', workspace ? 'h-dvh' : 'min-h-dvh')}
-    >
+    <div className={cn('bg-theme-primary flex flex-col', workspace ? 'h-dvh' : 'min-h-dvh')}>
       {!reader && (
         <Header
           sidebar={
