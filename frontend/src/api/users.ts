@@ -9,6 +9,7 @@ export function getMe(accessToken: string): Promise<AuthUser> {
 }
 
 export interface UpdateProfilePayload {
+  theme?: string;
   username?: string;
   first_name?: string;
   second_name?: string;

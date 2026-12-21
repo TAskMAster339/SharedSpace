@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="14" viewBox="0 0 120 14" preserveAspectRatio="none">
+  <path fill="#bedfeb" stroke="#89bccd" stroke-width=".6" d="M1 10Q2 4 11 5Q15 0 27 3Q35 0 43 5Q53 3 62 6Q69 3 78 4Q91 -1 102 5Q116 3 119 10Q119 14 114 12Q112 10 101 10Q97 15 92 11Q75 8 52 10Q42 12 35 10Q24 9 18 11Q15 15 10 11Q7 10 4 12Q1 13 1 10"/>
+  <path fill="#fff" d="M2 9Q4 4 12 6Q15 1 27 4Q35 1 43 6Q53 4 62 7Q69 4 78 5Q91 0 102 6Q115 4 118 10Q100 8 95 10Q80 7 58 9Q40 10 29 8Q16 10 2 9"/>
+</svg>

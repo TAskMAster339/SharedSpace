@@ -112,6 +112,10 @@ export function NotificationStream() {
         if (closed) return;
         setStreamConnected(true);
         const [kind, id] = String(data).split(':');
+        if (kind === 'theme') {
+          void useAuthStore.getState().refreshUser();
+          return;
+        }
         if (
           kind === 'plan' ||
           kind === 'subscription' ||

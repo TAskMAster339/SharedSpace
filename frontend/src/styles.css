@@ -1494,7 +1494,7 @@ dialog.session-sheet.session-audio {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .premium-avatar {
+  [data-premium] .premium-avatar {
     animation: premium-sweep 4.5s ease-in-out infinite alternate;
   }
   :root[data-premium]
@@ -1531,6 +1531,14 @@ dialog.session-sheet.session-audio {
     background-size: 155% 100%;
     animation: premium-sweep 650ms ease-out both;
   }
+}
+:root:not([data-premium]) :is(.premium-avatar, .premium-name) {
+  --premium-edge: linear-gradient(110deg, #7234d1, #dc237c);
+  --premium-ribbon: linear-gradient(110deg, #6329c4, #ad156e);
+  --premium-ink: #792aba;
+}
+:root.dark:not([data-premium]) :is(.premium-avatar, .premium-name) {
+  --premium-ink: #d3a6ff;
 }
 .premium-avatar {
   position: relative;

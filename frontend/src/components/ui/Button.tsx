@@ -31,7 +31,16 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   return (
-    <button className={cn(baseStyles, variants[variant], sizes[size], className)} {...props}>
+    <button
+      className={cn(
+        baseStyles,
+        variants[variant],
+        sizes[size],
+        (variant === 'primary' || variant === 'secondary') && 'snow-button',
+        className,
+      )}
+      {...props}
+    >
       {children}
     </button>
   );

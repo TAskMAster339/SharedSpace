@@ -30,3 +30,25 @@ test('verification loads the root and media links using the activated session', 
     isLoading: false,
   });
 });
+
+test('ignores a stale profile after a newer account theme signal', async () => {
+  useAuthStore.setState({
+    user: { id: 'one', theme: 'classic' } as NonNullable<
+      ReturnType<typeof useAuthStore.getState>['user']
+    >,
+    accessToken: 'one-token',
+  });
+  let resolve!: (profile: { id: string; theme: string }) => void;
+  (getMe as jest.Mock)
+    .mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    )
+    .mockResolvedValueOnce({ id: 'one', theme: 'winter' });
+  const pending = useAuthStore.getState().refreshUser();
+  await useAuthStore.getState().refreshUser();
+  resolve({ id: 'one', theme: 'classic' });
+  await pending;
+  expect(useAuthStore.getState().user?.theme).toBe('winter');
+});

@@ -10,6 +10,8 @@ import React, {
 } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { DesktopAudioMiniPlayer, MobileAudioMiniPlayer } from './AudioMiniPlayer';
+import { activeTheme } from '../utils/appearance';
+import { WinterScene } from './WinterScene';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { ItemPropertiesProvider } from './ui/ItemProperties';
@@ -50,12 +52,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
   }, [collapsed]);
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
-  const premium = isAuthenticated && !!user?.premium;
+  const theme = activeTheme(isAuthenticated ? user : null);
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.toggleAttribute('data-premium', premium);
-    return () => root.removeAttribute('data-premium');
-  }, [premium]);
+    root.dataset.appearance = theme;
+    root.toggleAttribute('data-premium', theme === 'premium');
+    return () => {
+      delete root.dataset.appearance;
+      root.removeAttribute('data-premium');
+    };
+  }, [theme]);
   const admin = location.pathname === '/admin';
   const showSidebar = isAuthenticated && !admin && !workspace;
   const isOnLandingPage = location.pathname === '/' || location.pathname === '/subscription';
@@ -81,6 +87,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
 
   return (
     <div className={cn('bg-theme-primary flex flex-col', workspace ? 'h-dvh' : 'min-h-dvh')}>
+      {theme === 'winter' && !workspace && <WinterScene />}
       {!reader && (
         <Header
           sidebar={
