@@ -1484,3 +1484,12 @@ dialog.session-sheet.session-audio {
     }
   }
 }
+
+.text-file-preview {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+.dark .text-file-preview {
+  color: #fff;
+  background: #000;
+}

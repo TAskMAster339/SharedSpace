@@ -1,3 +1,4 @@
+import { TextPreview } from '../components/ui/TextPreview';
 import { VideoWatch } from '../components/VideoWatch';
 import { DirectoryContentsView } from '../components/ui/DirectoryContentsView';
 import { DirectorySortMenuItems } from '../components/ui/DirectorySort';
@@ -199,7 +200,6 @@ const SharedDirectoryPage: React.FC = () => {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
   const [savedPassword, setSavedPassword] = useState<string>('');
-  const iframeRef = useRef<HTMLIFrameElement>(null);
   const dirNamesRef = useRef<Record<string, string>>({});
   const initDoneRef = useRef(false);
   // Restore directory names from sessionStorage on mount
@@ -779,18 +779,16 @@ const SharedDirectoryPage: React.FC = () => {
           );
         case 'text':
         case 'code':
-          return (
-            <div className="bg-theme-tertiary rounded-theme overflow-hidden min-h-[400px]">
-              <iframe
-                ref={iframeRef}
-                src={previewFile.url}
-                className="w-full h-[70vh]"
-                title={previewFile.filename}
-                sandbox="allow-scripts allow-same-origin"
-                onError={() => setIframeError(true)}
-              />
-            </div>
+          return previewFile.url ? (
+            <TextPreview
+              key={previewFile.url}
+              url={previewFile.url}
+              filename={previewFile.filename}
+            />
+          ) : (
+            <p role="status">Загрузка текста…</p>
           );
+
         default:
           return null;
       }
