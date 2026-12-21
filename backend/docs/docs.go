@@ -5559,6 +5559,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "Set theme to a visible theme ID allowed by theme_access. Omitted fields keep their values.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5597,6 +5598,12 @@ const docTemplate = `{
                         "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/sharedspace_internal_apperror.Error"
+                        }
+                    },
+                    "403": {
+                        "description": "Theme unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
                         }
                     }
                 }
@@ -6479,6 +6486,15 @@ const docTemplate = `{
                 },
                 "storage_used": {
                     "type": "integer"
+                },
+                "theme": {
+                    "type": "string"
+                },
+                "theme_access": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "boolean"
+                    }
                 },
                 "username": {
                     "type": "string"
@@ -8093,6 +8109,9 @@ const docTemplate = `{
                 "second_name": {
                     "type": "string"
                 },
+                "theme": {
+                    "type": "string"
+                },
                 "username": {
                     "type": "string"
                 }
@@ -8139,6 +8158,15 @@ const docTemplate = `{
                 },
                 "storage_used": {
                     "type": "integer"
+                },
+                "theme": {
+                    "type": "string"
+                },
+                "theme_access": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "boolean"
+                    }
                 },
                 "username": {
                     "type": "string"

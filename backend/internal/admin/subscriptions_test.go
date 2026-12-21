@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"sharedspace/internal/apperror"
 	"sharedspace/internal/dirs"
 	"sharedspace/internal/files"
 	"sharedspace/internal/middleware"
@@ -127,5 +128,57 @@ func TestSubscriptionLifecycle(t *testing.T) {
 	concurrent := request(adminID, "GET", path, nil, 200)
 	if concurrent.History[0].Expires.Sub(concurrent.History[1].Expires) != 24*time.Hour {
 		t.Fatal(concurrent)
+	}
+}
+
+func TestAccountThemeAccess(t *testing.T) {
+	ctx, pool := testPool(t)
+	seedPreviousVersion(t, ctx, pool)
+	svc := users.NewService(pool, users.NewRepository())
+	profile := func(id, expected string) users.UserResponse {
+		t.Helper()
+		u, err := svc.GetMe(ctx, id)
+		if err != nil || u.Theme != expected || !u.ThemeAccess[expected] {
+			t.Fatalf("profile %s: %v %v %v", id, u.Theme, u.ThemeAccess, err)
+		}
+		return u
+	}
+	choose := func(id, theme string, allowed bool) {
+		t.Helper()
+		u, err := svc.UpdateMe(ctx, id, users.UpdateProfileRequest{Theme: &theme})
+		if allowed {
+			if err != nil || u.Theme != theme {
+				t.Fatalf("select %s: %s %v", theme, u.Theme, err)
+			}
+		} else if e, ok := apperror.From(err); !ok || e.Status() != http.StatusForbidden {
+			t.Fatalf("select %s: %v", theme, err)
+		}
+	}
+	if profile(memberID, "classic").ThemeAccess["premium"] {
+		t.Fatal("premium unlocked")
+	}
+	profile(premiumID, "premium")
+	choose(memberID, "premium", false)
+	choose(memberID, "unknown", false)
+	choose(memberID, "winter", true)
+	execSQL(t, ctx, pool, "UPDATE interface_themes SET visible=false WHERE id='winter'")
+	if _, ok := profile(memberID, "classic").ThemeAccess["winter"]; ok {
+		t.Fatal("hidden theme offered")
+	}
+	choose(memberID, "winter", false)
+	execSQL(t, ctx, pool, "UPDATE interface_themes SET visible=true WHERE id='winter'")
+	profile(memberID, "winter")
+	execSQL(t, ctx, pool, "INSERT INTO subscriptions(user_id,expires_at) VALUES($1,now()+interval '1 day')", memberID)
+	profile(memberID, "winter")
+	choose(memberID, "premium", true)
+	execSQL(t, ctx, pool, "UPDATE subscriptions SET started_at=now()-interval '2 days',expires_at=now()-interval '1 day' WHERE user_id=$1", memberID)
+	profile(memberID, "classic")
+	execSQL(t, ctx, pool, "UPDATE subscriptions SET expires_at=now()+interval '1 day' WHERE user_id=$1", memberID)
+	profile(memberID, "premium")
+	choose(premiumID, "classic", true)
+	profile(premiumID, "classic")
+	other, err := svc.GetUserByID(ctx, premiumID, memberID)
+	if err != nil || other.Theme != "" || other.ThemeAccess != nil {
+		t.Fatal("theme exposed to another account", err)
 	}
 }

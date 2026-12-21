@@ -4,7 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 )
+
+var errThemeUnavailable = errors.New("theme unavailable")
 
 type Repository struct{}
 
@@ -15,10 +18,10 @@ func NewRepository() *Repository {
 func (r *Repository) FindUserByID(ctx context.Context, db dbTX, userID string) (record, error) {
 	var user record
 	err := db.QueryRow(ctx, `
-		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at, role='premium'
-		FROM effective_users
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at, role='premium', theme, theme_access
+		FROM account_profiles
 		WHERE id = $1
-	`, userID).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt, &user.Premium)
+	`, userID).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt, &user.Premium, &user.Theme, &user.ThemeAccess)
 	if err != nil {
 		return record{}, err
 	}
@@ -54,17 +57,24 @@ func (r *Repository) FindUserByUsername(ctx context.Context, db dbTX, username s
 }
 
 func (r *Repository) UpdateUserProfile(ctx context.Context, db dbTX, userID string, input UpdateProfileInput) (record, error) {
-	_, err := db.Exec(ctx, `
+	tag, err := db.Exec(ctx, `
 		UPDATE users
 		SET
+			theme_id = coalesce($5::text, theme_id),
 			username = CASE WHEN $2::text IS NULL THEN username ELSE $2 END,
 			first_name = CASE WHEN $3::text IS NULL THEN first_name ELSE $3 END,
 			second_name = CASE WHEN $4::text IS NULL THEN second_name ELSE $4 END,
 			updated_at = now()
-		WHERE id = $1
-		`, userID, input.Username, input.FirstName, input.SecondName)
+		WHERE id = $1 AND ($5::text IS NULL OR EXISTS (
+			SELECT FROM interface_themes t JOIN effective_users u ON u.id = $1
+			WHERE t.id = $5 AND t.visible AND (NOT t.premium_only OR u.role = 'premium')
+		))
+		`, userID, input.Username, input.FirstName, input.SecondName, input.Theme)
 	if err != nil {
 		return record{}, err
+	}
+	if tag.RowsAffected() == 0 && input.Theme != nil {
+		return record{}, errThemeUnavailable
 	}
 	return r.FindUserByID(ctx, db, userID)
 }

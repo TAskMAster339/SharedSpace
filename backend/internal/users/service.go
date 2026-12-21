@@ -89,6 +89,9 @@ func (s *Service) UpdateMe(ctx context.Context, userID string, req UpdateProfile
 	}
 
 	user, err := s.repo.UpdateUserProfile(ctx, tx, userID, input)
+	if errors.Is(err, errThemeUnavailable) {
+		return UserResponse{}, apperror.Forbidden("тема недоступна для этого аккаунта")
+	}
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return UserResponse{}, apperror.NotFound("пользователь не найден")
@@ -227,18 +230,24 @@ func toUserResponse(user record) UserResponse {
 		ShareLinksQuota: user.ShareLinksQuota,
 		Activated:       user.Activated,
 		Premium:         user.Premium,
+		Theme:           user.Theme,
+		ThemeAccess:     user.ThemeAccess,
 		CreatedAt:       user.CreatedAt,
 	}
 }
 
 func normalizeUpdateProfileRequest(req UpdateProfileRequest) (UpdateProfileInput, error) {
 	input := UpdateProfileInput{
+		Theme:      normalizeOptionalText(req.Theme),
 		Username:   normalizeOptionalText(req.Username),
 		FirstName:  normalizeOptionalText(req.FirstName),
 		SecondName: normalizeOptionalText(req.SecondName),
 	}
 
-	if input.Username == nil && input.FirstName == nil && input.SecondName == nil {
+	if input.Theme != nil && (*input.Theme == "" || len(*input.Theme) > 48) {
+		return UpdateProfileInput{}, apperror.Validation("некорректная тема")
+	}
+	if input.Theme == nil && input.Username == nil && input.FirstName == nil && input.SecondName == nil {
 		return UpdateProfileInput{}, apperror.Validation("требуется хотя бы одно поле профиля")
 	}
 
@@ -352,5 +361,7 @@ func (s *Service) GetUserByID(ctx context.Context, requesterID, targetID string)
 	}
 
 	user.Premium = false
+	user.Theme = ""
+	user.ThemeAccess = nil
 	return toUserResponse(user), nil
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"sharedspace/internal/apperror"
+	"sharedspace/internal/middleware"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -277,4 +278,28 @@ func TestHandlerGetUserByID(t *testing.T) {
 
 func (m *mockService) GetStorageUsage(_ context.Context, _, _ string) (StorageUsageResponse, error) {
 	return StorageUsageResponse{}, nil
+}
+
+func TestHandlerUpdateTheme(t *testing.T) {
+	svc := &mockService{updateMeFn: func(id string, req UpdateProfileRequest) (UserResponse, error) {
+		if id != "me" || req.Theme == nil || *req.Theme != "winter" || req.Username != nil {
+			t.Fatal(id, req)
+		}
+		return UserResponse{ID: id, Theme: *req.Theme}, nil
+	}}
+	handler := NewHandler(svc, &mockAuthIdentity{userIDFn: func(string) (string, error) { return "me", nil }})
+	for _, tc := range []struct {
+		body   string
+		status int
+	}{
+		{`{"theme":"winter"}`, 200}, {`{"theme":"winter","id":"other"}`, 400}, {`{"theme":12}`, 400},
+	} {
+		r := httptest.NewRequest(http.MethodPatch, "/api/v1/users/me", bytes.NewBufferString(tc.body))
+		r.Header.Set("Authorization", "Bearer test")
+		w := httptest.NewRecorder()
+		middleware.AppError(handler.UpdateMe).ServeHTTP(w, r)
+		if w.Code != tc.status || (tc.status == 200 && !bytes.Contains(w.Body.Bytes(), []byte(`"theme":"winter"`))) {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
 }

@@ -311,3 +311,19 @@ func TestServiceSearchUsersShortQuery(t *testing.T) {
 func (m *mockRepo) FindStorageUsage(_ context.Context, _ dbTX, _, _ string) (StorageUsageResponse, error) {
 	return StorageUsageResponse{}, nil
 }
+
+func TestUpdateThemeErrors(t *testing.T) {
+	for _, tc := range []struct {
+		theme string
+		cause error
+		want  int
+	}{
+		{" ", nil, 400}, {"winter", errThemeUnavailable, 403}, {"winter", pgx.ErrTxClosed, 500},
+	} {
+		svc, tx := newTestService(&mockRepo{updateProfileErr: tc.cause})
+		_, err := svc.UpdateMe(context.Background(), "me", UpdateProfileRequest{Theme: &tc.theme})
+		if e, ok := apperror.From(err); !ok || e.Status() != tc.want || tx.commitCount != 0 {
+			t.Fatal(tc.theme, err)
+		}
+	}
+}
