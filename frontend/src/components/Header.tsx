@@ -282,12 +282,15 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
             <div className="relative" ref={profileRef}>
               <button
                 type="button"
-                aria-label="Меню аккаунта"
+                aria-label={user?.premium ? 'Меню аккаунта Premium' : 'Меню аккаунта'}
                 aria-expanded={dropdownOpen}
                 onClick={() => setDropdownOpen(!dropdownOpen)}
                 className="flex items-center gap-2 rounded-theme p-1 transition-colors hover:bg-theme-hover"
               >
-                <Avatar username={user?.username ?? ''} className="w-8 h-8 border border-theme" />
+                <span className={user?.premium ? 'premium-avatar' : undefined}>
+                  <Avatar username={user?.username ?? ''} className="w-8 h-8 border border-theme" />
+                  {user?.premium && <Gem size={15} aria-hidden="true" />}
+                </span>
                 <span
                   className={cn(
                     'hidden text-sm font-medium text-theme-primary',
@@ -295,6 +298,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                   )}
                 >
                   {firstName || user?.username} {lastNameInitial}
+                  {user?.premium && <span className="premium-name">Premium</span>}
                 </span>
                 <ChevronDown
                   size={16}

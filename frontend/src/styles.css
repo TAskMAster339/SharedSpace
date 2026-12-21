@@ -1343,3 +1343,58 @@ dialog.session-sheet.session-audio {
     transition-delay: 320ms;
   }
 }
+
+[data-premium] {
+  --premium-ink: #5941be;
+  --premium-ribbon: linear-gradient(110deg, #275fe5, #7752e6 52%, #b144bc);
+}
+.dark [data-premium] {
+  --premium-ink: #c4b5ff;
+}
+.premium-avatar {
+  position: relative;
+  display: inline-flex;
+  border-radius: 50%;
+  background: var(--premium-ribbon);
+  padding: 2px;
+}
+.premium-avatar > div {
+  border-radius: 50%;
+  background: var(--bg-secondary);
+}
+.premium-avatar > svg {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  border: 1.5px solid var(--bg-secondary);
+  padding: 1px;
+  background: #6540d6;
+  color: white;
+  border-radius: 50%;
+}
+.premium-name {
+  display: block;
+  color: var(--premium-ink);
+  font-size: 11px;
+  text-align: left;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+}
+[data-premium] .account-quota {
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--brand) 9%, var(--bg-secondary)),
+    color-mix(in srgb, var(--premium-ink) 10%, var(--bg-secondary))
+  );
+  border-color: color-mix(in srgb, var(--premium-ink) 26%, var(--border));
+}
+[data-premium] .account-quota:hover {
+  border-color: var(--premium-ink);
+}
+[data-premium] .account-quota :is(svg, .tabular-nums) {
+  color: var(--premium-ink);
+}
+[data-premium] .account-quota .bg-brand {
+  background: var(--premium-ribbon);
+}

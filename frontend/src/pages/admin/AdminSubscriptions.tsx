@@ -7,33 +7,61 @@ import { useToastStore } from '../../hooks/useToast';
 import { useAuthStore } from '../../store/authStore';
 import { displayDate, errorMessage, QueryStatus, useAdminQuery } from './shared';
 
+const fields = [
+  ['monthly_price', 'Цена за месяц, ₽', -2147483648, 2147483647],
+  ['storage_gb', 'Хранилище, ГБ', 5, 8388607],
+  ['shared_dirs_quota', 'Общие папки', 5, 2147483647],
+  ['share_links_quota', 'Ссылки', 100, 2147483647],
+] as const;
+
 export function AdminPlans() {
   const token = useAuthStore((s) => s.accessToken);
   const { data, failed, retry } = usePlanData<Plans>('/plans');
-  const [value, setValue] = useState<string>();
+  const [draft, setDraft] = useState<Partial<Record<keyof Plans, string>>>({});
   const [busy, setBusy] = useState(false);
-  const price = value ?? String(data?.monthly_price);
-  const valid =
-    /^-?\d+$/.test(price) && Number(price) >= -2147483648 && Number(price) <= 2147483647;
+  const [confirm, setConfirm] = useState(false);
   if (!data)
     return (
       <QueryStatus
-        error={failed ? new Error('Не удалось получить цену') : undefined}
+        error={failed ? new Error('Не удалось получить условия') : undefined}
         retry={retry}
       />
     );
+  const values = fields.map(([key, label, min, max]) => {
+    const raw = draft[key] ?? String(data[key]);
+    const value = Number(raw);
+    return {
+      key,
+      label,
+      raw,
+      value,
+      min,
+      max,
+      valid: /^-?\d+$/.test(raw) && value >= min && value <= max,
+      changed: value !== data[key],
+      lower: key !== 'monthly_price' && value < data[key],
+    };
+  });
+  const changes = values.filter((f) => f.changed);
+  const lowering = changes.some((f) => f.lower);
+  const valid = values.every((f) => f.valid);
   async function save() {
-    if (!token || !valid || busy) return;
+    if (!token || !valid || busy || changes.length === 0) return;
+    if (lowering && !confirm) {
+      setConfirm(true);
+      return;
+    }
     setBusy(true);
     try {
       await apiRequest('/admin/plans/premium', {
         token,
         method: 'PATCH',
-        body: JSON.stringify({ monthly_price: Number(price) }),
+        body: JSON.stringify(Object.fromEntries(changes.map((f) => [f.key, f.value]))),
       });
-      setValue(undefined);
+      setDraft({});
+      setConfirm(false);
       retry();
-      useToastStore.getState().showToast('Цена Premium обновлена');
+      useToastStore.getState().showToast('Условия Premium обновлены');
     } catch (e) {
       useToastStore.getState().showToast(errorMessage(e), 'error');
     } finally {
@@ -43,29 +71,55 @@ export function AdminPlans() {
   return (
     <Stack align="flex-start">
       <Title order={2} size="h4">
-        Подписки
+        Условия Premium
       </Title>
-      <Text>Цена Premium на главной странице и в разделе «Тарифы». Покупка пока недоступна.</Text>
-      <TextInput
-        label="Цена за месяц, ₽"
-        value={price}
-        disabled={busy}
-        onChange={(e) => setValue(e.target.value.replace('−', '-'))}
-        error={!valid && 'Введите целое число рублей'}
-      />
-      {valid && <Text>За год · {rubles(Number(price) * 12)}</Text>}
-      <Button
-        disabled={!valid || Number(price) === data.monthly_price}
-        loading={busy}
-        onClick={save}
-      >
-        Сохранить цену
-      </Button>
-      <Text>Выдать, продлить или отозвать Premium можно в карточке аккаунта.</Text>
+      <Text>
+        Изменения действуют сразу для новых и текущих подписчиков. Более высокие личные квоты
+        сохранятся.
+      </Text>
+      <div className="grid w-full max-w-2xl gap-4 sm:grid-cols-2">
+        {values.map(({ key, label, raw, min, max, valid }) => (
+          <TextInput
+            key={key}
+            label={label}
+            value={raw}
+            disabled={busy}
+            onChange={(e) => {
+              setConfirm(false);
+              setDraft({ ...draft, [key]: e.target.value.replace('−', '-') });
+            }}
+            error={!valid && 'Целое число от ' + min + ' до ' + max}
+          />
+        ))}
+      </div>
+      {values[0].valid && <Text>За год · {rubles(values[0].value * 12)}</Text>}
+      {confirm && lowering && (
+        <Text role="alert" c="orange">
+          После снижения лимитов у части пользователей могут остановиться загрузки или создание
+          новых папок и ссылок. Существующие файлы и ссылки сохранятся.
+        </Text>
+      )}
+      <Group>
+        <Button disabled={!valid || !changes.length} loading={busy} onClick={save}>
+          {confirm && lowering ? 'Подтвердить снижение' : 'Сохранить условия'}
+        </Button>
+        <Button
+          variant="default"
+          disabled={busy || !Object.keys(draft).length}
+          onClick={() => {
+            setDraft({});
+            setConfirm(false);
+          }}
+        >
+          Сбросить
+        </Button>
+      </Group>
+      <Text>
+        Управление сроком подписки доступно в карточке пользователя. Оплата пока отключена.
+      </Text>
     </Stack>
   );
 }
-
 const labels = { grant: 'Выдача', extend: 'Продление', revoke: 'Отзыв', expire: 'Истечение' };
 export function AccountSubscription({ account }: { account: Account }) {
   const path = '/users/' + account.id + '/subscription';

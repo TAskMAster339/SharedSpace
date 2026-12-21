@@ -42,10 +42,10 @@ jest.mock('../hooks/useSidebarMenu', () => ({
         icon: jest.requireActual('lucide-react').Folder,
       },
     ],
-    storageUsed: 0,
-    storageQuota: 5,
+    storageUsed: 1.625 / 1024,
+    storageQuota: 100,
     shareLinksUsed: 0,
-    shareLinksQuota: 100,
+    shareLinksQuota: 10000,
     isLoading: false,
   }),
 }));
@@ -72,8 +72,8 @@ test('collapses the sidebar, keeps its actions accessible and restores the prefe
   expect(within(sidebar).queryByText('Меню')).toBeNull();
   const links = within(sidebar).getByRole('link', { name: 'Ссылки' });
   const storage = within(sidebar).getByRole('button', { name: 'Использование хранилища' });
-  const linksQuota = within(links).getByText('из 100');
-  const storageQuota = within(storage).getByText('0.0 ГБ / 5 ГБ');
+  const linksQuota = within(links).getByText('из 10 000');
+  const storageQuota = within(storage).getByText('1.6 МБ / 100 ГБ');
   expect(linksQuota).toHaveClass('opacity-100');
   expect(storageQuota).toHaveClass('opacity-100');
   fireEvent.click(collapse);

@@ -1,6 +1,7 @@
 import { apiRequest } from './client';
 
 export interface AuthUser {
+  premium?: boolean;
   id: string;
   email: string;
   username: string;

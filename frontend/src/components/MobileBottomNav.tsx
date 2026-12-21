@@ -238,7 +238,7 @@ export const MobileBottomNav: React.FC = () => {
                 <Link
                   to="/links"
                   onClick={closeMore}
-                  className="group bg-theme-tertiary hover:bg-theme-hover rounded-theme px-4 py-2.5 shadow-theme-card border border-theme/50 transition-colors cursor-pointer block"
+                  className="account-quota group bg-theme-tertiary hover:bg-theme-hover rounded-theme px-4 py-2.5 shadow-theme-card border border-theme/50 transition-colors cursor-pointer block"
                 >
                   <QuotaIndicator
                     fullWidth
@@ -255,7 +255,7 @@ export const MobileBottomNav: React.FC = () => {
                     closeMore();
                     openStorage();
                   }}
-                  className="group w-full text-left bg-theme-tertiary hover:bg-theme-hover rounded-theme p-4 shadow-theme-card border border-theme/50 transition-colors"
+                  className="account-quota group w-full text-left bg-theme-tertiary hover:bg-theme-hover rounded-theme p-4 shadow-theme-card border border-theme/50 transition-colors"
                 >
                   <StorageIndicator used={storageUsed} total={storageQuota} />
                 </button>

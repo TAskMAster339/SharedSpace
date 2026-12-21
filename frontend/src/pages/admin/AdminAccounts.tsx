@@ -470,7 +470,7 @@ export function AdminAccounts({ onBrowse }: { onBrowse: (account: Account) => vo
                           className="mt-1 block h-1.5 w-32 accent-brand"
                           aria-label="Использование квоты"
                           value={Number(account.storage_used)}
-                          max={Number(account.storage_quota) || 1}
+                          max={Number(account.effective_quota ?? account.storage_quota) || 1}
                         />
                       </Table.Td>
                       <Table.Td>

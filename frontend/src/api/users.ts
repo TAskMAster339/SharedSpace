@@ -83,6 +83,7 @@ export function getUserById(accessToken: string, userId: string): Promise<AuthUs
 }
 
 export interface StorageUsage {
+  type_bytes?: Record<string, number>;
   used_bytes: number;
   quota_bytes: number;
   trash_bytes: number;

@@ -187,7 +187,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
               to="/links"
               aria-label="Ссылки"
               title={collapsed ? 'Ссылки' : undefined}
-              className="group flex h-11 items-center overflow-hidden rounded-theme border border-theme/50 bg-theme-tertiary px-4 transition-colors hover:bg-theme-hover"
+              className="account-quota group flex h-11 items-center overflow-hidden rounded-theme border border-theme/50 bg-theme-tertiary px-4 transition-colors hover:bg-theme-hover"
             >
               <QuotaIndicator
                 fullWidth
@@ -204,7 +204,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
               onClick={openStorage}
               aria-label="Использование хранилища"
               title={collapsed ? 'Использование хранилища' : undefined}
-              className="group relative flex h-11 w-full items-center overflow-hidden rounded-theme border border-theme/50 bg-theme-tertiary px-4 text-left transition-colors hover:bg-theme-hover"
+              className="account-quota group relative flex h-11 w-full items-center overflow-hidden rounded-theme border border-theme/50 bg-theme-tertiary px-4 text-left transition-colors hover:bg-theme-hover"
             >
               <StorageIndicator
                 used={storageUsed}

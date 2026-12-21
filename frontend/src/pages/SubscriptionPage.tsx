@@ -1,273 +1,325 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, Check, Plus, Play, Music2, FileText } from 'lucide-react';
+import React, { useLayoutEffect, useState } from 'react';
+import { ArrowRight, Plus, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Plans, Subscription, rubles, usePlanData } from '../api/subscriptions';
+import { StorageUsage } from '../api/users';
 import { useAuthStore } from '../store/authStore';
 import { useStorageUsageStore } from '../store/storageUsageStore';
 import { formatFileSize } from '../utils/format';
 import SEOHead from '../components/SEOHead';
+import { amount, media, PremiumChart } from './PremiumChart';
 import './subscription.css';
 
-function Albums() {
-  const [count, setCount] = useState(8);
+type Result<T> = ReturnType<typeof usePlanData<T>>;
+function Hero({ plans, teaser = false }: { plans: Result<Plans>; teaser?: boolean }) {
+  const { data, failed, retry } = plans;
+  const Head = teaser ? 'h2' : 'h1';
   return (
-    <div className="premium-albums">
-      <label htmlFor="album-count">
-        Альбомы по 5 ГБ <strong>{count} из 20</strong>
-      </label>
-      <input
-        id="album-count"
-        type="range"
-        min="1"
-        max="20"
-        value={count}
-        onChange={(e) => setCount(Number(e.target.value))}
-      />
-      <div className="premium-roll" aria-hidden="true">
-        {Array.from({ length: 20 }, (_, i) => (
-          <img
-            key={i}
-            className={i < count ? 'filled' : ''}
-            src={'/demo/' + ['pass', 'lake', 'forest', 'dawn'][i % 4] + '.jpg'}
-            alt=""
-          />
-        ))}
+    <section
+      className={'premium-scene' + (teaser ? ' is-teaser' : '')}
+      style={
+        {
+          '--scene-image': teaser ? 'url(/demo/pass.jpg)' : 'url(/demo/lake.jpg)',
+        } as React.CSSProperties
+      }
+      id={teaser ? 'plans' : undefined}
+    >
+      <div className="premium-frame">
+        <div className="premium-copy">
+          <Head>
+            {teaser ? 'Возьмите с собой весь архив' : 'Вся поездка.'}
+            {!teaser && (
+              <>
+                <br />
+                <em>В оригинале.</em>
+              </>
+            )}
+          </Head>
+          {data ? (
+            <>
+              <p>
+                Сохраните видео в 4K, сотни снимков и плейлист, который слушали в дороге.{' '}
+                {data.storage_gb > 5 && (
+                  <>
+                    С Premium места в{' '}
+                    <b>
+                      {amount(data.storage_gb / 5)}{' '}
+                      {['few', 'other'].includes(
+                        new Intl.PluralRules('ru-RU').select(data.storage_gb / 5),
+                      )
+                        ? 'раза'
+                        : 'раз'}
+                    </b>{' '}
+                    больше.
+                  </>
+                )}
+              </p>
+              <div className="premium-offer">
+                <strong>{amount(data.storage_gb)} ГБ</strong>
+                <span>{rubles(data.monthly_price)} в месяц</span>
+              </div>
+            </>
+          ) : failed ? (
+            <button className="underline" onClick={retry}>
+              Загрузить цену ещё раз
+            </button>
+          ) : (
+            <p role="status">Загружаем условия…</p>
+          )}
+          {teaser ? (
+            <Link className="premium-button" to="/subscription">
+              Сравнить тарифы <ArrowRight />
+            </Link>
+          ) : (
+            <a className="premium-button" href="#compare">
+              Выбрать тариф <ArrowRight />
+            </a>
+          )}
+        </div>
+        {data && <PremiumChart limit={data.storage_gb} />}
       </div>
-      <p aria-live="polite">
-        {count === 1
-          ? 'Один альбом поместится на бесплатном тарифе.'
-          : count * 5 + ' ГБ из 100 ГБ · на бесплатном поместится один альбом.'}
-      </p>
-    </div>
-  );
-}
-
-function Price({
-  plans,
-  annual = false,
-}: {
-  plans: ReturnType<typeof usePlanData<Plans>>;
-  annual?: boolean;
-}) {
-  if (plans.failed)
-    return (
-      <button className="underline" onClick={plans.retry}>
-        Загрузить цену ещё раз
-      </button>
-    );
-  return (
-    <span>
-      {plans.data
-        ? rubles(plans.data.monthly_price * (annual ? 12 : 1)) + (annual ? ' в год' : ' в месяц')
-        : 'Загружаем цену…'}
-    </span>
+    </section>
   );
 }
 
 export function PremiumTeaser() {
   const plans = usePlanData<Plans>('/plans');
+  return <Hero plans={plans} teaser />;
+}
+
+function PersonalUsage({ sub, plans, token }: { sub: Subscription; plans?: Plans; token: string }) {
+  const open = useStorageUsageStore((s) => s.open);
+  const usage = usePlanData<StorageUsage>('/users/me/storage', token);
+  const groups = [
+    ...media,
+    { key: 'other', name: 'Прочее', color: '#a7abbb' },
+    { key: 'trash', name: 'Корзина', color: '#e96879' },
+  ].map((item) => ({
+    ...item,
+    bytes:
+      item.key === 'trash'
+        ? (usage.data?.trash_bytes ?? 0)
+        : (usage.data?.type_bytes?.[item.key] ?? 0),
+  }));
+  const allocated = groups.reduce((sum, g) => sum + g.bytes, 0);
+  const over = sub.used_bytes - sub.quota_bytes;
+  const premiumBytes = plans ? plans.storage_gb * 1024 ** 3 : 0;
+  const [highlight, setHighlight] = useState('');
   return (
-    <section className="premium-teaser" id="plans">
-      <div className="lp-wrap premium-split">
-        <div>
-          <strong>SharedSpace Premium</strong>
-          <h2>Алтай — только начало</h2>
-          <p>На 100 ГБ поместится двадцать таких путешествий, если на каждое уходит по 5 ГБ.</p>
-          <p>
-            <Price plans={plans} />
+    <section className="premium-personal">
+      <div>
+        <h2>Ваши файлы</h2>
+        <p>
+          {sub.role === 'premium'
+            ? sub.expires_at
+              ? 'Premium до ' + new Date(sub.expires_at).toLocaleString('ru-RU')
+              : 'Premium бессрочно'
+            : sub.role === 'admin'
+              ? 'Администратор'
+              : sub.expires_at
+                ? 'Срок Premium истёк'
+                : 'Бесплатный тариф'}
+        </p>
+        <button onClick={open}>
+          Управление хранилищем <ChevronRight size={17} />
+        </button>
+      </div>
+      <div>
+        <strong>
+          Занято {formatFileSize(sub.used_bytes)} из {formatFileSize(sub.quota_bytes)}
+        </strong>
+        {usage.data ? (
+          <>
+            <p className="personal-caption">
+              {allocated ? 'Как распределено занятое место' : 'Файлов пока нет'}
+            </p>
+            <div className="personal-meter">
+              {groups
+                .filter((g) => g.bytes > 0)
+                .map((g) => (
+                  <button
+                    type="button"
+                    key={g.key}
+                    style={{
+                      background: g.color,
+                      width: (g.bytes / Math.max(1, allocated)) * 100 + '%',
+                    }}
+                    aria-label={g.name + ' · ' + formatFileSize(g.bytes)}
+                    onPointerEnter={() => setHighlight(g.key)}
+                    onPointerLeave={() => setHighlight('')}
+                    onFocus={() => setHighlight(g.key)}
+                    onBlur={() => setHighlight('')}
+                    onClick={() => setHighlight(g.key)}
+                  />
+                ))}
+            </div>
+            <dl>
+              {groups.map((g) => (
+                <div key={g.key} data-active={highlight === g.key}>
+                  <dt>
+                    <i style={{ background: g.color }} />
+                    {g.name}
+                  </dt>
+                  <dd>{formatFileSize(g.bytes)}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : usage.failed ? (
+          <button onClick={usage.retry}>Повторить загрузку разбивки</button>
+        ) : (
+          <p>Загружаем разбивку…</p>
+        )}
+        {over > 0 && (
+          <p role="alert">
+            Файлы сохранены. Для новых загрузок освободите {formatFileSize(over)}. Корзина тоже
+            занимает место.
           </p>
-          <Link className="premium-button" to="/subscription">
-            Сравнить тарифы <ArrowRight size={19} />
-          </Link>
-        </div>
-        <Albums />
+        )}
+        {sub.role === 'common' && premiumBytes > sub.quota_bytes && (
+          <p>
+            С Premium останется {formatFileSize(Math.max(0, premiumBytes - sub.used_bytes))}{' '}
+            свободного места.
+          </p>
+        )}
       </div>
     </section>
   );
 }
 
-function AccountUsage({ sub }: { sub: Subscription }) {
-  const open = useStorageUsageStore((s) => s.open);
-  const over = sub.used_bytes - sub.quota_bytes;
+function Comparison({
+  plan,
+  account,
+  token,
+}: {
+  plan: Plans;
+  account: Result<Subscription>;
+  token: string | null;
+}) {
+  const [annual, setAnnual] = useState(false);
+  const [choice, setChoice] = useState('');
+  const current = account.data?.role;
+  const period = annual ? 'год' : 'месяц';
+  const rows = [
+    ['Хранилище', '5 ГБ', amount(plan.storage_gb) + ' ГБ'],
+    ['Общие папки', '5', amount(plan.shared_dirs_quota)],
+    ['Ссылки', '100', amount(plan.share_links_quota)],
+  ];
   return (
-    <section className="premium-usage">
-      <strong>
-        {sub.role === 'premium'
-          ? 'Premium' +
-            (sub.expires_at
-              ? ' до ' + new Date(sub.expires_at).toLocaleString('ru-RU')
-              : ' бессрочно')
-          : sub.role === 'admin'
-            ? 'Администратор'
-            : sub.expires_at
-              ? 'Срок Premium истёк'
-              : 'Бесплатный тариф'}
-      </strong>
-      <p>
-        Занято {formatFileSize(sub.used_bytes)} из {formatFileSize(sub.quota_bytes)}.
-      </p>
-      {sub.role === 'common' && sub.quota_bytes < 100 * 1024 ** 3 && (
-        <p>
-          С Premium останется {formatFileSize(Math.max(0, 100 * 1024 ** 3 - sub.used_bytes))}{' '}
-          свободного места.
+    <section id="compare">
+      <div className="premium-heading">
+        <h2>Выберите тариф</h2>
+        <div className="premium-period">
+          {['Месяц', 'Год'].map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={annual === !!i}
+              onClick={() => {
+                setAnnual(!!i);
+                setChoice('');
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">Бесплатный</th>
+            <th scope="col">Premium</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, free, paid]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td>{free}</td>
+              <td>{paid}</td>
+            </tr>
+          ))}
+          <tr className="premium-rate">
+            <th scope="row">Цена</th>
+            <td>0 ₽</td>
+            <td>
+              {rubles(plan.monthly_price * (annual ? 12 : 1))} в {period}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="premium-actions">
+        <p role="status">
+          {choice === 'Premium'
+            ? 'Вы выбрали Premium на ' + period + '. Оплата пока недоступна. Тариф не изменился.'
+            : choice
+              ? 'Бесплатный тариф вернётся после окончания Premium. Файлы сохранятся.'
+              : 'Оплата пока недоступна. Выбор тарифа не меняет подписку.'}
         </p>
-      )}
-      {over > 0 && (
-        <p role="alert">
-          Файлы сохранены. Для новых загрузок освободите {formatFileSize(over)} или продлите
-          подписку. Корзина тоже занимает место.
-        </p>
-      )}
-      <button onClick={open} className="underline">
-        Управление хранилищем
-      </button>
+        {!token ? (
+          <Link to="/register">Начать бесплатно</Link>
+        ) : (
+          <button
+            disabled={current !== 'premium' || !account.data?.expires_at}
+            onClick={() => setChoice('Бесплатный')}
+          >
+            {current === 'common' ? 'Текущий тариф' : 'Бесплатный'}
+          </button>
+        )}
+        <button
+          className="premium-button"
+          disabled={current === 'premium' || current === 'admin' || !!(token && !account.data)}
+          aria-pressed={choice === 'Premium'}
+          onClick={() => setChoice('Premium')}
+        >
+          {current === 'premium'
+            ? 'Текущий тариф'
+            : current === 'admin'
+              ? 'Администратор'
+              : choice === 'Premium'
+                ? 'Выбрано'
+                : 'Выбрать Premium'}
+        </button>
+      </div>
     </section>
   );
 }
 
 export default function SubscriptionPage() {
+  useLayoutEffect(() => {
+    if (!window.location.hash) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
   const plans = usePlanData<Plans>('/plans');
   const token = useAuthStore((s) => s.accessToken);
   const account = usePlanData<Subscription>('/users/me/subscription', token || null);
-  const [annual, setAnnual] = useState(false);
-  const [choice, setChoice] = useState('');
-  const current = account.data?.role;
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
   return (
     <main className="premium-page">
       <SEOHead
         canonical="https://shared-space.ru/subscription"
         title="SharedSpace Premium"
-        description="100 ГБ для фото, видео и документов. Выберите тариф SharedSpace и сравните возможности."
+        description="Сравните объём хранилища и доступные лимиты SharedSpace. Посмотрите, сколько места останется для ваших фото и видео."
       />
-      <section className="premium-hero">
-        <div className="premium-inner premium-split">
-          <div>
-            <strong>SharedSpace Premium</strong>
-            <h1>В 20 раз больше места для ваших историй</h1>
-            <p>
-              Сохраните всю поездку — от первого снимка до последнего видео. Делитесь целым альбомом
-              по одной ссылке.
-            </p>
-            <b>
-              100 ГБ · <Price plans={plans} />
-            </b>
-            <a className="premium-button" href="#compare">
-              Выбрать тариф <ArrowRight size={20} />
-            </a>
-          </div>
-          <div className="premium-art" aria-hidden="true">
-            <img src="/demo/forest.jpg" alt="" />
-            <img src="/demo/lake.jpg" alt="" />
-            <div>
-              <img src="/demo/pass.jpg" alt="" />
-              <Play fill="white" />
-              <span>Алтай · 04:32</span>
-            </div>
-            <b>
-              <Music2 />
-              На рассвете
-            </b>
-            <b>
-              <FileText />
-              Маршрут.pdf
-            </b>
-          </div>
-        </div>
-      </section>
+      <Hero plans={plans} />
       <div className="premium-inner">
-        {account.data ? (
-          <AccountUsage sub={account.data} />
+        {account.data && token ? (
+          <PersonalUsage sub={account.data} plans={plans.data} token={token} />
         ) : account.failed ? (
           <button onClick={account.retry}>Повторить загрузку подписки</button>
         ) : (
           token && <p role="status">Проверяем подписку…</p>
         )}
-        <section className="premium-split premium-story">
-          <div>
-            <h2>Сколько поездок поместится?</h2>
-            <p>
-              Передвигайте ползунок и смотрите, сколько места займут ваши альбомы. Приглашайте
-              друзей в общие папки, чтобы собрать снимки со всех камер.
-            </p>
+        {plans.data ? (
+          <Comparison plan={plans.data} account={account} token={token} />
+        ) : (
+          <div id="compare">
+            {plans.failed ? (
+              <button onClick={plans.retry}>Повторить загрузку тарифов</button>
+            ) : (
+              'Загружаем тарифы…'
+            )}
           </div>
-          <Albums />
-        </section>
-        <section id="compare">
-          <h2>Выберите свой тариф</h2>
-          <div className="premium-period">
-            {['Месяц', 'Год'].map((label, i) => (
-              <button
-                key={label}
-                aria-pressed={annual === !!i}
-                onClick={() => {
-                  setAnnual(!!i);
-                  setChoice('');
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="premium-options">
-            {['Бесплатный', 'Premium'].map((label, i) => {
-              const active = current === (i ? 'premium' : 'common');
-              return (
-                <article key={label}>
-                  <h3>{label}</h3>
-                  <div>{i ? <Price plans={plans} annual={annual} /> : '0 ₽'}</div>
-                  <ul>
-                    {(i
-                      ? ['100 ГБ для файлов', '50 общих папок', '1 000 ссылок']
-                      : ['5 ГБ для файлов', '5 общих папок', '100 ссылок']
-                    ).map((item) => (
-                      <li key={item}>
-                        <Check size={18} />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                  {!token && !i ? (
-                    <Link className="premium-button" to="/register">
-                      Начать бесплатно
-                    </Link>
-                  ) : (
-                    <button
-                      className="premium-button"
-                      disabled={
-                        active ||
-                        !!(i && !plans.data) ||
-                        current === 'admin' ||
-                        !!(token && !account.data)
-                      }
-                      aria-pressed={choice === label}
-                      onClick={() => setChoice(label)}
-                    >
-                      {active
-                        ? 'Текущий тариф'
-                        : current === 'admin'
-                          ? 'Аккаунт администратора'
-                          : choice === label
-                            ? 'Выбрано'
-                            : 'Выбрать ' + label}
-                    </button>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-          <p role="status">
-            {choice === 'Premium'
-              ? 'Вы выбрали Premium на ' +
-                (annual ? 'год' : 'месяц') +
-                '. Оплата пока недоступна. Тариф не изменился.'
-              : choice
-                ? 'Бесплатный тариф вернётся после окончания Premium. Файлы сохранятся.'
-                : 'Покупка пока недоступна. Выбор тарифа не меняет подписку.'}
-          </p>
-        </section>
+        )}
         <section className="premium-faq">
           <h2>Частые вопросы</h2>
           {[

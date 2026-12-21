@@ -74,7 +74,10 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
       : location.pathname !== `/files/${audioTrack.id}`);
 
   return (
-    <div className={cn('bg-theme-primary flex flex-col', workspace ? 'h-dvh' : 'min-h-dvh')}>
+    <div
+      data-premium={user?.premium || undefined}
+      className={cn('bg-theme-primary flex flex-col', workspace ? 'h-dvh' : 'min-h-dvh')}
+    >
       {!reader && (
         <Header
           sidebar={

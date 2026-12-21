@@ -13,12 +13,33 @@ import {
 
 const actions = {
   subscription: 'Подписка',
-  price: 'Цена Premium',
+  price: 'Условия Premium',
   account_update: 'Изменение аккаунта',
   file_delete: 'Удаление файла',
 };
 
 function AuditDetails({ details }: Pick<AuditEvent, 'details'>) {
+  if ('monthly_price' in details && details.previous_plan && details.plan) {
+    return (
+      <Stack gap={2}>
+        {(
+          [
+            ['monthly_price', '₽/мес.'],
+            ['storage_gb', 'ГБ'],
+            ['shared_dirs_quota', 'общих папок'],
+            ['share_links_quota', 'ссылок'],
+          ] as const
+        ).map(
+          ([field, label]) =>
+            details.previous_plan?.[field] !== details.plan?.[field] && (
+              <Text size="sm" key={field}>
+                {details.previous_plan?.[field]} → {details.plan?.[field]} {label}
+              </Text>
+            ),
+        )}
+      </Stack>
+    );
+  }
   if ('monthly_price' in details)
     return (
       <Text>

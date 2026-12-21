@@ -1,3 +1,4 @@
+import type { Plans } from './subscriptions';
 import { apiRequest } from './client';
 
 export type AccountRole = 'common' | 'premium' | 'admin';
@@ -67,7 +68,7 @@ export interface Contents extends Page<DirectoryEntry> {
 export type AuditAction = 'account_update' | 'file_delete' | 'subscription' | 'price';
 
 type AuditDetails =
-  | { monthly_price: number; old_price: number }
+  | { monthly_price: number; old_price: number; plan?: Plans; previous_plan?: Plans }
   | { kind: 'grant' | 'extend' | 'revoke'; expires_at: string }
   | { before: AccountSettings; after: AccountSettings }
   | { name: string; reason: string; path: Contents['path']; file_owner_id: string };
