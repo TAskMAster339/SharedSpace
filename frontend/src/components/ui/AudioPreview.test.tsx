@@ -1,5 +1,6 @@
 import React from 'react';
 import '@testing-library/jest-dom';
+import { Device, releaseRemote, useRemote } from '../../store/remotePlayback';
 import * as playback from '../../store/audioPlaybackStore';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { AudioPreview } from './AudioPreview';
@@ -113,4 +114,29 @@ test.each([false, true])('keeps devices in the transport row (fullscreen %s)', (
   const controls = screen.getByRole('group', { name: 'Управление воспроизведением' });
   expect(controls).toContainElement(screen.getByLabelText('Устройства воспроизведения'));
   expect(controls).toContainElement(screen.getByLabelText('Следующий трек'));
+});
+
+test('remote volume buttons use five point steps and never change local volume', () => {
+  const session = { id: 'audio', name: 'Запись', src: '' };
+  const send = jest.fn();
+  const source = { File: 'audio', Name: 'ПК', Volume: 0.98, Device: 'pc' } as Device;
+  useRemote.setState({ source, send });
+  try {
+    render(<AudioPreview name={session.name} session={session} fullScreen />);
+    const up = screen.getByRole('button', { name: 'Увеличить громкость на 5%' });
+    const down = screen.getByRole('button', { name: 'Уменьшить громкость на 5%' });
+    fireEvent.click(up);
+    expect(send).toHaveBeenLastCalledWith('volume', { Volume: 1 });
+    expect(up).toBeDisabled();
+    act(() => useRemote.setState({ source: { ...source, Volume: 1 } }));
+    act(() => useRemote.setState({ source: { ...source, Volume: 0.03 } }));
+    fireEvent.click(down);
+    expect(send).toHaveBeenLastCalledWith('volume', { Volume: 0 });
+    expect(down).toBeDisabled();
+    act(() => releaseRemote());
+    expect(screen.queryByLabelText('Громкость устройства')).toBeNull();
+    expect(playback.useAudioPlayback.getState().volume).toBe(initialState.volume);
+  } finally {
+    act(() => releaseRemote());
+  }
 });

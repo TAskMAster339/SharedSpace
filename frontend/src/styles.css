@@ -791,7 +791,7 @@
 }
 
 @container (height < 30rem) and (width >= 32rem) {
-  .audio-full-preview {
+  main .audio-full-preview {
     display: grid;
     grid-template-columns: min(30%, 100cqh - 2rem) minmax(0, 1fr);
     grid-template-rows: auto auto;
@@ -804,12 +804,6 @@
   .audio-full-art {
     grid-row: span 2;
     max-width: 100%;
-  }
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .playback-volume {
-    display: none;
   }
 }
 
@@ -1078,9 +1072,6 @@
 
 [data-mini-video]:not(:fullscreen) [data-expanded-control] {
   display: none;
-}
-[data-mini-video]:not(:fullscreen) .video-controls {
-  flex-wrap: nowrap;
 }
 [data-explorer-drop-active='allowed'],
 [data-drop-feedback='allowed'] {
@@ -1397,4 +1388,99 @@ dialog.session-sheet.session-audio {
 }
 [data-premium] .account-quota .bg-brand {
   background: var(--premium-ribbon);
+}
+
+.remote-volume {
+  display: none;
+}
+.video-panel {
+  container: video-panel / inline-size;
+  padding: 4px 12px 8px;
+}
+.video-controls {
+  position: relative;
+  gap: clamp(0px, 1cqi, 8px);
+}
+.video-controls :is(button, select),
+.remote-volume button {
+  min-height: 40px;
+  min-width: 40px;
+  flex-shrink: 0;
+}
+.video-controls :is(button:not(.hidden), select),
+.remote-volume button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.video-controls button.video-options-trigger {
+  display: none;
+}
+.video-options,
+.video-options-content {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  margin-left: auto;
+}
+@container video-panel (width < 42rem) {
+  .video-controls {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .video-options {
+    margin-left: 0;
+  }
+  .video-controls :is(button, select) {
+    min-height: 44px;
+    min-width: clamp(32px, 16cqi, 44px);
+  }
+  .video-options[data-compact] button.video-options-trigger {
+    display: inline-flex;
+  }
+  .video-options[data-compact] .video-options-content {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    right: 0;
+    z-index: 3;
+    padding: 4px 8px;
+    gap: 6px;
+    border-radius: var(--radius);
+    background: #121214;
+    border: 1px solid #ffffff40;
+  }
+  .video-options[data-compact] .video-options-content[data-open='false'] {
+    display: none;
+  }
+}
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .playback-volume,
+  .remote-collection,
+  .video-volume {
+    display: none;
+  }
+  .remote-volume {
+    display: flex;
+    align-items: center;
+    font-size: 0.875rem;
+    gap: 4px;
+  }
+  .remote-volume > span {
+    margin-right: auto;
+    font-size: 0.8125rem;
+  }
+  .remote-volume button {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  .remote-volume button:disabled {
+    opacity: 0.42;
+  }
+  @container (height >= 30rem) or (width < 32rem) {
+    .audio-full-preview:has(.remote-volume) .audio-full-art {
+      max-width: clamp(6rem, 100cqh - 20rem, 27rem);
+    }
+  }
 }
