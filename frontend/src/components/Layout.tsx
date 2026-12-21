@@ -10,6 +10,8 @@ import React, {
 } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { DesktopAudioMiniPlayer, MobileAudioMiniPlayer } from './AudioMiniPlayer';
+import { activeTheme } from '../utils/appearance';
+import { WinterScene } from './WinterScene';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { ItemPropertiesProvider } from './ui/ItemProperties';
@@ -48,11 +50,21 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
   useEffect(() => {
     localStorage.setItem('sharedspace-sidebar-collapsed', String(collapsed));
   }, [collapsed]);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const location = useLocation();
+  const theme = activeTheme(isAuthenticated ? user : null);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.appearance = theme;
+    root.toggleAttribute('data-premium', theme === 'premium');
+    return () => {
+      delete root.dataset.appearance;
+      root.removeAttribute('data-premium');
+    };
+  }, [theme]);
   const admin = location.pathname === '/admin';
   const showSidebar = isAuthenticated && !admin && !workspace;
-  const isOnLandingPage = location.pathname === '/';
+  const isOnLandingPage = location.pathname === '/' || location.pathname === '/subscription';
   const audioTrack = useAudioPlayback((state) => state.track);
   const group = useFileSession(audioTrack?.id);
   const [embedded, setEmbedded] = useState(false);
@@ -75,6 +87,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
 
   return (
     <div className={cn('bg-theme-primary flex flex-col', workspace ? 'h-dvh' : 'min-h-dvh')}>
+      {theme === 'winter' && !workspace && <WinterScene />}
       {!reader && (
         <Header
           sidebar={
@@ -93,6 +106,18 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
         )}
 
         <div className="flex-1 flex flex-col min-h-0 min-w-0">
+          {user &&
+            user.storage_used > user.storage_quota &&
+            !workspace &&
+            !admin &&
+            location.pathname !== '/subscription' && (
+              <a
+                className="block p-3 text-center text-sm font-medium bg-theme-tertiary underline"
+                href="/subscription"
+              >
+                Превышен лимит хранилища. Освободите место или продлите Premium
+              </a>
+            )}
           <div
             data-explorer-workspace
             className={cn(
@@ -116,6 +141,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
                 </DashboardPlayerContext.Provider>
               </ReaderLayout.Provider>
             </div>
+            {theme === 'winter' && !workspace && (
+              <div aria-hidden="true" className="winter-postcard" />
+            )}
           </div>
           {showMiniPlayer && !workspace && <DesktopAudioMiniPlayer />}
           {!workspace && (

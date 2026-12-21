@@ -53,6 +53,7 @@ type transaction interface {
 type txWrapper struct{ pgx.Tx }
 
 type UpdateProfileInput struct {
+	Theme      *string
 	Username   *string
 	FirstName  *string
 	SecondName *string
@@ -64,6 +65,9 @@ type record struct {
 	FirstName       string
 	SecondName      string
 	Email           string
+	Premium         bool
+	Theme           string
+	ThemeAccess     map[string]bool
 	PasswordHash    string
 	StorageQuota    int64
 	StorageUsed     int64

@@ -150,6 +150,9 @@ func (s *Service) updateAccount(ctx context.Context, actor, target string, reque
 	if reflect.DeepEqual(before, next) {
 		return account, nil
 	}
+	if before.Role != next.Role && account.EffectiveRole != before.Role {
+		return Account{}, apperror.Conflict("перед изменением базовой роли отзовите подписку")
+	}
 	if before.Activated && before.Role == access.AccountRoleAdmin && (!next.Activated || next.Role != access.AccountRoleAdmin) {
 		var otherAdmin bool
 		err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE activated AND role = $1 AND id <> $2)`,
@@ -161,16 +164,20 @@ func (s *Service) updateAccount(ctx context.Context, actor, target string, reque
 			return Account{}, apperror.Conflict("должен остаться хотя бы один активированный администратор")
 		}
 	}
-	account, err = readAccount(tx.QueryRow(ctx, `UPDATE users SET username = $2, first_name = $3, second_name = $4,
+	_, err = tx.Exec(ctx, `UPDATE users SET username = $2, first_name = $3, second_name = $4,
 		email = $5, role = $6, activated = $7, storage_quota = $8, share_links_quota = $9, shared_dirs_quota = $10,
-		updated_at = clock_timestamp() WHERE id = $1 RETURNING `+accountColumns,
+		updated_at = clock_timestamp() WHERE id = $1`,
 		target, next.Username, next.FirstName, next.SecondName, next.Email, next.Role, next.Activated,
-		next.StorageQuota, next.ShareLinksQuota, next.SharedDirsQuota))
+		next.StorageQuota, next.ShareLinksQuota, next.SharedDirsQuota)
 	if err != nil {
 		var pgError *pgconn.PgError
 		if errors.As(err, &pgError) && pgError.Code == "23505" {
 			return Account{}, apperror.Conflict("логин или email уже занят")
 		}
+		return Account{}, accountError(err)
+	}
+	account, err = readAccount(tx.QueryRow(ctx, `SELECT `+accountColumns+` FROM users WHERE id=$1`, target))
+	if err != nil {
 		return Account{}, accountError(err)
 	}
 	if before.Email != next.Email || before.Activated != next.Activated {

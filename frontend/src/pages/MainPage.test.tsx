@@ -15,6 +15,12 @@ jest.mock(
   }),
   { virtual: true },
 );
+jest.mock('../api/subscriptions', () => ({
+  usePlanData: () => ({
+    data: { monthly_price: -299, storage_gb: 100, shared_dirs_quota: 50, share_links_quota: 10000 },
+  }),
+  rubles: () => '−299 ₽',
+}));
 jest.mock('../components/SEOHead', () => () => null);
 jest.mock('../store/audioPlaybackStore', () => ({
   pauseTrack: jest.fn(),

@@ -32,7 +32,7 @@ func (c *AccountRoleChecker) HasRole(ctx context.Context, userID string, allowed
 	}
 
 	var role string
-	err := c.db.QueryRow(ctx, "SELECT role::text FROM users WHERE id = $1", userID).Scan(&role)
+	err := c.db.QueryRow(ctx, "SELECT role::text FROM effective_users WHERE id = $1", userID).Scan(&role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

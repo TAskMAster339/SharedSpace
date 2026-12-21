@@ -1,5 +1,6 @@
 import { NotificationSettings } from '../components/NotificationSettings';
-import { Bell, ChevronLeft } from 'lucide-react';
+import { ThemeSettings } from '../components/ThemeSettings';
+import { Bell, ChevronLeft, Palette } from 'lucide-react';
 import React, { useState } from 'react';
 import {
   User,
@@ -107,6 +108,7 @@ const sections = [
   ['profile', 'Личные данные', User],
   ['security', 'Безопасность', Lock],
   ['notifications', 'Уведомления', Bell],
+  ['themes', 'Темы', Palette],
 ] as const;
 const ProfileSettingsPage: React.FC = () => {
   const { hash } = useLocation();
@@ -342,6 +344,7 @@ const ProfileSettingsPage: React.FC = () => {
           >
             <ChevronLeft size={16} />К разделам
           </a>
+          {current === 'themes' && <ThemeSettings />}
           {current === 'notifications' && <NotificationSettings />}
           {current === 'profile' && (
             <>

@@ -42,6 +42,7 @@ import SharedDirectoryPage from './pages/SharedDirectoryPage';
 import Error404Page from './pages/Error404Page';
 import './styles.css';
 
+const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage'));
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
 
 function SessionController() {
@@ -90,6 +91,14 @@ const App: React.FC = () => {
       <DeviceEngine />
       <VideoDock />
       <Routes>
+        <Route
+          path="/subscription"
+          element={
+            <Layout>
+              <SubscriptionPage />
+            </Layout>
+          }
+        />
         <Route
           path="/"
           element={

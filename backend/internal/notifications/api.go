@@ -217,6 +217,10 @@ func scan(row pgx.Row) (Item, error) {
 			x.Detail = actor + " приглашает в совместный сеанс · " + name
 		}
 
+	case "premium_week", "premium_day", "premium_expired":
+		x.Title = map[string]string{"premium_week": "До конца Premium осталось не больше недели", "premium_day": "Premium закончится в течение суток", "premium_expired": "Срок Premium истёк"}[x.Kind]
+		x.Detail = "Файлы сохранятся. Если места не хватит, новые загрузки будут недоступны."
+		x.Path = "/subscription"
 	case "login":
 		x.Detail = "Выполнен вход по паролю. Если это были не вы, смените пароль."
 		x.Path = "/settings#security"

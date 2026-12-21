@@ -1,3 +1,4 @@
+import { TextPreview } from '../components/ui/TextPreview';
 import { VideoWatch } from '../components/VideoWatch';
 import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { playTrack, useAudioPlayback } from '../store/audioPlaybackStore';
@@ -385,23 +386,10 @@ const SharedFile = ({ token, mode, setMode }: SharedFileProps) => {
 
       case 'text':
       case 'code':
-        return (
-          <div className="bg-theme-tertiary rounded-theme overflow-hidden min-h-[400px]">
-            {file.url ? (
-              <iframe
-                src={file.url}
-                className="w-full h-[70vh]"
-                title={file.filename}
-                sandbox="allow-scripts allow-same-origin"
-                onError={handleIframeError}
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-4 py-12 text-theme-muted">
-                <FileIcon type={previewType === 'code' ? 'code' : 'text'} size={48} />
-                <p>Загрузка файла...</p>
-              </div>
-            )}
-          </div>
+        return file.url ? (
+          <TextPreview key={file.url} url={file.url} filename={file.filename} />
+        ) : (
+          <p role="status">Загрузка текста…</p>
         );
 
       default:

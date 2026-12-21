@@ -321,7 +321,7 @@ func (r *Repository) AddUserStorageUsed(ctx context.Context, db dbTX, userID str
 
 func (r *Repository) GetSharedDirsStats(ctx context.Context, db dbTX, userID string) (count, quota int, err error) {
 	err = db.QueryRow(ctx, `
-		SELECT shared_dirs_count, shared_dirs_quota FROM users WHERE id = $1 FOR UPDATE
+		SELECT shared_dirs_count, shared_dirs_quota FROM effective_users WHERE id = $1 FOR UPDATE
 	`, userID).Scan(&count, &quota)
 	return
 }

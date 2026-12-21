@@ -39,7 +39,9 @@ const docTemplate = `{
                     {
                         "enum": [
                             "account_update",
-                            "file_delete"
+                            "file_delete",
+                            "subscription",
+                            "price"
                         ],
                         "type": "string",
                         "description": "Тип действия",
@@ -243,6 +245,38 @@ const docTemplate = `{
                         "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/plans/premium": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Изменить условия Premium",
+                "parameters": [
+                    {
+                        "description": "Цена в рублях и лимиты Premium",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.PlanChange"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Plans"
                         }
                     }
                 }
@@ -624,6 +658,85 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/users/{userID}/subscription": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "История подписки",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID пользователя",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Subscription"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Выдать, продлить или отозвать Premium",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID пользователя",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Период или revoke, уникальный operation_id для повторов",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.SubscriptionChange"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Subscription"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/sharedspace_internal_apperror.Response"
                         }
@@ -4174,6 +4287,22 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/plans": {
+            "get": {
+                "tags": [
+                    "subscriptions"
+                ],
+                "summary": "Получить условия Premium",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Plans"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/s/{token}": {
             "get": {
                 "produces": [
@@ -5430,6 +5559,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "Set theme to a visible theme ID allowed by theme_access. Omitted fields keep their values.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5468,6 +5598,12 @@ const docTemplate = `{
                         "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/sharedspace_internal_apperror.Error"
+                        }
+                    },
+                    "403": {
+                        "description": "Theme unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
                         }
                     }
                 }
@@ -5551,6 +5687,27 @@ const docTemplate = `{
                         "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/users/me/subscription": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "subscriptions"
+                ],
+                "summary": "Моя подписка и доступный объём",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Subscription"
                         }
                     }
                 }
@@ -5662,6 +5819,13 @@ const docTemplate = `{
                 },
                 "created_at": {
                     "type": "string"
+                },
+                "effective_quota": {
+                    "type": "string",
+                    "example": ""
+                },
+                "effective_role": {
+                    "$ref": "#/definitions/sharedspace_internal_access.AccountRole"
                 },
                 "email": {
                     "type": "string"
@@ -6006,6 +6170,40 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_admin.PlanChange": {
+            "type": "object",
+            "properties": {
+                "monthly_price": {
+                    "type": "integer"
+                },
+                "share_links_quota": {
+                    "type": "integer"
+                },
+                "shared_dirs_quota": {
+                    "type": "integer"
+                },
+                "storage_gb": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_admin.Plans": {
+            "type": "object",
+            "properties": {
+                "monthly_price": {
+                    "type": "integer"
+                },
+                "share_links_quota": {
+                    "type": "integer"
+                },
+                "shared_dirs_quota": {
+                    "type": "integer"
+                },
+                "storage_gb": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_admin.Reply": {
             "type": "object",
             "properties": {
@@ -6042,6 +6240,60 @@ const docTemplate = `{
                     "example": ""
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_admin.Subscription": {
+            "type": "object",
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "history": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_admin.SubscriptionEvent"
+                    }
+                },
+                "quota_bytes": {
+                    "type": "integer"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_admin.SubscriptionChange": {
+            "type": "object",
+            "properties": {
+                "duration_days": {
+                    "type": "integer"
+                },
+                "operation_id": {
+                    "type": "string"
+                },
+                "plan": {
+                    "type": "string"
+                },
+                "revoke": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_admin.SubscriptionEvent": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "kind": {
                     "type": "string"
                 }
             }
@@ -6211,6 +6463,9 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "premium": {
+                    "type": "boolean"
+                },
                 "second_name": {
                     "type": "string"
                 },
@@ -6231,6 +6486,15 @@ const docTemplate = `{
                 },
                 "storage_used": {
                     "type": "integer"
+                },
+                "theme": {
+                    "type": "string"
+                },
+                "theme_access": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "boolean"
+                    }
                 },
                 "username": {
                     "type": "string"
@@ -7824,6 +8088,13 @@ const docTemplate = `{
                 "trash_bytes": {
                     "type": "integer"
                 },
+                "type_bytes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
                 "used_bytes": {
                     "type": "integer"
                 }
@@ -7836,6 +8107,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "second_name": {
+                    "type": "string"
+                },
+                "theme": {
                     "type": "string"
                 },
                 "username": {
@@ -7861,6 +8135,9 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "premium": {
+                    "type": "boolean"
+                },
                 "second_name": {
                     "type": "string"
                 },
@@ -7881,6 +8158,15 @@ const docTemplate = `{
                 },
                 "storage_used": {
                     "type": "integer"
+                },
+                "theme": {
+                    "type": "string"
+                },
+                "theme_access": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "boolean"
+                    }
                 },
                 "username": {
                     "type": "string"

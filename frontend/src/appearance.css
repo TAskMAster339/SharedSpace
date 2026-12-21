@@ -1,0 +1,419 @@
+.theme-settings {
+  container-type: inline-size;
+}
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 1rem;
+}
+.theme-option {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+.theme-option:has(:checked) {
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.theme-option:has(:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+.theme-option label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+.theme-option label:has(:disabled) {
+  cursor: default;
+}
+.theme-option:hover:has(:enabled) {
+  background: var(--bg-hover);
+}
+.theme-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.theme-title input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--brand);
+}
+.theme-unlock {
+  margin: 0 0.8rem 0.75rem;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.theme-sample {
+  --sample-ink: #3579df;
+  --sample-accent: var(--sample-ink);
+  --sample-bg: #e9f1ff;
+  display: grid;
+  grid-template: 22% 1fr / 32% 1fr;
+  position: relative;
+  aspect-ratio: 1.62;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--sample-bg);
+  color: var(--sample-ink);
+}
+.dark .theme-sample {
+  --sample-bg: #1a2e47;
+  --sample-ink: #74afff;
+}
+[data-sample='premium'] {
+  --sample-ink: #9122b4;
+  --sample-bg: #f6eafa;
+  --sample-accent: linear-gradient(115deg, #702ed1, #ce2481);
+}
+.dark [data-sample='premium'] {
+  --sample-bg: #362345;
+  --sample-ink: #e3a8ff;
+}
+[data-sample='winter'] {
+  background:
+    url('./assets/winter/bullfinches.webp') right bottom / 54% auto no-repeat,
+    url('./assets/winter/flakes.svg') center / 72% auto,
+    var(--sample-bg);
+}
+.sample-bar,
+.sample-nav {
+  display: flex;
+  gap: 5%;
+  background: color-mix(in srgb, var(--sample-ink) 13%, var(--sample-bg));
+}
+.sample-bar {
+  grid-column: span 2;
+  align-items: center;
+  padding-inline: 6%;
+  gap: 3%;
+}
+.sample-bar i {
+  width: 3%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sample-bar i:last-child {
+  margin-left: auto;
+  width: 41%;
+  height: 24%;
+  border-radius: 3px;
+  opacity: 0.5;
+}
+[data-sample='winter']::before,
+:root[data-appearance='winter'] header.sticky::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 24px;
+  pointer-events: none;
+  background: url('./assets/winter/garland.svg') center top / auto 100% repeat-x;
+}
+[data-sample='winter']::before {
+  top: 0;
+  height: 16%;
+}
+[data-sample='winter'] .sample-bar i {
+  display: none;
+}
+.sample-nav {
+  flex-direction: column;
+  gap: 11%;
+  padding: 19% 10%;
+}
+.sample-nav i {
+  height: 7%;
+  background: currentColor;
+  opacity: 0.45;
+  width: 72%;
+  border-radius: 2px;
+}
+.sample-nav i:first-child {
+  width: 100%;
+  height: 20%;
+  background: var(--sample-accent);
+  opacity: 1;
+}
+.sample-files {
+  display: flex;
+  padding: 14% 10%;
+  gap: 9%;
+  align-items: flex-start;
+}
+.sample-files svg {
+  width: 27%;
+  height: auto;
+  stroke-width: 1.6;
+}
+@container (max-width:34rem) {
+  .theme-options {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .theme-option label {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.7rem;
+  }
+  .theme-sample {
+    flex: none;
+    width: 36%;
+  }
+  .theme-title {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+  }
+  .theme-unlock {
+    align-self: flex-end;
+  }
+}
+[data-appearance='winter'] :focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.winter-scene {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 60% 55%, #fff8ed80, transparent 62%),
+    linear-gradient(#edf5ff 10%, #d2e5fc 85%, #edf5ff);
+}
+.dark .winter-scene {
+  background: linear-gradient(#060a12 12%, #16273e 80%, #293c56);
+}
+[data-appearance='winter'] [data-explorer-background='spacer'] {
+  min-height: 0;
+}
+.winter-postcard {
+  pointer-events: none;
+  position: relative;
+  flex: 1 0 clamp(6rem, 10vw, 9rem);
+  max-height: min(32vw, 36vh);
+  background: linear-gradient(transparent 78%, #c1d9f596 92%, #ecf5ff);
+}
+.winter-postcard::before,
+.winter-postcard::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  background-repeat: no-repeat;
+}
+.winter-postcard::before {
+  left: 0;
+  height: 100%;
+  aspect-ratio: 3;
+  max-width: 100%;
+  background: url('./assets/winter/forest.webp') left bottom / contain no-repeat;
+  mask-image: linear-gradient(to right, black 68%, transparent);
+}
+.winter-postcard::after {
+  right: 0;
+  width: min(44%, 25rem);
+  height: 100%;
+  background-image: url('./assets/winter/bullfinches.webp');
+  background-image: image-set(
+    url('./assets/winter/bullfinches.webp') 1x,
+    url('./assets/winter/bullfinches@2x.webp') 2x
+  );
+  background-size: contain;
+  background-position: right bottom;
+}
+.dark .winter-postcard {
+  background: linear-gradient(transparent 78%, #55759d80 92%, #7999bf);
+}
+.dark .winter-postcard::before {
+  opacity: 0.72;
+}
+[data-appearance='winter'] .sidebar-sections::after {
+  content: '';
+  max-height: 8.5rem;
+  margin: auto -0.5rem 0;
+}
+[data-appearance='winter'] .sidebar-sections::after,
+.winter-scene + header .header-brand::after {
+  flex: 1 0 0;
+  pointer-events: none;
+  background: url('./assets/winter/spruce.webp') left center / contain no-repeat;
+  background-image: image-set(
+    url('./assets/winter/spruce.webp') 1x,
+    url('./assets/winter/spruce@2x.webp') 2x
+  );
+}
+.winter-flakes {
+  --drop: 342px;
+  --drift: 36px;
+  position: absolute;
+  inset: calc(-1 * var(--drop)) -48px 0;
+  background: url('./assets/winter/flakes.svg') 0 0 / var(--drop) var(--drop);
+}
+.winter-far {
+  --drop: 218px;
+  --drift: -21px;
+  opacity: 0.82;
+  background-position: 54px 137px;
+}
+.winter-near {
+  --drop: 494px;
+  --drift: -42px;
+  background-position: 86px 220px;
+  mask-image: linear-gradient(transparent, black 45%);
+}
+.dark .winter-flakes {
+  opacity: 0.44;
+}
+.dark .winter-far {
+  opacity: 0.24;
+}
+.dark .winter-near {
+  opacity: 0.57;
+}
+[data-appearance='winter']
+  :is(
+    .item-list-thumbnail,
+    .photo-gallery__tile,
+    .snow-button:where(:not(.absolute, .fixed, .sticky))
+  ) {
+  position: relative;
+}
+[data-appearance='winter'] .item-grid-preview {
+  --cap-top: -10px;
+  --cap-height: 16px;
+}
+[data-appearance='winter'] :where([data-explorer-item]:nth-child(3n + 2)) .item-grid-preview {
+  --cap-top: -8px;
+  --cap-height: 14px;
+}
+[data-appearance='winter'] .item-list-thumbnail {
+  --cap-top: -6px;
+  --cap-height: 10px;
+}
+[data-appearance='winter'] :is(.video-tile, .video-folder) .item-grid-preview,
+[data-appearance='winter'] .photo-gallery__tile {
+  --cap-top: -3px;
+  --cap-height: 11px;
+}
+[data-appearance='winter'] [data-explorer-item]:nth-child(even) {
+  --cap-direction: -1;
+}
+[data-appearance='winter']
+  :is(.snow-button, .item-grid-preview, .item-list-thumbnail, .photo-gallery__tile)::before,
+[data-appearance='winter']
+  :is(.snow-button, .item-grid-preview, .item-list-thumbnail, .photo-gallery__tile)::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  top: var(--cap-top, -7px);
+  height: var(--cap-height, 12px);
+  left: 1%;
+  width: 98%;
+  background: url('./assets/winter/cap.svg') center / 100% 100% no-repeat;
+  transform-origin: bottom;
+  transform: scaleX(var(--cap-direction, 1));
+  clip-path: polygon(0 0, 51% 0, 46% 100%, 0 100%);
+}
+[data-appearance='winter']
+  :is(.snow-button, .item-grid-preview, .item-list-thumbnail, .photo-gallery__tile)::after {
+  clip-path: polygon(50% 0, 100% 0, 100% 100%, 45% 100%);
+  --fall-x: 14px;
+  --tilt: 18deg;
+}
+.winter-motion {
+  padding: 0.6rem 1rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.winter-motion p {
+  display: none;
+}
+@media (max-width: 767px) {
+  :root[data-appearance='winter'] header.sticky::after {
+    height: 16px;
+  }
+  .winter-scene + header .header-brand {
+    flex: 1;
+  }
+  .winter-scene + header .header-brand::after {
+    content: '';
+    height: calc(var(--app-header-height) - 0.5rem);
+    margin: 0 0.375rem;
+    background-position: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-motion label {
+    display: none;
+  }
+  .winter-motion p {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-snowfall] .winter-flakes {
+    animation: drifts 10s linear infinite;
+  }
+  [data-snowfall] .winter-far {
+    animation-duration: 14s;
+    animation-delay: -7s;
+  }
+  [data-snowfall] .winter-near {
+    animation-duration: 8s;
+    animation-delay: -4s;
+  }
+  [data-snowfall] [data-shed]::before,
+  [data-snowfall] [data-shed]::after {
+    animation: snow-return 5s linear;
+  }
+}
+@keyframes drifts {
+  0% {
+    translate: 0 0;
+  }
+  50% {
+    translate: var(--drift) calc(var(--drop) / 2);
+  }
+  100% {
+    translate: 0 var(--drop);
+  }
+}
+@keyframes snow-return {
+  0% {
+    animation-timing-function: ease-in;
+  }
+  8% {
+    translate: calc(var(--cap-direction, 1) * var(--fall-x, -14px)) 2.8rem;
+    rotate: calc(var(--cap-direction, 1) * var(--tilt, -18deg));
+    opacity: 0;
+  }
+  9%,
+  58% {
+    translate: 0 0;
+    rotate: 0deg;
+    scale: 1 0;
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+}

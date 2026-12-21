@@ -121,13 +121,19 @@ func (s *Service) connect(ws *websocket.Conn) {
 	}
 }
 func (s *Service) worker(ctx context.Context) {
-	next := time.Time{}
+	var next, notices time.Time
 	for ctx.Err() == nil {
 		if time.Now().After(next) {
 			if _, err := s.db.Exec(ctx, "DELETE FROM notifications WHERE created_at<now()-interval '30 days'; DELETE FROM media_rooms WHERE expires<now(); DELETE FROM media_devices WHERE expires<now(); DELETE FROM media_commands WHERE created<now()-interval '1 day'"); err != nil {
 				log.Printf("notification cleanup: %v", err)
 			}
 			next = time.Now().Add(time.Hour)
+		}
+		if time.Now().After(notices) {
+			if _, err := s.db.Exec(ctx, subscriptionNotices); err != nil {
+				log.Printf("subscription reminders: %v", err)
+			}
+			notices = time.Now().Add(time.Minute)
 		}
 		err := s.deliver(ctx)
 		if err != nil {
@@ -169,3 +175,18 @@ func (s *Service) deliver(ctx context.Context) error {
 	_, err = s.db.Exec(ctx, "UPDATE notifications SET mail_due=NULL WHERE id=$1 AND attempts=$2", id, attempts)
 	return err
 }
+
+const subscriptionNotices = `
+WITH due AS (
+ SELECT id, CASE WHEN expires_at<=now() THEN 3 WHEN expires_at<=now()+interval '24 hours' THEN 2 ELSE 1 END AS stage
+ FROM subscriptions WHERE notice_stage<3 AND expires_at<=now()+interval '168 hours'
+ FOR UPDATE SKIP LOCKED
+), changed AS (
+ UPDATE subscriptions s SET notice_stage=due.stage FROM due
+ WHERE s.id=due.id AND s.notice_stage<due.stage RETURNING s.*
+), expired AS (
+ INSERT INTO subscription_events(subscription_id,event_type,previous_expires_at,new_expires_at)
+ SELECT id,'expire',expires_at,expires_at FROM changed WHERE notice_stage=3
+)
+SELECT notify_user(user_id, CASE notice_stage WHEN 1 THEN 'premium_week' WHEN 2 THEN 'premium_day' ELSE 'premium_expired' END,NULL,NULL)
+FROM changed`

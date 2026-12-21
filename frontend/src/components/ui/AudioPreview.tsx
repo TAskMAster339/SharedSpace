@@ -1,3 +1,4 @@
+import { RemoteVolume } from './RemoteVolume';
 import { useRemote } from '../../store/remotePlayback';
 import { useFileSession, requestPlayback } from '../../store/sessionPlayer';
 import { DeviceButton } from '../DeviceButton';
@@ -9,7 +10,6 @@ import { ChevronDown, Maximize2, Music2, Pause, Play, SkipBack, SkipForward } fr
 import {
   advanceTrack,
   seekTrack,
-  setTrackVolume,
   stopTrack,
   toggleTrack,
   useAudioPlayback,
@@ -88,7 +88,9 @@ export function AudioPreview({
   const locked = !!group && (!group.control || group.busy);
   const index = group?.queue.findIndex((f) => f.id === session?.id) ?? -1;
   const playback = useAudioPlayback();
-  const remote = useRemote((s) => s.source);
+  const remote = useRemote((s) =>
+    s.source?.File === session?.id && !session?.publicPath && !group ? s.source : undefined,
+  );
   const active =
     !!session &&
     playback.track?.id === session.id &&
@@ -226,12 +228,17 @@ export function AudioPreview({
         {group && (
           <p className="text-xs text-theme-secondary">{group.control ? 'Вместе' : 'Слушатель'}</p>
         )}
-        {collection && <p className="truncate text-sm text-theme-secondary">{collection}</p>}
+        {collection && (
+          <p className={cn('truncate text-sm text-theme-secondary', remote && 'remote-collection')}>
+            {collection}
+          </p>
+        )}
       </div>
       {localSrc ? (
         <FileAudioControls key={localSrc} name={name} src={localSrc} />
       ) : (
         <div className="audio-preview-controls w-full max-w-xl space-y-3">
+          {remote && <RemoteVolume key={remote.Device} device={remote} />}
           <div className="flex items-center gap-3 text-xs tabular-nums text-theme-secondary">
             <span>{formatPlaybackTime(position)}</span>
             <PlaybackSlider
@@ -243,22 +250,8 @@ export function AudioPreview({
               onChange={(event) => seekTrack(event.currentTarget.valueAsNumber)}
             />
             <span>{formatPlaybackTime(duration)}</span>
-            <div className={remote ? 'block' : 'hidden md:block'}>
-              <PlaybackVolume floating />
-            </div>
+            <PlaybackVolume floating />
           </div>
-          {remote && (
-            <label className="hidden items-center gap-3 text-xs text-theme-secondary [@media(hover:none)]:flex">
-              Громкость
-              <PlaybackSlider
-                aria-label="Громкость устройства"
-                max={1}
-                value={playback.muted ? 0 : playback.volume}
-                step={0.01}
-                onChange={(event) => setTrackVolume(event.currentTarget.valueAsNumber)}
-              />
-            </label>
-          )}
           <div
             role="group"
             aria-label="Управление воспроизведением"

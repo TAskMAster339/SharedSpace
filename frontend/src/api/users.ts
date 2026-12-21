@@ -9,6 +9,7 @@ export function getMe(accessToken: string): Promise<AuthUser> {
 }
 
 export interface UpdateProfilePayload {
+  theme?: string;
   username?: string;
   first_name?: string;
   second_name?: string;
@@ -83,6 +84,7 @@ export function getUserById(accessToken: string, userId: string): Promise<AuthUs
 }
 
 export interface StorageUsage {
+  type_bytes?: Record<string, number>;
   used_bytes: number;
   quota_bytes: number;
   trash_bytes: number;

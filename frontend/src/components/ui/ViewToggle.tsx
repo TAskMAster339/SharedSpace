@@ -23,6 +23,7 @@ export const ViewToggle: React.FC<ViewToggleProps> = ({
       )}
     >
       <button
+        aria-pressed={viewMode === 'grid'}
         onClick={() => onViewModeChange('grid')}
         className={cn(
           'grid place-items-center p-2 transition-colors max-md:min-h-[42px] max-md:min-w-11',
@@ -35,6 +36,7 @@ export const ViewToggle: React.FC<ViewToggleProps> = ({
         <LayoutGrid size={18} />
       </button>
       <button
+        aria-pressed={viewMode === 'list'}
         onClick={() => onViewModeChange('list')}
         className={cn(
           'grid place-items-center p-2 transition-colors max-md:min-h-[42px] max-md:min-w-11',

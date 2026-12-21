@@ -1,3 +1,4 @@
+import { AdminPlans } from './AdminSubscriptions';
 import { AdminFeedback } from './AdminFeedback';
 import React from 'react';
 import '@testing-library/jest-dom';
@@ -215,4 +216,46 @@ test('opens a new ticket, inserts placeholders and closes without sending mail',
   await screen.findByText('Вопрос о поиске');
   expect(ticket.status).toBe('closed');
   expect(request.mock.calls.some(([, o]) => o.method === 'POST')).toBe(false);
+});
+
+test('updates signed Premium price in rubles', async () => {
+  request.mockResolvedValue({
+    monthly_price: -299,
+    storage_gb: 100,
+    shared_dirs_quota: 50,
+    share_links_quota: 10000,
+  });
+  show(<AdminPlans />);
+  const input = await screen.findByLabelText('Цена за месяц, ₽');
+  userEvent.clear(input);
+  userEvent.type(input, '0');
+  userEvent.click(screen.getByRole('button', { name: 'Сохранить условия' }));
+  expect(request).toHaveBeenCalledWith(
+    '/admin/plans/premium',
+    expect.objectContaining({ method: 'PATCH', body: '{"monthly_price":0}' }),
+  );
+  await screen.findByLabelText('Цена за месяц, ₽');
+});
+
+test('requires confirmation before changing limits for existing subscribers', async () => {
+  request.mockResolvedValue({
+    monthly_price: -299,
+    storage_gb: 100,
+    shared_dirs_quota: 50,
+    share_links_quota: 10000,
+  });
+  show(<AdminPlans />);
+  const input = await screen.findByLabelText('Хранилище, ГБ');
+  userEvent.clear(input);
+  userEvent.type(input, '4');
+  expect(screen.getByRole('button', { name: 'Сохранить условия' })).toBeDisabled();
+  userEvent.type(input, '0');
+  userEvent.click(screen.getByText('Сохранить условия'));
+  expect(request.mock.calls.some(([, o]) => o.method === 'PATCH')).toBe(false);
+  userEvent.click(screen.getByText('Подтвердить снижение'));
+  expect(request).toHaveBeenCalledWith(
+    '/admin/plans/premium',
+    expect.objectContaining({ method: 'PATCH', body: '{"storage_gb":40}' }),
+  );
+  await screen.findByText('Сохранить условия');
 });

@@ -12,13 +12,15 @@ import (
 )
 
 const accountColumns = `id, username, first_name, second_name, email, role, activated, storage_quota,
-	share_links_quota, shared_dirs_quota, created_at, updated_at, storage_used, share_links_count, shared_dirs_count`
+	share_links_quota, shared_dirs_quota, created_at, updated_at, storage_used, share_links_count, shared_dirs_count,
+ (SELECT role FROM effective_users e WHERE e.id=users.id),
+ (SELECT storage_quota FROM effective_users e WHERE e.id=users.id)`
 
 func readAccount(row pgx.Row) (Account, error) {
 	var a Account
 	err := row.Scan(&a.ID, &a.Username, &a.FirstName, &a.SecondName, &a.Email, &a.Role, &a.Activated,
 		&a.StorageQuota, &a.ShareLinksQuota, &a.SharedDirsQuota, &a.CreatedAt, &a.UpdatedAt, &a.StorageUsed,
-		&a.ShareLinksCount, &a.SharedDirsCount)
+		&a.ShareLinksCount, &a.SharedDirsCount, &a.EffectiveRole, &a.EffectiveQuota)
 	return a, err
 }
 
@@ -45,7 +47,7 @@ func collectPage[T any](rows pgx.Rows, scan pgx.RowToFunc[T]) (Page[T], error) {
 func (s *Service) accounts(ctx context.Context, search string, offset int, q url.Values) (Page[Account], error) {
 	rows, err := s.db.Query(ctx, `SELECT `+accountColumns+` FROM users
 		WHERE ($1 = '' OR strpos(lower(username), lower($1)) > 0 OR strpos(lower(email), lower($1)) > 0 OR id::text = $1)
- AND ($4='' OR role::text=$4) AND ($5='' OR activated::text=$5)
+ AND ($4='' OR (SELECT role::text FROM effective_users e WHERE e.id=users.id)=$4) AND ($5='' OR activated::text=$5)
  ORDER BY CASE WHEN $6='size' THEN storage_used END DESC,CASE WHEN $6='date' THEN created_at END DESC,username,id LIMIT $2 OFFSET $3`, search, pageSize+1, offset, q.Get("role"), q.Get("active"), q.Get("sort"))
 	if err != nil {
 		return Page[Account]{}, accountError(err)
@@ -66,7 +68,7 @@ func (s *Service) overview(ctx context.Context) (Overview, error) {
 			COUNT(*) FILTER (WHERE role = 'common') AS common,
 			COUNT(*) FILTER (WHERE role = 'premium') AS premium,
 			COUNT(*) FILTER (WHERE role = 'admin') AS admin
-		FROM users
+		FROM effective_users
 	), links AS (SELECT COUNT(*) AS total FROM share_links),
 	dirs AS (SELECT COUNT(*) AS total FROM shared_directories)
 	SELECT accounts.total, used, average_used, links.total,

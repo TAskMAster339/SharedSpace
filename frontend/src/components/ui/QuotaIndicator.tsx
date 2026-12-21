@@ -44,9 +44,9 @@ export const QuotaIndicator: React.FC<QuotaIndicatorProps> = ({
           <span
             className={cn('transition-colors', atLimit ? 'text-danger' : 'group-hover:text-brand')}
           >
-            {used}
+            {used.toLocaleString('ru-RU')}
           </span>{' '}
-          из {total}
+          из {total.toLocaleString('ru-RU')}
         </span>
       </div>
     );
@@ -69,7 +69,7 @@ export const QuotaIndicator: React.FC<QuotaIndicatorProps> = ({
       />
       {label}
       <span className="tabular-nums font-semibold">
-        {used} из {total}
+        {used.toLocaleString('ru-RU')} из {total.toLocaleString('ru-RU')}
       </span>
     </span>
   );

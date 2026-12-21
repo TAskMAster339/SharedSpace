@@ -37,6 +37,7 @@ import '@mantine/core/styles/Combobox.css';
 import '@mantine/core/styles/Progress.css';
 import '@mantine/core/styles/Tabs.css';
 import {
+  Gem,
   Shield,
   Users,
   FolderOpen,
@@ -46,6 +47,7 @@ import {
   Menu,
 } from 'lucide-react';
 import './admin.css';
+import { AdminPlans } from './AdminSubscriptions';
 import { AdminFeedback } from './AdminFeedback';
 import { Account, Overview } from '../../api/admin';
 import { ApiError } from '../../api/client';
@@ -137,6 +139,7 @@ const sections = [
   ['overview', 'Сводка', LayoutDashboard],
   ['accounts', 'Пользователи', Users],
   ['files', 'Файлы', FolderOpen],
+  ['plans', 'Подписки', Gem],
   ['feedback', 'Обратная связь', MessagesSquare],
   ['audit', 'Журнал действий', History],
 ] as const;
@@ -200,6 +203,7 @@ function Workspace() {
             }}
           />
         )}
+        {tab === 'plans' && <AdminPlans />}
         {tab === 'audit' && <AdminAudit />}
         {tab === 'feedback' && <AdminFeedback refresh={summary.reload} />}
       </div>

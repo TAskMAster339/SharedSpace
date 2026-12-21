@@ -1,5 +1,6 @@
 import React from 'react';
 import { HardDrive } from 'lucide-react';
+import { formatFileSize } from '../../utils/format';
 import { cn } from '../../utils/cn';
 
 interface StorageIndicatorProps {
@@ -58,7 +59,8 @@ export const StorageIndicator: React.FC<StorageIndicatorProps> = ({
           )}
           title={`${formatBytes(used)} из ${formatBytes(total)}`}
         >
-          {used.toFixed(1)} ГБ / {formatGbValue(total)} ГБ
+          {used > 0 && used < 1 ? formatFileSize(used * 1024 ** 3) : used.toFixed(1) + ' ГБ'} /{' '}
+          {formatGbValue(total)} ГБ
         </span>
       </div>
       <div
@@ -70,7 +72,7 @@ export const StorageIndicator: React.FC<StorageIndicatorProps> = ({
       >
         <div
           className="h-full bg-brand rounded-theme transition-all duration-300"
-          style={{ width: `${percentage}%`, minWidth: '12px' }}
+          style={{ width: `${percentage}%`, minWidth: used > 0 ? '3px' : '0' }}
         />
       </div>
     </div>

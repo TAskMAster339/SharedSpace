@@ -45,6 +45,8 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) error {
 
 // UpdateMe updates profile fields of the currently authenticated user.
 // @Summary Update current user profile
+// @Description Set theme to a visible theme ID allowed by theme_access. Omitted fields keep their values.
+// @Failure 403 {object} apperror.Response "Theme unavailable"
 // @Tags users
 // @Security BearerAuth
 // @Accept json

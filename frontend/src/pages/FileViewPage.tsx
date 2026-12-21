@@ -1,3 +1,4 @@
+import { TextPreview } from '../components/ui/TextPreview';
 import { rememberOpenedFile } from '../api/dashboard';
 import { useFileSession } from '../store/sessionPlayer';
 import { ItemActionsMenu } from '../components/ui/ItemActionsMenu';
@@ -5,7 +6,7 @@ import { useVideoPlaylist } from '../hooks/useVideoPlaylist';
 import { VideoWatch } from '../components/VideoWatch';
 import { CopyToStorageButton } from '../components/ui/CopyToStorageButton';
 import { PhotoViewer } from '../components/ui/PhotoGallery';
-import React, { useEffect, useState, useCallback, useId, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useId } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -71,7 +72,6 @@ type PreviewType =
   | 'doc'
   | 'unsupported';
 
-// Расширения, которые поддерживаются для просмотра через iframe
 const SUPPORTED_EXTENSIONS_FOR_VIEW = new Set([
   'pdf',
   'txt',
@@ -174,7 +174,6 @@ const FileViewPage: React.FC = () => {
   const [previewType, setPreviewType] = useState<PreviewType>('unsupported');
   const [canPreview, setCanPreview] = useState(true);
   const [iframeError, setIframeError] = useState(false);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const phone = usePhoneViewport();
   const [standardPreviewFile, setStandardPreviewFile] = useState<string>();
@@ -571,24 +570,10 @@ const FileViewPage: React.FC = () => {
 
       case 'text':
       case 'code':
-        return (
-          <div className="bg-theme-tertiary rounded-theme overflow-hidden min-h-[400px] relative">
-            {fileUrl ? (
-              <iframe
-                ref={iframeRef}
-                src={fileUrl}
-                className="w-full h-[70vh]"
-                title={file.filename}
-                sandbox="allow-scripts allow-same-origin"
-                onError={handleIframeError}
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-4 py-12 text-theme-muted">
-                <FileIcon type={previewType === 'code' ? 'code' : 'text'} size={48} />
-                <p>Загрузка файла...</p>
-              </div>
-            )}
-          </div>
+        return fileUrl ? (
+          <TextPreview key={fileUrl} url={fileUrl} filename={file.filename} />
+        ) : (
+          <p role="status">Загрузка текста…</p>
         );
 
       case 'spreadsheet':

@@ -154,6 +154,17 @@ func TestInbox(t *testing.T) {
 		t.Fatal(list(b))
 	}
 
+	exec("INSERT INTO subscriptions(user_id,expires_at) VALUES($1,now()+interval '6 days')", a)
+	for i, kind := range []string{"premium_week", "premium_day", "premium_expired"} {
+		if i > 0 {
+			exec("UPDATE subscriptions SET expires_at=now()+$1*interval '1 hour'", 2-i)
+		}
+		exec(subscriptionNotices)
+		exec(subscriptionNotices)
+		if strings.Count(list(a), kind) != 1 {
+			t.Fatal(list(a))
+		}
+	}
 }
 
 type tokens struct{ auth.AuthService }

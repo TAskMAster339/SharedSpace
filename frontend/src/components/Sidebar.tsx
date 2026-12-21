@@ -51,7 +51,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
         </div>
       ) : (
         <>
-          <div className="mt-2 flex flex-1 flex-col space-y-1">
+          <div
+            className={cn('mt-2 flex flex-1 flex-col space-y-1', !collapsed && 'sidebar-sections')}
+          >
             {menuItems.map((item) => {
               const personal = item.path.startsWith('/directories/');
               const musicPath = musicDirectoryId ? `/directories/${musicDirectoryId}` : undefined;
@@ -79,7 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                     className={cn(
                       'group flex min-h-10 items-center gap-3 overflow-hidden whitespace-nowrap rounded-theme px-[14px] py-2.5 text-sm font-medium transition-colors',
                       isActive
-                        ? 'bg-brand-light text-brand dark:bg-brand-light'
+                        ? 'active-section bg-brand-light text-brand dark:bg-brand-light'
                         : 'text-theme-secondary hover:bg-theme-hover',
                     )}
                   >
@@ -160,7 +162,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
                                 aria-current={currentPath === path ? 'page' : undefined}
                                 className={cn(
                                   'group flex min-h-9 items-center gap-2 rounded-theme px-3 hover:bg-theme-hover',
-                                  currentPath === path ? 'text-brand' : 'text-theme-secondary',
+                                  currentPath === path
+                                    ? 'active-subsection text-brand'
+                                    : 'text-theme-secondary',
                                 )}
                               >
                                 <Icon
@@ -187,7 +191,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
               to="/links"
               aria-label="Ссылки"
               title={collapsed ? 'Ссылки' : undefined}
-              className="group flex h-11 items-center overflow-hidden rounded-theme border border-theme/50 bg-theme-tertiary px-4 transition-colors hover:bg-theme-hover"
+              className="account-quota group flex h-11 items-center overflow-hidden rounded-theme border border-theme/50 bg-theme-tertiary px-4 transition-colors hover:bg-theme-hover"
             >
               <QuotaIndicator
                 fullWidth
@@ -204,7 +208,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, collapsed }) => {
               onClick={openStorage}
               aria-label="Использование хранилища"
               title={collapsed ? 'Использование хранилища' : undefined}
-              className="group relative flex h-11 w-full items-center overflow-hidden rounded-theme border border-theme/50 bg-theme-tertiary px-4 text-left transition-colors hover:bg-theme-hover"
+              className="account-quota group relative flex h-11 w-full items-center overflow-hidden rounded-theme border border-theme/50 bg-theme-tertiary px-4 text-left transition-colors hover:bg-theme-hover"
             >
               <StorageIndicator
                 used={storageUsed}

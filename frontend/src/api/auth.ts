@@ -1,6 +1,9 @@
 import { apiRequest } from './client';
 
 export interface AuthUser {
+  premium?: boolean;
+  theme?: string;
+  theme_access?: Record<string, boolean>;
   id: string;
   email: string;
   username: string;

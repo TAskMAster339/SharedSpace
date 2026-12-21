@@ -34,10 +34,6 @@ export const MobileBottomNav: React.FC = () => {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
   const moreBtnRef = useRef<HTMLButtonElement>(null);
-  const navRef = useRef<HTMLDivElement>(null);
-  const indicatorRef = useRef<HTMLDivElement>(null);
-  const indicatorReady = useRef(false);
-
   const moreItems = menuItems.filter((m) => ['Общие директории', 'Мои ссылки'].includes(m.label));
 
   const isOnMorePage = moreItems.some((item) =>
@@ -110,31 +106,6 @@ export const MobileBottomNav: React.FC = () => {
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [moreOpen, closeMore]);
 
-  useLayoutEffect(() => {
-    if (activeTabIdx === -1 || !indicatorRef.current || !navRef.current) return;
-    const tabEl = navRef.current.querySelector(
-      `[data-tab-idx="${activeTabIdx}"]`,
-    ) as HTMLElement | null;
-    if (!tabEl) return;
-    const left = tabEl.offsetLeft;
-    const width = tabEl.offsetWidth;
-    if (!indicatorReady.current) {
-      indicatorRef.current.style.transition = 'none';
-      indicatorRef.current.style.left = `${left}px`;
-      indicatorRef.current.style.width = `${width}px`;
-      indicatorRef.current.style.opacity = '1';
-      indicatorReady.current = true;
-      requestAnimationFrame(() => {
-        if (indicatorRef.current) {
-          indicatorRef.current.style.transition = '';
-        }
-      });
-    } else {
-      indicatorRef.current.style.left = `${left}px`;
-      indicatorRef.current.style.width = `${width}px`;
-    }
-  }, [activeTabIdx]);
-
   const moreBtnActiveColor = useMemo(() => {
     if (!activeMoreItem) return 'text-brand';
     if (activeMoreItem.label === 'Мои ссылки') return 'text-green-500';
@@ -146,15 +117,19 @@ export const MobileBottomNav: React.FC = () => {
   return (
     <>
       <nav
-        ref={navRef}
+        aria-label="Нижнее меню"
         data-explorer-obstacle
-        className="fixed bottom-4 left-4 right-4 z-40 bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme md:hidden"
+        className="fixed bottom-4 left-4 right-4 max-[390px]:inset-x-2 z-40 bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme md:hidden"
       >
-        <div className="relative flex items-center px-1 py-1">
-          <div
-            ref={indicatorRef}
-            className="absolute inset-y-1 rounded-theme bg-theme-hover transition-all duration-300 ease-out pointer-events-none z-0 opacity-0"
-          />
+        <div className="relative grid grid-cols-5 items-center p-1">
+          {activeTabIdx >= 0 && (
+            <div className="pointer-events-none absolute inset-1" aria-hidden="true">
+              <div
+                className="active-section h-full w-1/5 rounded-theme bg-theme-hover motion-safe:transition-transform motion-safe:duration-300"
+                style={{ transform: `translateX(${activeTabIdx * 100}%)` }}
+              />
+            </div>
+          )}
 
           {MAIN_TABS.map((tab, i) => {
             const active = isTabActive(tab.key);
@@ -162,16 +137,17 @@ export const MobileBottomNav: React.FC = () => {
               <Link
                 key={tab.key}
                 to={findPath(tab.key)}
+                aria-current={active ? 'page' : undefined}
                 data-tab-idx={i}
                 className={cn(
-                  'relative z-10 flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-theme transition-all duration-200 min-w-0',
+                  'relative z-10 flex-1 flex flex-col items-center gap-0.5 px-0.5 py-1.5 rounded-theme transition-all duration-200 min-w-0',
                   active
                     ? TAB_ACTIVE_COLORS[tab.key] || 'text-brand'
                     : 'text-theme-muted hover:text-theme-secondary',
                 )}
               >
                 <tab.icon size={22} />
-                <span className="text-[10px] font-medium leading-tight truncate w-full text-center">
+                <span className="text-[10px] max-[350px]:text-[9px] font-medium leading-tight truncate w-full text-center">
                   {tab.label}
                 </span>
               </Link>
@@ -180,9 +156,11 @@ export const MobileBottomNav: React.FC = () => {
           <button
             ref={moreBtnRef}
             data-tab-idx={4}
+            aria-expanded={moreOpen}
+            aria-current={isOnMorePage ? 'page' : undefined}
             onClick={() => setMoreOpen((o) => !o)}
             className={cn(
-              'relative z-10 flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-theme transition-all duration-200',
+              'relative z-10 flex-1 flex flex-col items-center gap-0.5 px-0.5 py-1.5 rounded-theme transition-all duration-200',
               isMoreActive ? moreBtnActiveColor : 'text-theme-muted hover:text-theme-secondary',
             )}
           >
@@ -217,10 +195,11 @@ export const MobileBottomNav: React.FC = () => {
                       key={item.path}
                       to={item.path}
                       onClick={closeMore}
+                      aria-current={isActive ? 'page' : undefined}
                       className={cn(
                         'flex items-center gap-3 px-3 py-2.5 rounded-theme text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-brand-light text-brand dark:bg-brand-light'
+                          ? 'active-section bg-brand-light text-brand dark:bg-brand-light'
                           : 'text-theme-secondary hover:bg-theme-hover',
                       )}
                     >
@@ -238,7 +217,7 @@ export const MobileBottomNav: React.FC = () => {
                 <Link
                   to="/links"
                   onClick={closeMore}
-                  className="group bg-theme-tertiary hover:bg-theme-hover rounded-theme px-4 py-2.5 shadow-theme-card border border-theme/50 transition-colors cursor-pointer block"
+                  className="account-quota group bg-theme-tertiary hover:bg-theme-hover rounded-theme px-4 py-2.5 shadow-theme-card border border-theme/50 transition-colors cursor-pointer block"
                 >
                   <QuotaIndicator
                     fullWidth
@@ -255,7 +234,7 @@ export const MobileBottomNav: React.FC = () => {
                     closeMore();
                     openStorage();
                   }}
-                  className="group w-full text-left bg-theme-tertiary hover:bg-theme-hover rounded-theme p-4 shadow-theme-card border border-theme/50 transition-colors"
+                  className="account-quota group w-full text-left bg-theme-tertiary hover:bg-theme-hover rounded-theme p-4 shadow-theme-card border border-theme/50 transition-colors"
                 >
                   <StorageIndicator used={storageUsed} total={storageQuota} />
                 </button>

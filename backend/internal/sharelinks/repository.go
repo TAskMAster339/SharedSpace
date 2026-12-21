@@ -126,7 +126,7 @@ func (r *Repository) Delete(ctx context.Context, db dbTX, id string) error {
 
 func (r *Repository) GetShareLinksStats(ctx context.Context, db dbTX, userID string) (count, quota int, err error) {
 	err = db.QueryRow(ctx, `
-		SELECT share_links_count, share_links_quota FROM users WHERE id = $1 FOR UPDATE
+		SELECT share_links_count, share_links_quota FROM effective_users WHERE id = $1 FOR UPDATE
 	`, userID).Scan(&count, &quota)
 	return
 }

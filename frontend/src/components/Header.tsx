@@ -2,6 +2,7 @@ import { DeviceButton } from './DeviceButton';
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
+  Gem,
   Settings,
   ShieldCheck,
   LogOut,
@@ -181,7 +182,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
     >
       <div
         className={cn(
-          'flex min-w-0 items-center gap-2',
+          'header-brand flex min-w-0 items-center gap-2',
           workspace || sidebar ? 'lg:gap-4' : 'sm:gap-8',
         )}
       >
@@ -226,6 +227,12 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
               className="text-sm font-medium text-theme-secondary hover:text-theme-primary transition-colors"
             >
               Как начать
+            </Link>
+            <Link
+              to="/subscription"
+              className="text-sm font-medium text-theme-secondary hover:text-theme-primary"
+            >
+              Тарифы
             </Link>
             <Link
               to="/#faq"
@@ -275,12 +282,18 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
             <div className="relative" ref={profileRef}>
               <button
                 type="button"
-                aria-label="Меню аккаунта"
+                aria-label={user?.premium ? 'Меню аккаунта Premium' : 'Меню аккаунта'}
                 aria-expanded={dropdownOpen}
                 onClick={() => setDropdownOpen(!dropdownOpen)}
                 className="flex items-center gap-2 rounded-theme p-1 transition-colors hover:bg-theme-hover"
               >
-                <Avatar username={user?.username ?? ''} className="w-8 h-8 border border-theme" />
+                <span className={user?.premium ? 'premium-avatar' : undefined}>
+                  <Avatar
+                    username={user?.username ?? ''}
+                    className={user?.premium ? 'size-8' : 'size-8 border border-theme'}
+                  />
+                  {user?.premium && <Gem size={15} aria-hidden="true" />}
+                </span>
                 <span
                   className={cn(
                     'hidden text-sm font-medium text-theme-primary',
@@ -288,6 +301,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                   )}
                 >
                   {firstName || user?.username} {lastNameInitial}
+                  {user?.premium && <span className="premium-name">Premium</span>}
                 </span>
                 <ChevronDown
                   size={16}
@@ -311,6 +325,17 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
                     }}
                   >
                     <Settings size={16} className="text-theme-muted" /> Настройки
+                  </Link>
+                  <Link
+                    to="/subscription"
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-theme-secondary hover:bg-theme-hover"
+                    onClick={(event) => {
+                      setDropdownOpen(false);
+                      navigateFromHeader(event, '/subscription');
+                    }}
+                  >
+                    <Gem size={16} />
+                    Тарифы
                   </Link>
                   <DeviceButton menu={() => setDropdownOpen(false)} />
                   {accessToken && adminToken === accessToken && (

@@ -52,6 +52,7 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 
 	r.Route("/api/v1", func(r chi.Router) {
 		if adminHandler != nil {
+			r.Get("/plans", middleware.AppError(adminHandler.Plans))
 			submit := middleware.AppError(adminHandler.SubmitFeedback)
 			authenticated := middleware.JWTAuth(authService)(submit)
 			r.With(middleware.RateLimit(middleware.NewRateLimiter(6, time.Minute))).Post("/feedback", func(w http.ResponseWriter, r *http.Request) {
@@ -115,6 +116,7 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 			r.Use(middleware.JWTAuth(authService))
 
 			if adminHandler != nil {
+				r.Get("/users/me/subscription", middleware.AppError(adminHandler.MySubscription))
 				r.Route("/admin", adminHandler.Mount)
 			}
 
@@ -144,6 +146,12 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 			// and rejects non-activated users with 403 account_not_activated.
 			r.Group(func(r chi.Router) {
 				r.Use(middleware.RequireActivated)
+				requireSpace := func(next http.Handler) http.Handler {
+					if adminHandler == nil {
+						return next
+					}
+					return adminHandler.RequireSpace(next)
+				}
 				if len(searchHandlers) > 0 && searchHandlers[0] != nil {
 					r.Get("/search", middleware.AppError(searchHandlers[0].Search))
 				}
@@ -160,10 +168,10 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 						r.Get("/{id}", middleware.AppError(filesHandler.GetMetadata))
 						r.Get("/{id}/content", middleware.AppError(filesHandler.GetContent))
 						r.Get("/{id}/preview", middleware.AppError(filesHandler.GetPreview))
-						r.Patch("/{id}", middleware.AppError(filesHandler.Update))
+						r.With(requireSpace).Patch("/{id}", middleware.AppError(filesHandler.Update))
 						r.Post("/{id}/rename", middleware.AppError(filesHandler.Rename))
 						r.Delete("/{id}", middleware.AppError(filesHandler.SoftDelete))
-						r.Post("/{id}/restore", middleware.AppError(filesHandler.Restore))
+						r.With(requireSpace).Post("/{id}/restore", middleware.AppError(filesHandler.Restore))
 						r.Delete("/{id}/permanent", middleware.AppError(filesHandler.PermanentDelete))
 
 						if shareLinksHandler != nil {
@@ -175,7 +183,7 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 							r.Post("/{id}/preview-session", middleware.AppError(documentHandler.Preview))
 							r.Get("/{id}/versions", middleware.AppError(documentHandler.History))
 							r.Get("/{id}/versions/{number}/content", middleware.AppError(documentHandler.Download))
-							r.Post("/{id}/versions/{number}/restore", middleware.AppError(documentHandler.Restore))
+							r.With(requireSpace).Post("/{id}/versions/{number}/restore", middleware.AppError(documentHandler.Restore))
 						}
 						r.Post("/{id}/convert", middleware.AppError(filesHandler.Convert))
 						r.Get("/{id}/conversions", middleware.AppError(filesHandler.ListConversions))
@@ -190,11 +198,11 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 						r.Put("/{id}/cover", middleware.AppError(dirsHandler.SetCover))
 						r.Delete("/{id}/cover", middleware.AppError(dirsHandler.RemoveCover))
 						r.Get("/{id}", middleware.AppError(dirsHandler.GetByID))
-						r.Post("/", middleware.AppError(dirsHandler.Create))
-						r.Patch("/{id}", middleware.AppError(dirsHandler.Update))
+						r.With(requireSpace).Post("/", middleware.AppError(dirsHandler.Create))
+						r.With(requireSpace).Patch("/{id}", middleware.AppError(dirsHandler.Update))
 						r.Post("/{id}/rename", middleware.AppError(dirsHandler.Rename))
 						r.Delete("/{id}", middleware.AppError(dirsHandler.SoftDelete))
-						r.Post("/{id}/restore", middleware.AppError(dirsHandler.Restore))
+						r.With(requireSpace).Post("/{id}/restore", middleware.AppError(dirsHandler.Restore))
 						r.Delete("/{id}/permanent", middleware.AppError(dirsHandler.PermanentDelete))
 
 						if shareLinksHandler != nil {
@@ -207,9 +215,9 @@ func NewRouter(authHandler *auth.Handler, authService auth.AuthService, usersHan
 				if sharingHandler != nil {
 					r.Get("/shared/with-me", middleware.AppError(sharingHandler.GetSharedWithMe))
 					r.Get("/shared/with-me/stats", middleware.AppError(sharingHandler.GetSharedWithMeStats))
-					r.Post("/shared-directories/{id}/music", middleware.AppError(sharingHandler.CreateMusicDirectory))
-					r.Post("/shared-directories/{id}/photos", middleware.AppError(sharingHandler.CreatePhotoDirectory))
-					r.Post("/shared-directories/{id}/video", middleware.AppError(sharingHandler.CreateVideoDirectory))
+					r.With(requireSpace).Post("/shared-directories/{id}/music", middleware.AppError(sharingHandler.CreateMusicDirectory))
+					r.With(requireSpace).Post("/shared-directories/{id}/photos", middleware.AppError(sharingHandler.CreatePhotoDirectory))
+					r.With(requireSpace).Post("/shared-directories/{id}/video", middleware.AppError(sharingHandler.CreateVideoDirectory))
 					r.Get("/shared-directories/{id}/members", middleware.AppError(sharingHandler.GetMembers))
 					r.Patch("/shared-directories/{id}/members/{userId}", middleware.AppError(sharingHandler.ChangeMemberRole))
 					r.Delete("/shared-directories/{id}/members/{userId}", middleware.AppError(sharingHandler.RemoveMember))

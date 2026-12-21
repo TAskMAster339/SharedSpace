@@ -112,6 +112,20 @@ export function NotificationStream() {
         if (closed) return;
         setStreamConnected(true);
         const [kind, id] = String(data).split(':');
+        if (kind === 'theme') {
+          void useAuthStore.getState().refreshUser();
+          return;
+        }
+        if (
+          kind === 'plan' ||
+          kind === 'subscription' ||
+          kind === 'premium_expired' ||
+          kind === 'sync'
+        ) {
+          void useAuthStore.getState().refreshUser();
+          window.dispatchEvent(new Event('subscription-change'));
+        }
+        if (kind === 'plan') return;
         if (kind === 'ping') {
           delay = 1000;
           return;

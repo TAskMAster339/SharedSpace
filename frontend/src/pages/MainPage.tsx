@@ -27,6 +27,7 @@ import SEOHead from '../components/SEOHead';
 import { useToastStore } from '../hooks/useToast';
 import { pauseTrack, toggleTrack, useAudioPlayback } from '../store/audioPlaybackStore';
 import { ConversionDemo, CollaborationDemo } from './LandingDemos';
+import { PremiumTeaser } from './SubscriptionPage';
 import './landing.css';
 
 const photos = [
@@ -471,6 +472,7 @@ export default function MainPage() {
           ))}
         </div>
       </section>
+      <PremiumTeaser />
       <section className="lp-wrap lp-block lp-reveal" id="faq">
         <h2>Частые вопросы</h2>
         {questions.map(([q, a]) => (

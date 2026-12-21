@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -80,9 +82,9 @@ func TestAccountRoleCheckerPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	migration := func(direction string) {
+	migration := func(name, direction string) {
 		t.Helper()
-		sql, err := os.ReadFile("../database/migrations/016_account_roles." + direction + ".sql")
+		sql, err := os.ReadFile("../database/migrations/" + name + "." + direction + ".sql")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,11 +93,24 @@ func TestAccountRoleCheckerPostgres(t *testing.T) {
 
 	const oldID = "00000000-0000-4000-8000-000000000001"
 	const newID = "00000000-0000-4000-8000-000000000002"
-	exec("CREATE TEMP TABLE users (id uuid PRIMARY KEY, username text)")
-	exec("SET LOCAL search_path TO pg_temp")
-	exec("INSERT INTO users VALUES ('" + oldID + "', 'old')")
-	migration("up")
-	exec("INSERT INTO users (id, username) VALUES ('" + newID + "', 'new')")
+	schema := "role_check_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+
+	exec("CREATE SCHEMA " + schema)
+	exec("SET LOCAL search_path TO " + schema + ",public")
+	for _, name := range []string{"001_initial", "003_shared_dirs_limit", "006_share_links_limit", "008_users_activated"} {
+		migration(name, "up")
+	}
+	exec("INSERT INTO users(id,username,email,password_hash,storage_quota,storage_used) VALUES ('" + oldID + "','old','old@test','x',100,0)")
+	migration("016_account_roles", "up")
+	exec("INSERT INTO users(id,username,email,password_hash,storage_quota,storage_used) VALUES ('" + newID + "','new','new@test','x',100,0)")
+	migration("018_admin_audit", "up")
+	migration("029_subscriptions", "up")
+	exec("UPDATE subscription_plans SET monthly_price=555")
+	migration("030_premium_limits", "up")
+	var price int
+	if err := tx.QueryRow(ctx, "SELECT monthly_price FROM subscription_plans").Scan(&price); err != nil || price != 555 {
+		t.Fatal(price, err)
+	}
 
 	checker := NewAccountRoleChecker(tx)
 	check := func(userID string, want bool, allowed ...AccountRole) {
@@ -106,6 +121,10 @@ func TestAccountRoleCheckerPostgres(t *testing.T) {
 		}
 	}
 	check(oldID, true, AccountRoleCommon)
+	check(newID, true, AccountRoleCommon)
+	exec("INSERT INTO subscriptions(user_id,expires_at) VALUES ('" + newID + "',now()+interval '1 day')")
+	check(newID, true, AccountRolePremium)
+	exec("UPDATE subscriptions SET expires_at=now()")
 	check(newID, true, AccountRoleCommon)
 	exec("UPDATE users SET role = 'premium' WHERE id = '" + oldID + "'")
 	check(oldID, true, AccountRolePremium)
@@ -127,7 +146,9 @@ func TestAccountRoleCheckerPostgres(t *testing.T) {
 		exec("ROLLBACK TO SAVEPOINT invalid_role")
 	}
 
-	migration("down")
+	migration("030_premium_limits", "down")
+	migration("029_subscriptions", "down")
+	migration("016_account_roles", "down")
 	var username string
 	if err := tx.QueryRow(ctx, "SELECT username FROM users WHERE id = $1", oldID).Scan(&username); err != nil || username != "old" {
 		t.Fatalf("old user after rollback = %q, %v", username, err)

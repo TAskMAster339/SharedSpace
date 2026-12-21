@@ -1,6 +1,7 @@
 import { remoteCommand, useRemote } from '../store/remotePlayback';
 import { useAudioPlayback } from '../store/audioPlaybackStore';
 import { useFileSession, useSessionPlayer, requestPlayback } from '../store/sessionPlayer';
+import { RemoteVolume } from './ui/RemoteVolume';
 import { DeviceButton } from './DeviceButton';
 import { TogetherButton } from './Together';
 import { useProgress } from '../hooks/useProgress';
@@ -13,6 +14,7 @@ import {
   Volume2,
   VolumeX,
   Maximize,
+  Settings2,
   PictureInPicture2,
   Expand,
   X,
@@ -121,6 +123,19 @@ export function VideoPlayer({
   const time = remote || offline ? mirrorTime : localTime;
   const length = remote?.Duration || localLength;
   const volume = remote ? (remote.Muted ? 0 : remote.Volume) : localVolume;
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const options = useRef<HTMLDivElement>(null);
+  const optionsButton = useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!optionsOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!options.current?.contains(event.target as Node)) setOptionsOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [optionsOpen]);
+  const optionsId = React.useId();
+  const compactOptions = !!(fileId || onAutomatic || previous || next) && !onRestore;
   const [failed, setFailed] = useState(false);
   const toggle = () => {
     if (offline) {
@@ -179,6 +194,12 @@ export function VideoPlayer({
     } else el.muted = !el.muted;
   };
   const keyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape' && optionsOpen) {
+      event.preventDefault();
+      setOptionsOpen(false);
+      optionsButton.current?.focus();
+      return;
+    }
     if ((event.target as HTMLElement).closest('button,input,select')) return;
     const el = video.current;
     if (!el) return;
@@ -285,23 +306,34 @@ export function VideoPlayer({
           )}
         </button>
       </div>
-      <div className="px-3 py-2">
-        {remote && <span className="text-xs">Воспроизведение на {remote.Name}</span>}
-        <input
-          type="range"
-          className="w-full accent-[var(--brand)]"
-          disabled={locked}
-          aria-label="Позиция видео"
-          aria-valuetext={videoTime(time)}
-          min={0}
-          max={length}
-          step={0.1}
-          value={time}
-          onChange={(e) => {
-            seek(Number(e.target.value));
-          }}
-        />
-        <div className="video-controls flex flex-wrap items-center gap-1 text-xs tabular-nums [&_button]:p-2 [&_button]:rounded-theme [&_button:hover]:bg-white/20">
+      <div className="video-panel">
+        {remote && (
+          <>
+            <span className="remote-collection block truncate text-xs">
+              Воспроизведение на {remote.Name}
+            </span>
+            <RemoteVolume key={remote.Device} device={remote} />
+          </>
+        )}
+        <div className="flex items-center gap-2 text-xs tabular-nums">
+          <span>{videoTime(time)}</span>
+          <input
+            type="range"
+            className="min-w-0 flex-1 h-8 accent-[var(--brand)]"
+            disabled={locked}
+            aria-label="Позиция видео"
+            aria-valuetext={videoTime(time)}
+            min={0}
+            max={length}
+            step={0.1}
+            value={time}
+            onChange={(e) => {
+              seek(Number(e.target.value));
+            }}
+          />
+          <span>{videoTime(length)}</span>
+        </div>
+        <div className="video-controls flex items-center text-xs tabular-nums [&_button]:rounded-theme [&_button:hover]:bg-white/20">
           {previous && (
             <button
               type="button"
@@ -325,9 +357,6 @@ export function VideoPlayer({
               <SkipForward size={18} />
             </button>
           )}
-          <span>
-            {videoTime(time)} / {videoTime(length)}
-          </span>
           <button
             type="button"
             aria-label={volume ? 'Выключить звук' : 'Включить звук'}
@@ -338,7 +367,7 @@ export function VideoPlayer({
           <input
             data-expanded-control
             aria-label="Громкость"
-            className="w-16 accent-[var(--brand)] sm:w-24"
+            className="video-volume w-20 accent-[var(--brand)]"
             type="range"
             min={0}
             max={1}
@@ -355,50 +384,81 @@ export function VideoPlayer({
               }
             }}
           />
-          {!group && (
-            <select
-              data-expanded-control
-              aria-label="Скорость"
-              className="ml-auto bg-black p-2"
-              value={remote?.Rate || localRate}
-              onChange={(e) => {
-                if (remote) remoteCommand('rate', { Rate: Number(e.target.value) });
-                else if (video.current) video.current.playbackRate = Number(e.target.value);
-              }}
-            >
-              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
-                <option key={rate} value={rate}>
-                  {rate}×
-                </option>
-              ))}
-            </select>
-          )}
-          {onAutomatic && (
-            <button
-              type="button"
-              data-expanded-control
-              role="switch"
-              aria-label="Автопереход"
-              aria-checked={automatic}
-              title={automatic ? 'Отключить автопереход' : 'Включить автопереход'}
-              onClick={() => onAutomatic(!automatic)}
-            >
-              <span
-                className={
-                  'flex w-9 rounded-full p-0.5 ' + (automatic ? 'bg-brand' : 'bg-white/35')
-                }
+          <div
+            ref={options}
+            className="video-options"
+            data-compact={compactOptions || undefined}
+            onBlur={(event) => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+                setOptionsOpen(false);
+            }}
+          >
+            {compactOptions && (
+              <button
+                type="button"
+                ref={optionsButton}
+                className="video-options-trigger"
+                aria-label="Настройки видео"
+                aria-expanded={optionsOpen}
+                aria-controls={optionsId}
+                onClick={() => setOptionsOpen((open) => !open)}
               >
-                <span
-                  className={
-                    'grid size-4 place-items-center rounded-full bg-white text-black transition-transform ' +
-                    (automatic ? 'translate-x-4' : '')
-                  }
+                <Settings2 size={20} />
+              </button>
+            )}
+            <div className="video-options-content" id={optionsId} data-open={optionsOpen}>
+              {!group && (
+                <select
+                  data-expanded-control
+                  aria-label="Скорость"
+                  className="bg-black px-1"
+                  value={remote?.Rate || localRate}
+                  onChange={(e) => {
+                    if (remote) remoteCommand('rate', { Rate: Number(e.target.value) });
+                    else if (video.current) video.current.playbackRate = Number(e.target.value);
+                  }}
                 >
-                  <ChevronRight size={14} />
-                </span>
-              </span>
-            </button>
-          )}
+                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
+                    <option key={rate} value={rate}>
+                      {rate}×
+                    </option>
+                  ))}
+                </select>
+              )}
+              {onAutomatic && (
+                <button
+                  type="button"
+                  data-expanded-control
+                  role="switch"
+                  aria-label="Автопереход"
+                  aria-checked={automatic}
+                  title={automatic ? 'Отключить автопереход' : 'Включить автопереход'}
+                  onClick={() => onAutomatic(!automatic)}
+                >
+                  <span
+                    className={
+                      'flex w-9 rounded-full p-0.5 ' + (automatic ? 'bg-brand' : 'bg-white/35')
+                    }
+                  >
+                    <span
+                      className={
+                        'grid size-4 place-items-center rounded-full bg-white text-black transition-transform ' +
+                        (automatic ? 'translate-x-4' : '')
+                      }
+                    >
+                      <ChevronRight size={14} />
+                    </span>
+                  </span>
+                </button>
+              )}
+              {fileId && (!onRestore || group) && (
+                <div className="flex items-center gap-1">
+                  {!group && <DeviceButton />}
+                  <TogetherButton file={fileId} />
+                </div>
+              )}
+            </div>
+          </div>
           {onRestore ? (
             <button
               type="button"
@@ -426,12 +486,6 @@ export function VideoPlayer({
             <button type="button" aria-label="Закрыть мини-плеер" onClick={onClose}>
               <X size={18} />
             </button>
-          )}
-          {fileId && (!onRestore || group) && (
-            <div className="ml-auto flex items-center gap-1">
-              {!group && <DeviceButton />}
-              <TogetherButton file={fileId} />
-            </div>
           )}
           <button type="button" aria-label="Полный экран" onClick={fullscreen}>
             <Maximize size={18} />

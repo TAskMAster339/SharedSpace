@@ -27,6 +27,9 @@ func NewHandler(service *Service) *Handler {
 
 func (h *Handler) Mount(r chi.Router) {
 	r.Use(h.requireAdmin)
+	r.Get("/users/{userID}/subscription", middleware.AppError(h.subscriptionHistory))
+	r.Post("/users/{userID}/subscription", middleware.AppError(h.changeSubscription))
+	r.Patch("/plans/premium", middleware.AppError(h.price))
 	r.Get("/feedback", middleware.AppError(h.inbox))
 	r.Patch("/feedback/{id}", middleware.AppError(h.changeStatus))
 	r.Post("/feedback/{id}/replies", middleware.AppError(h.reply))
@@ -241,7 +244,7 @@ func (h *Handler) deleteFile(w http.ResponseWriter, r *http.Request) error {
 // @Security BearerAuth
 // @Produce json
 // @Param target_id query string false "UUID цели"
-// @Param action query string false "Тип действия" Enums(account_update,file_delete)
+// @Param action query string false "Тип действия" Enums(account_update,file_delete,subscription,price)
 // @Param page query int false "Номер страницы, начиная с 1"
 // @Success 200 {object} Page[AuditEvent]
 // @Failure 403 {object} apperror.Response
@@ -253,7 +256,7 @@ func (h *Handler) audit(w http.ResponseWriter, r *http.Request) error {
 	}
 	action := r.URL.Query().Get("action")
 	switch action {
-	case "", "account_update", "file_delete":
+	case "", "account_update", "file_delete", "subscription", "price":
 	default:
 		return apperror.Validation("неизвестный тип действия")
 	}

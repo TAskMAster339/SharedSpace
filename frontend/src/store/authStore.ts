@@ -40,6 +40,7 @@ export interface AuthState {
   hydrate: () => Promise<void>;
   refreshUser: () => Promise<void>;
   updateProfile: (data: {
+    theme?: string;
     username?: string;
     firstName?: string;
     lastName?: string;
@@ -106,8 +107,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { accessToken, user: currentUser } = get();
     if (!accessToken) return;
     try {
+      const request = ++profileRequest;
       const user = await getMe(accessToken);
-      if (get().user?.id === currentUser?.id) {
+      if (request === profileRequest && get().user === currentUser) {
         set({ user, isActivated: deriveActivated(user) });
       }
     } catch {
@@ -148,11 +150,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!accessToken) {
       throw new Error('Not authenticated');
     }
+    const version = sessionVersion;
+    const before = get().user;
     const user = await updateProfileRequest(accessToken, {
+      theme: data.theme,
       username: data.username,
       first_name: data.firstName,
       second_name: data.lastName,
     });
+    if (version !== sessionVersion) return;
+    if (before !== get().user) return get().refreshUser();
     set({ user, isActivated: deriveActivated(user) });
   },
 
@@ -225,6 +232,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 }));
 
+let profileRequest = 0;
 let sessionVersion = 0;
 useAuthStore.subscribe((state, previous) => {
   if (state.user?.id !== previous.user?.id) sessionVersion += 1;
