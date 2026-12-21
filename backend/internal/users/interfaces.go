@@ -64,6 +64,7 @@ type record struct {
 	FirstName       string
 	SecondName      string
 	Email           string
+	Premium         bool
 	PasswordHash    string
 	StorageQuota    int64
 	StorageUsed     int64

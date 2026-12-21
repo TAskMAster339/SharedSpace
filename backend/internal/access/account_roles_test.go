@@ -105,6 +105,12 @@ func TestAccountRoleCheckerPostgres(t *testing.T) {
 	exec("INSERT INTO users(id,username,email,password_hash,storage_quota,storage_used) VALUES ('" + newID + "','new','new@test','x',100,0)")
 	migration("018_admin_audit", "up")
 	migration("029_subscriptions", "up")
+	exec("UPDATE subscription_plans SET monthly_price=555")
+	migration("030_premium_limits", "up")
+	var price int
+	if err := tx.QueryRow(ctx, "SELECT monthly_price FROM subscription_plans").Scan(&price); err != nil || price != 555 {
+		t.Fatal(price, err)
+	}
 
 	checker := NewAccountRoleChecker(tx)
 	check := func(userID string, want bool, allowed ...AccountRole) {
@@ -140,6 +146,7 @@ func TestAccountRoleCheckerPostgres(t *testing.T) {
 		exec("ROLLBACK TO SAVEPOINT invalid_role")
 	}
 
+	migration("030_premium_limits", "down")
 	migration("029_subscriptions", "down")
 	migration("016_account_roles", "down")
 	var username string

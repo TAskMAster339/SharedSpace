@@ -59,6 +59,7 @@ type ErrorResponse struct {
 
 // UserResponse contains the public user profile returned by auth endpoints.
 type UserResponse struct {
+	Premium         bool      `json:"premium,omitempty"`
 	ID              string    `json:"id"`
 	Email           string    `json:"email"`
 	Username        string    `json:"username"`
@@ -106,6 +107,7 @@ type authUser struct {
 	FirstName       string
 	SecondName      string
 	Email           string
+	Premium         bool
 	PasswordHash    string
 	StorageQuota    int64
 	StorageUsed     int64

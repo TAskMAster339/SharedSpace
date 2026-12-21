@@ -226,6 +226,7 @@ func toUserResponse(user record) UserResponse {
 		ShareLinksCount: user.ShareLinksCount,
 		ShareLinksQuota: user.ShareLinksQuota,
 		Activated:       user.Activated,
+		Premium:         user.Premium,
 		CreatedAt:       user.CreatedAt,
 	}
 }
@@ -350,5 +351,6 @@ func (s *Service) GetUserByID(ctx context.Context, requesterID, targetID string)
 		return UserResponse{}, apperror.WrapInternal("ошибка поиска пользователя", err)
 	}
 
+	user.Premium = false
 	return toUserResponse(user), nil
 }

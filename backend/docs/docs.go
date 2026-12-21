@@ -260,15 +260,15 @@ const docTemplate = `{
                 "tags": [
                     "admin"
                 ],
-                "summary": "Изменить стоимость Premium",
+                "summary": "Изменить условия Premium",
                 "parameters": [
                     {
-                        "description": "Цена за месяц в рублях",
+                        "description": "Цена в рублях и лимиты Premium",
                         "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_admin.PriceChange"
+                            "$ref": "#/definitions/internal_admin.PlanChange"
                         }
                     }
                 ],
@@ -4292,7 +4292,7 @@ const docTemplate = `{
                 "tags": [
                     "subscriptions"
                 ],
-                "summary": "Получить цену Premium в рублях за месяц",
+                "summary": "Получить условия Premium",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -6163,18 +6163,36 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_admin.PlanChange": {
+            "type": "object",
+            "properties": {
+                "monthly_price": {
+                    "type": "integer"
+                },
+                "share_links_quota": {
+                    "type": "integer"
+                },
+                "shared_dirs_quota": {
+                    "type": "integer"
+                },
+                "storage_gb": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_admin.Plans": {
             "type": "object",
             "properties": {
                 "monthly_price": {
                     "type": "integer"
-                }
-            }
-        },
-        "internal_admin.PriceChange": {
-            "type": "object",
-            "properties": {
-                "monthly_price": {
+                },
+                "share_links_quota": {
+                    "type": "integer"
+                },
+                "shared_dirs_quota": {
+                    "type": "integer"
+                },
+                "storage_gb": {
                     "type": "integer"
                 }
             }
@@ -6437,6 +6455,9 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string"
+                },
+                "premium": {
+                    "type": "boolean"
                 },
                 "second_name": {
                     "type": "string"
@@ -8051,6 +8072,13 @@ const docTemplate = `{
                 "trash_bytes": {
                     "type": "integer"
                 },
+                "type_bytes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
                 "used_bytes": {
                     "type": "integer"
                 }
@@ -8087,6 +8115,9 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string"
+                },
+                "premium": {
+                    "type": "boolean"
                 },
                 "second_name": {
                     "type": "string"

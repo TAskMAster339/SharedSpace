@@ -15,6 +15,7 @@ type ChangePasswordRequest struct {
 }
 
 type UserResponse struct {
+	Premium         bool      `json:"premium,omitempty"`
 	ID              string    `json:"id"`
 	Email           string    `json:"email"`
 	Username        string    `json:"username"`

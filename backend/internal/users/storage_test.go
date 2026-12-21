@@ -59,12 +59,12 @@ func TestStorageUsageOwnershipAndTrash(t *testing.T) {
  (md5('14')::uuid,'Nested',md5('1')::uuid,md5('11')::uuid);
  INSERT INTO files(directory_id,owner_id,filename,extension,mime_type,size,object_key,deleted_at) VALUES
  (md5('10')::uuid,md5('1')::uuid,'root','txt','text/plain',100,'usage/root',NULL),
- (md5('11')::uuid,md5('1')::uuid,'a','txt','text/plain',200,'usage/a',NULL),
- (md5('12')::uuid,md5('1')::uuid,'b','txt','text/plain',50,'usage/b',NULL),
- (md5('14')::uuid,md5('1')::uuid,'nested','txt','text/plain',100,'usage/nested',NULL),
- (md5('20')::uuid,md5('1')::uuid,'shared','txt','text/plain',150,'usage/shared',NULL),
- (md5('11')::uuid,md5('1')::uuid,'trash','txt','text/plain',400,'usage/trash',now()),
- (md5('11')::uuid,md5('2')::uuid,'foreign','txt','text/plain',900,'usage/foreign',NULL);`)
+ (md5('11')::uuid,md5('1')::uuid,'a','txt','audio/mpeg',200,'usage/a',NULL),
+ (md5('12')::uuid,md5('1')::uuid,'b','txt','video/mp4',50,'usage/b',NULL),
+ (md5('14')::uuid,md5('1')::uuid,'nested','txt','image/jpeg',100,'usage/nested',NULL),
+ (md5('20')::uuid,md5('1')::uuid,'shared','txt','application/zip',150,'usage/shared',NULL),
+ (md5('11')::uuid,md5('1')::uuid,'trash','txt','video/mp4',400,'usage/trash',now()),
+ (md5('11')::uuid,md5('2')::uuid,'foreign','txt','audio/mpeg',900,'usage/foreign',NULL);`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,6 +76,9 @@ func TestStorageUsageOwnershipAndTrash(t *testing.T) {
 	result, err := svc.GetStorageUsage(ctx, userID, "size")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if result.Types["audio"] != 200 || result.Types["video"] != 50 || result.Types["image"] != 100 || result.Types["document"] != 100 || result.Types["other"] != 150 {
+		t.Fatal(result.Types)
 	}
 	if result.UsedBytes != 1000 || result.QuotaBytes != 2000 || result.TrashBytes != 400 || result.RootFilesBytes != 100 || result.OtherFilesBytes != 150 {
 		t.Fatalf("wrong usage: %+v", result)

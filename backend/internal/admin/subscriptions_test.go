@@ -35,12 +35,12 @@ func TestSubscriptionLifecycle(t *testing.T) {
 		}
 		return responseData[Subscription](t, res)
 	}
-	if p := responseData[Plans](t, adminRequest(t, router, memberID, "GET", "/plans", nil, 200)); p.MonthlyPrice != -200 {
+	if p := responseData[Plans](t, adminRequest(t, router, memberID, "GET", "/plans", nil, 200)); p != (Plans{MonthlyPrice: -299, StorageGB: 100, SharedDirs: 50, ShareLinks: 10000}) {
 		t.Fatal(p)
 	}
-	adminRequest(t, router, memberID, "PATCH", "/plans/premium", Plans{200}, 403)
-	for _, price := range []int32{0, 300, -200} {
-		adminRequest(t, router, adminID, "PATCH", "/plans/premium", Plans{price}, 200)
+	adminRequest(t, router, memberID, "PATCH", "/plans/premium", map[string]int{"monthly_price": 200}, 403)
+	for _, price := range []int32{0, 300, -299} {
+		adminRequest(t, router, adminID, "PATCH", "/plans/premium", map[string]int32{"monthly_price": price}, 200)
 		if p := responseData[Plans](t, adminRequest(t, router, memberID, "GET", "/plans", nil, 200)); p.MonthlyPrice != price {
 			t.Fatal(p)
 		}
@@ -61,7 +61,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 	if _, quota, err := dirs.NewRepository().GetSharedDirsStats(ctx, pool, memberID); err != nil || quota != 50 {
 		t.Fatal(quota, err)
 	}
-	if _, quota, err := sharelinks.NewRepository().GetShareLinksStats(ctx, pool, memberID); err != nil || quota != 1000 {
+	if _, quota, err := sharelinks.NewRepository().GetShareLinksStats(ctx, pool, memberID); err != nil || quota != 10000 {
 		t.Fatal(quota, err)
 	}
 	firstName := "Test"
@@ -69,6 +69,25 @@ func TestSubscriptionLifecycle(t *testing.T) {
 	if err != nil || profile.StorageQuota != 100<<30 {
 		t.Fatal(profile.StorageQuota, err)
 	}
+	for _, bad := range []map[string]int{{}, {"storage_gb": 4}, {"storage_gb": 8388608}, {"shared_dirs_quota": 4}, {"share_links_quota": 99}, {"monthly_price": 123, "share_links_quota": -1}} {
+		adminRequest(t, router, adminID, "PATCH", "/plans/premium", bad, 400)
+	}
+	changed := responseData[Plans](t, adminRequest(t, router, adminID, "PATCH", "/plans/premium", map[string]int{"storage_gb": 25, "shared_dirs_quota": 15, "share_links_quota": 250}, 200))
+	if changed.MonthlyPrice != -299 {
+		t.Fatal(changed)
+	}
+	for _, id := range []string{memberID, premiumID} {
+		user, err := users.NewRepository().FindUserByID(ctx, pool, id)
+		if err != nil || !user.Premium || user.StorageQuota != 25<<30 || user.ShareLinksQuota != 250 || user.SharedDirsQuota != 15 {
+			t.Fatal(user.StorageQuota, err)
+		}
+	}
+	execSQL(t, ctx, pool, "UPDATE users SET storage_quota=42949672960,storage_used=32212254720 WHERE id=$1", premiumID)
+	request(premiumID, "POST", "/move", nil, 204)
+	execSQL(t, ctx, pool, "UPDATE users SET storage_quota=1000 WHERE id=$1", premiumID)
+	request(premiumID, "POST", "/move", nil, 409)
+	adminRequest(t, router, adminID, "PATCH", "/plans/premium", map[string]int{"storage_gb": 100}, 200)
+	request(premiumID, "POST", "/move", nil, 204)
 	if retry := request(adminID, "POST", path, op, 200); len(retry.History) != 1 {
 		t.Fatal(retry)
 	}

@@ -18,16 +18,17 @@ type StorageFolder struct {
 }
 
 type StorageUsageResponse struct {
-	UsedBytes          int64           `json:"used_bytes"`
-	QuotaBytes         int64           `json:"quota_bytes"`
-	TrashBytes         int64           `json:"trash_bytes"`
-	RootFilesBytes     int64           `json:"root_files_bytes"`
-	OtherFilesBytes    int64           `json:"other_files_bytes"`
-	SharedFilesBytes   int64           `json:"shared_files_bytes"`
-	PersonalFilesBytes int64           `json:"personal_files_bytes"`
-	RootID             *string         `json:"root_id"`
-	FolderCount        int             `json:"folder_count"`
-	Folders            []StorageFolder `json:"folders"`
+	Types              map[string]int64 `json:"type_bytes"`
+	UsedBytes          int64            `json:"used_bytes"`
+	QuotaBytes         int64            `json:"quota_bytes"`
+	TrashBytes         int64            `json:"trash_bytes"`
+	RootFilesBytes     int64            `json:"root_files_bytes"`
+	OtherFilesBytes    int64            `json:"other_files_bytes"`
+	SharedFilesBytes   int64            `json:"shared_files_bytes"`
+	PersonalFilesBytes int64            `json:"personal_files_bytes"`
+	RootID             *string          `json:"root_id"`
+	FolderCount        int              `json:"folder_count"`
+	Folders            []StorageFolder  `json:"folders"`
 }
 
 // This on-demand quota breakdown counts only files owned by the caller. Folder
@@ -53,7 +54,13 @@ func (r *Repository) FindStorageUsage(ctx context.Context, db dbTX, userID, sort
    SELECT d.id FROM directories d JOIN shared_tree t ON d.parent_id=t.directory_id
    WHERE d.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM shared_directories sd WHERE sd.directory_id=d.id)
  ), own_files AS MATERIALIZED (
-   SELECT directory_id,size,deleted_at FROM files WHERE owner_id=$1
+   SELECT directory_id,size,deleted_at,
+ CASE WHEN mime_type LIKE 'video/%' THEN 'video'
+      WHEN mime_type LIKE 'image/%' THEN 'image'
+      WHEN mime_type LIKE 'audio/%' THEN 'audio'
+      WHEN mime_type LIKE 'text/%' OR mime_type='application/pdf' OR mime_type LIKE 'application/vnd.openxmlformats-officedocument.%' OR mime_type LIKE 'application/vnd.oasis.opendocument.%' OR mime_type IN ('application/msword','application/vnd.ms-excel','application/vnd.ms-powerpoint') THEN 'document'
+      ELSE 'other' END AS category
+ FROM files WHERE owner_id=$1
  ), allocated AS (
    SELECT t.folder_id,SUM(f.size)::bigint AS bytes
    FROM own_files f JOIN folder_tree t ON t.id=f.directory_id
@@ -68,6 +75,8 @@ func (r *Repository) FindStorageUsage(ctx context.Context, db dbTX, userID, sort
             CASE WHEN $2='name' THEN name END ASC,name,id LIMIT 100
  )
  SELECT u.storage_used,u.storage_quota,r.id,
+   COALESCE((SELECT jsonb_object_agg(category,bytes) FROM
+    (SELECT category,sum(size) bytes FROM own_files WHERE deleted_at IS NULL GROUP BY category) totals),'{}'::jsonb),
    COALESCE((SELECT SUM(size) FROM own_files WHERE deleted_at IS NOT NULL),0),
    COALESCE((SELECT SUM(size) FROM own_files WHERE deleted_at IS NULL AND directory_id=r.id),0),
    COALESCE((SELECT SUM(f.size) FROM own_files f WHERE f.deleted_at IS NULL
@@ -80,7 +89,7 @@ func (r *Repository) FindStorageUsage(ctx context.Context, db dbTX, userID, sort
    COALESCE((SELECT jsonb_agg(v ORDER BY CASE WHEN $2='size' THEN size_bytes END DESC,
      CASE WHEN $2='name' THEN name END ASC,name,id) FROM visible_folders v),'[]'::jsonb)
  FROM effective_users u LEFT JOIN personal_root r ON true WHERE u.id=$1
- `, userID, sort).Scan(&result.UsedBytes, &result.QuotaBytes, &result.RootID, &result.TrashBytes,
+ `, userID, sort).Scan(&result.UsedBytes, &result.QuotaBytes, &result.RootID, &result.Types, &result.TrashBytes,
 		&result.RootFilesBytes, &result.OtherFilesBytes, &result.SharedFilesBytes, &result.PersonalFilesBytes,
 		&result.FolderCount, &foldersJSON)
 	if err != nil {

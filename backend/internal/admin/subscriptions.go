@@ -17,10 +17,16 @@ import (
 
 type Plans struct {
 	MonthlyPrice int32 `json:"monthly_price"`
+	StorageGB    int32 `json:"storage_gb"`
+	SharedDirs   int32 `json:"shared_dirs_quota"`
+	ShareLinks   int32 `json:"share_links_quota"`
 }
 
-type PriceChange struct {
+type PlanChange struct {
 	MonthlyPrice *int32 `json:"monthly_price"`
+	StorageGB    *int32 `json:"storage_gb"`
+	SharedDirs   *int32 `json:"shared_dirs_quota"`
+	ShareLinks   *int32 `json:"share_links_quota"`
 }
 
 type Subscription struct {
@@ -49,46 +55,81 @@ func subscriber(r *http.Request) string {
 	return c.UserID
 }
 
-// @Summary Получить цену Premium в рублях за месяц
+const planQuery = `SELECT monthly_price,storage_gb,shared_dirs_quota,share_links_quota
+ FROM subscription_plans WHERE plan='premium'`
+
+func readPlan(row pgx.Row) (Plans, error) {
+	var p Plans
+	err := row.Scan(&p.MonthlyPrice, &p.StorageGB, &p.SharedDirs, &p.ShareLinks)
+	return p, err
+}
+
+// @Summary Получить условия Premium
 // @Tags subscriptions
 // @Success 200 {object} Plans
 // @Router /api/v1/plans [get]
 func (h *Handler) Plans(w http.ResponseWriter, r *http.Request) error {
-	var p Plans
 	w.Header().Set("Cache-Control", "no-store")
-	err := h.service.db.QueryRow(r.Context(), "SELECT monthly_price FROM subscription_plans WHERE plan='premium'").Scan(&p.MonthlyPrice)
+	p, err := readPlan(h.service.db.QueryRow(r.Context(), planQuery))
 	return respond(w, p, err)
 }
 
-// @Summary Изменить стоимость Premium
+// @Summary Изменить условия Premium
 // @Tags admin
 // @Security BearerAuth
-// @Param request body PriceChange true "Цена за месяц в рублях"
+// @Param request body PlanChange true "Цена в рублях и лимиты Premium"
 // @Success 200 {object} Plans
 // @Router /api/v1/admin/plans/premium [patch]
 func (h *Handler) price(w http.ResponseWriter, r *http.Request) error {
-	var input PriceChange
+	var input PlanChange
 	if err := decode(w, r, &input); err != nil {
 		return err
 	}
-	if input.MonthlyPrice == nil {
-		return apperror.Validation("укажите цену")
+	if input == (PlanChange{}) {
+		return apperror.Validation("укажите хотя бы один параметр тарифа")
 	}
-	ctx, actor := r.Context(), subscriber(r)
-	tx, name, err := h.service.beginMutation(ctx, actor)
+	plan, err := h.service.updatePlan(r.Context(), subscriber(r), input)
+	return respond(w, plan, err)
+}
+
+func (s *Service) updatePlan(ctx context.Context, actor string, input PlanChange) (Plans, error) {
+	tx, name, err := s.beginMutation(ctx, actor)
 	if err != nil {
-		return err
+		return Plans{}, err
 	}
 	defer tx.Rollback(ctx)
-	var before int32
-	if err = tx.QueryRow(ctx, "SELECT monthly_price FROM subscription_plans WHERE plan='premium' FOR UPDATE").Scan(&before); err != nil {
-		return err
+	before, err := readPlan(tx.QueryRow(ctx, planQuery+" FOR UPDATE"))
+	if err != nil {
+		return Plans{}, err
 	}
-	price := *input.MonthlyPrice
-	if _, err = tx.Exec(ctx, "UPDATE subscription_plans SET monthly_price=$1 WHERE plan='premium'", price); err != nil {
-		return err
+	next := before
+	if input.MonthlyPrice != nil {
+		next.MonthlyPrice = *input.MonthlyPrice
 	}
-	return respond(w, Plans{price}, commitAudit(ctx, tx, actor, name, "price", actor, map[string]int32{"old_price": before, "monthly_price": price}))
+	if input.StorageGB != nil {
+		next.StorageGB = *input.StorageGB
+	}
+	if input.SharedDirs != nil {
+		next.SharedDirs = *input.SharedDirs
+	}
+	if input.ShareLinks != nil {
+		next.ShareLinks = *input.ShareLinks
+	}
+	if next.StorageGB < 5 || next.StorageGB > 8388607 || next.SharedDirs < 5 || next.ShareLinks < 100 {
+		return Plans{}, apperror.Validation("объём от 5 до 8 388 607 ГБ, минимум 5 общих папок и 100 ссылок")
+	}
+	if next == before {
+		return before, nil
+	}
+	_, err = tx.Exec(ctx, `UPDATE subscription_plans SET monthly_price=$1,storage_gb=$2,
+ shared_dirs_quota=$3,share_links_quota=$4 WHERE plan='premium'`, next.MonthlyPrice, next.StorageGB, next.SharedDirs, next.ShareLinks)
+	if err != nil {
+		return Plans{}, err
+	}
+	if _, err = tx.Exec(ctx, "SELECT pg_notify('inbox',':plan:')"); err != nil {
+		return Plans{}, err
+	}
+	return next, commitAudit(ctx, tx, actor, name, "price", actor, map[string]any{"old_price": before.MonthlyPrice, "monthly_price": next.MonthlyPrice, "previous_plan": before, "plan": next})
 }
 
 func (s *Service) subscription(ctx context.Context, id string, history bool) (Subscription, error) {
@@ -241,7 +282,7 @@ func (h *Handler) RequireSpace(next http.Handler) http.Handler {
 		if err != nil {
 			return err
 		}
-		if sub.Used > sub.Quota && sub.ExpiresAt != nil {
+		if sub.Used > sub.Quota && (sub.ExpiresAt != nil || sub.Role == "premium") {
 			return apperror.New("превышена квота хранилища, освободите место или продлите Premium", "storage_over_quota", http.StatusConflict)
 		}
 		next.ServeHTTP(w, r)
