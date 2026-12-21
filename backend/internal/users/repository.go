@@ -15,8 +15,8 @@ func NewRepository() *Repository {
 func (r *Repository) FindUserByID(ctx context.Context, db dbTX, userID string) (record, error) {
 	var user record
 	err := db.QueryRow(ctx, `
-		SELECT id, username, first_name, second_name, email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
-		FROM users
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
+		FROM effective_users
 		WHERE id = $1
 	`, userID).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt)
 	if err != nil {
@@ -28,8 +28,8 @@ func (r *Repository) FindUserByID(ctx context.Context, db dbTX, userID string) (
 func (r *Repository) FindUserByEmail(ctx context.Context, db dbTX, email string) (record, error) {
 	var user record
 	err := db.QueryRow(ctx, `
-		SELECT id, username, first_name, second_name, email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
-		FROM users
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
+		FROM effective_users
 		WHERE email = $1
 		LIMIT 1
 	`, email).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt)
@@ -42,8 +42,8 @@ func (r *Repository) FindUserByEmail(ctx context.Context, db dbTX, email string)
 func (r *Repository) FindUserByUsername(ctx context.Context, db dbTX, username string) (record, error) {
 	var user record
 	err := db.QueryRow(ctx, `
-		SELECT id, username, first_name, second_name, email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
-		FROM users
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
+		FROM effective_users
 		WHERE username = $1
 		LIMIT 1
 	`, username).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt)
@@ -54,8 +54,7 @@ func (r *Repository) FindUserByUsername(ctx context.Context, db dbTX, username s
 }
 
 func (r *Repository) UpdateUserProfile(ctx context.Context, db dbTX, userID string, input UpdateProfileInput) (record, error) {
-	var user record
-	err := db.QueryRow(ctx, `
+	_, err := db.Exec(ctx, `
 		UPDATE users
 		SET
 			username = CASE WHEN $2::text IS NULL THEN username ELSE $2 END,
@@ -63,14 +62,11 @@ func (r *Repository) UpdateUserProfile(ctx context.Context, db dbTX, userID stri
 			second_name = CASE WHEN $4::text IS NULL THEN second_name ELSE $4 END,
 			updated_at = now()
 		WHERE id = $1
-		RETURNING id, username, first_name, second_name, email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
-	`, userID, input.Username, input.FirstName, input.SecondName).Scan(
-		&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt,
-	)
+		`, userID, input.Username, input.FirstName, input.SecondName)
 	if err != nil {
 		return record{}, err
 	}
-	return user, nil
+	return r.FindUserByID(ctx, db, userID)
 }
 
 func (r *Repository) UpdateUserPassword(ctx context.Context, db dbTX, userID, passwordHash string) error {
@@ -103,8 +99,8 @@ func (r *Repository) RevokeAllRefreshTokensExcept(ctx context.Context, db dbTX, 
 
 func (r *Repository) SearchUsers(ctx context.Context, db dbTX, requesterID, query string, limit int) ([]record, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, username, first_name, second_name, email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
-		FROM users
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
+		FROM effective_users
 		WHERE id <> $1
 		  AND (username ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%')
 		ORDER BY username ASC

@@ -72,8 +72,8 @@ func (r *Repository) CreateRootDirectory(ctx context.Context, db dbTX, ownerID, 
 func (r *Repository) FindUserByIdentifier(ctx context.Context, db dbTX, identifier string) (authUser, error) {
 	var user authUser
 	err := db.QueryRow(ctx, `
-		SELECT id, username, first_name, second_name, email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
-		FROM users
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
+		FROM effective_users
 		WHERE email = $1 OR username = $1
 		LIMIT 1
 	`, identifier).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt)
@@ -86,8 +86,8 @@ func (r *Repository) FindUserByIdentifier(ctx context.Context, db dbTX, identifi
 func (r *Repository) FindUserByID(ctx context.Context, db dbTX, userID string) (authUser, error) {
 	var user authUser
 	err := db.QueryRow(ctx, `
-		SELECT id, username, first_name, second_name, email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
-		FROM users
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
+		FROM effective_users
 		WHERE id = $1
 	`, userID).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt)
 	if err != nil {
@@ -99,8 +99,8 @@ func (r *Repository) FindUserByID(ctx context.Context, db dbTX, userID string) (
 func (r *Repository) FindUserByEmail(ctx context.Context, db dbTX, email string) (authUser, error) {
 	var user authUser
 	err := db.QueryRow(ctx, `
-		SELECT id, username, first_name, second_name, email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
-		FROM users
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at
+		FROM effective_users
 		WHERE email = $1
 		LIMIT 1
 	`, email).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt)

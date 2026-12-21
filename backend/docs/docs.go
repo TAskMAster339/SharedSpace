@@ -39,7 +39,9 @@ const docTemplate = `{
                     {
                         "enum": [
                             "account_update",
-                            "file_delete"
+                            "file_delete",
+                            "subscription",
+                            "price"
                         ],
                         "type": "string",
                         "description": "Тип действия",
@@ -243,6 +245,38 @@ const docTemplate = `{
                         "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/plans/premium": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Изменить стоимость Premium",
+                "parameters": [
+                    {
+                        "description": "Цена за месяц в рублях",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.PriceChange"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Plans"
                         }
                     }
                 }
@@ -624,6 +658,85 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/users/{userID}/subscription": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "История подписки",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID пользователя",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Subscription"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Выдать, продлить или отозвать Premium",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID пользователя",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Период или revoke, уникальный operation_id для повторов",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.SubscriptionChange"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Subscription"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/sharedspace_internal_apperror.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/sharedspace_internal_apperror.Response"
                         }
@@ -4174,6 +4287,22 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/plans": {
+            "get": {
+                "tags": [
+                    "subscriptions"
+                ],
+                "summary": "Получить цену Premium в рублях за месяц",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Plans"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/s/{token}": {
             "get": {
                 "produces": [
@@ -5556,6 +5685,27 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/users/me/subscription": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "subscriptions"
+                ],
+                "summary": "Моя подписка и доступный объём",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_admin.Subscription"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/users/search": {
             "get": {
                 "security": [
@@ -5662,6 +5812,13 @@ const docTemplate = `{
                 },
                 "created_at": {
                     "type": "string"
+                },
+                "effective_quota": {
+                    "type": "string",
+                    "example": ""
+                },
+                "effective_role": {
+                    "$ref": "#/definitions/sharedspace_internal_access.AccountRole"
                 },
                 "email": {
                     "type": "string"
@@ -6006,6 +6163,22 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_admin.Plans": {
+            "type": "object",
+            "properties": {
+                "monthly_price": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_admin.PriceChange": {
+            "type": "object",
+            "properties": {
+                "monthly_price": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_admin.Reply": {
             "type": "object",
             "properties": {
@@ -6042,6 +6215,60 @@ const docTemplate = `{
                     "example": ""
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_admin.Subscription": {
+            "type": "object",
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "history": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_admin.SubscriptionEvent"
+                    }
+                },
+                "quota_bytes": {
+                    "type": "integer"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_admin.SubscriptionChange": {
+            "type": "object",
+            "properties": {
+                "duration_days": {
+                    "type": "integer"
+                },
+                "operation_id": {
+                    "type": "string"
+                },
+                "plan": {
+                    "type": "string"
+                },
+                "revoke": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_admin.SubscriptionEvent": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "kind": {
                     "type": "string"
                 }
             }

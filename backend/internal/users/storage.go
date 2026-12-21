@@ -79,7 +79,7 @@ func (r *Repository) FindStorageUsage(ctx context.Context, db dbTX, userID, sort
    (SELECT COUNT(*) FROM folders),
    COALESCE((SELECT jsonb_agg(v ORDER BY CASE WHEN $2='size' THEN size_bytes END DESC,
      CASE WHEN $2='name' THEN name END ASC,name,id) FROM visible_folders v),'[]'::jsonb)
- FROM users u LEFT JOIN personal_root r ON true WHERE u.id=$1
+ FROM effective_users u LEFT JOIN personal_root r ON true WHERE u.id=$1
  `, userID, sort).Scan(&result.UsedBytes, &result.QuotaBytes, &result.RootID, &result.TrashBytes,
 		&result.RootFilesBytes, &result.OtherFilesBytes, &result.SharedFilesBytes, &result.PersonalFilesBytes,
 		&result.FolderCount, &foldersJSON)

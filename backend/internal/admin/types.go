@@ -20,6 +20,8 @@ type AccountSettings struct {
 }
 
 type Account struct {
+	EffectiveRole  access.AccountRole `json:"effective_role"`
+	EffectiveQuota int64              `json:"effective_quota,string" swaggertype:"string"`
 	AccountSettings
 	ID              string    `json:"id"`
 	CreatedAt       time.Time `json:"created_at"`

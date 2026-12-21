@@ -63,7 +63,7 @@ func (r *Repository) Save(ctx context.Context, db dbTX, f fileRecord) (fileRecor
 func (r *Repository) GetUserStorage(ctx context.Context, db dbTX, userID string) (int64, int64, error) {
 	var used, quota int64
 	err := db.QueryRow(ctx, `
-		SELECT storage_used, storage_quota FROM users
+		SELECT storage_used, storage_quota FROM effective_users
 		WHERE id = $1
 		FOR UPDATE
 	`, userID).Scan(&used, &quota)
