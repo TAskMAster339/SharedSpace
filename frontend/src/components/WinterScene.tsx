@@ -1,4 +1,5 @@
 import React, { useEffect, useSyncExternalStore } from 'react';
+import { snowBursts } from './snowfall';
 
 const snowKey = 'sharedspace-winter-motion';
 const preview = '.item-grid-preview, .item-list-thumbnail, .photo-gallery__tile';
@@ -39,10 +40,16 @@ export function WinterScene() {
     const root = document.documentElement;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     root.toggleAttribute('data-snowfall', true);
+    const bursts = snowBursts();
+    function scatter(element: Element | null | undefined, pointer?: number) {
+      if (!element || element.hasAttribute('data-shed')) return;
+      bursts.release(element, pointer);
+      element.setAttribute('data-shed', '');
+    }
     function shed(event: MouseEvent) {
       if (reducedMotion?.matches || !(event.target instanceof Element) || event.button !== 0)
         return;
-      snowTarget(event.target)?.setAttribute('data-shed', '');
+      scatter(snowTarget(event.target), event.detail ? event.clientX : undefined);
     }
     function clear(event: AnimationEvent) {
       if (event.animationName === 'snow-return' && event.target instanceof Element) {
@@ -51,6 +58,7 @@ export function WinterScene() {
       }
     }
     function resetCaps() {
+      bursts.reset();
       document
         .querySelectorAll('[data-shed]')
         .forEach((element) => element.removeAttribute('data-shed'));
@@ -59,7 +67,7 @@ export function WinterScene() {
       if (reducedMotion?.matches) return;
       for (const { target } of changes) {
         if (target instanceof Element && target.hasAttribute('data-explorer-selected'))
-          target.querySelector(preview)?.setAttribute('data-shed', '');
+          scatter(target.querySelector(preview));
       }
     });
     selection.observe(root, {
