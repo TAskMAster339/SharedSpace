@@ -64,7 +64,7 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   const panelClassName = cn(
-    'bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme max-h-[90dvh] flex-col',
+    'snow-panel bg-theme-secondary rounded-theme shadow-theme-dropdown border border-theme max-h-[90dvh] flex-col',
     maxWidthClasses[maxWidth],
     className,
   );

@@ -45,25 +45,43 @@ export function WinterScene() {
       snowTarget(event.target)?.setAttribute('data-shed', '');
     }
     function clear(event: AnimationEvent) {
-      if (event.animationName === 'snow-return' && event.target instanceof Element)
+      if (event.animationName === 'snow-return' && event.target instanceof Element) {
         event.target.removeAttribute('data-shed');
+        event.target.setAttribute('data-collected', '');
+      }
     }
     function resetCaps() {
       document
         .querySelectorAll('[data-shed]')
         .forEach((element) => element.removeAttribute('data-shed'));
     }
+    const selection = new MutationObserver((changes) => {
+      if (reducedMotion?.matches) return;
+      for (const { target } of changes) {
+        if (target instanceof Element && target.hasAttribute('data-explorer-selected'))
+          target.querySelector(preview)?.setAttribute('data-shed', '');
+      }
+    });
+    selection.observe(root, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-explorer-selected'],
+    });
     reducedMotion?.addEventListener?.('change', resetCaps);
     document.addEventListener('click', shed, true);
     document.addEventListener('animationend', clear);
     document.addEventListener('animationcancel', clear);
     return () => {
+      selection.disconnect();
       root.removeAttribute('data-snowfall');
       resetCaps();
       reducedMotion?.removeEventListener?.('change', resetCaps);
       document.removeEventListener('click', shed, true);
       document.removeEventListener('animationend', clear);
       document.removeEventListener('animationcancel', clear);
+      document
+        .querySelectorAll('[data-collected]')
+        .forEach((element) => element.removeAttribute('data-collected'));
     };
   }, [motion]);
   return (

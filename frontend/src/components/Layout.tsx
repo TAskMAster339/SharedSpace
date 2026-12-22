@@ -141,9 +141,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, fillViewport = false }
                 </DashboardPlayerContext.Provider>
               </ReaderLayout.Provider>
             </div>
-            {theme === 'winter' && !workspace && (
-              <div aria-hidden="true" className="winter-postcard" />
-            )}
           </div>
           {showMiniPlayer && !workspace && <DesktopAudioMiniPlayer />}
           {!workspace && (

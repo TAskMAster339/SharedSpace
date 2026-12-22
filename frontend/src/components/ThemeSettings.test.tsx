@@ -150,3 +150,22 @@ test('resets snow when reduced motion is enabled during a fall', () => {
     window.matchMedia = matchMedia;
   }
 });
+
+test('сбрасывает снег со всех объектов при групповом выделении', async () => {
+  localStorage.removeItem('sharedspace-winter-motion');
+  const tiles = (selected: boolean) => (
+    <>
+      <WinterScene />
+      {['a', 'b'].map((id) => (
+        <div key={id} data-explorer-item={id} data-explorer-selected={selected || undefined}>
+          <span role="img" aria-label={id} className="item-grid-preview" />
+        </div>
+      ))}
+    </>
+  );
+  const { rerender } = render(tiles(false));
+  rerender(tiles(true));
+  await waitFor(() =>
+    screen.getAllByRole('img').forEach((item) => expect(item).toHaveAttribute('data-shed')),
+  );
+});

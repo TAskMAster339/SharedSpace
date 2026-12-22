@@ -191,55 +191,6 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 60% 55%, #fff8ed80, transparent 62%),
-    linear-gradient(#edf5ff 10%, #d2e5fc 85%, #edf5ff);
-}
-.dark .winter-scene {
-  background: linear-gradient(#060a12 12%, #16273e 80%, #293c56);
-}
-[data-appearance='winter'] [data-explorer-background='spacer'] {
-  min-height: 0;
-}
-.winter-postcard {
-  pointer-events: none;
-  position: relative;
-  flex: 1 0 clamp(6rem, 10vw, 9rem);
-  max-height: min(32vw, 36vh);
-  background: linear-gradient(transparent 78%, #c1d9f596 92%, #ecf5ff);
-}
-.winter-postcard::before,
-.winter-postcard::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  background-repeat: no-repeat;
-}
-.winter-postcard::before {
-  left: 0;
-  height: 100%;
-  aspect-ratio: 3;
-  max-width: 100%;
-  background: url('./assets/winter/forest.webp') left bottom / contain no-repeat;
-  mask-image: linear-gradient(to right, black 68%, transparent);
-}
-.winter-postcard::after {
-  right: 0;
-  width: min(44%, 25rem);
-  height: 100%;
-  background-image: url('./assets/winter/bullfinches.webp');
-  background-image: image-set(
-    url('./assets/winter/bullfinches.webp') 1x,
-    url('./assets/winter/bullfinches@2x.webp') 2x
-  );
-  background-size: contain;
-  background-position: right bottom;
-}
-.dark .winter-postcard {
-  background: linear-gradient(transparent 78%, #55759d80 92%, #7999bf);
-}
-.dark .winter-postcard::before {
-  opacity: 0.72;
 }
 [data-appearance='winter'] .sidebar-sections::after {
   content: '';
@@ -313,9 +264,29 @@
   --cap-direction: -1;
 }
 [data-appearance='winter']
-  :is(.snow-button, .item-grid-preview, .item-list-thumbnail, .photo-gallery__tile)::before,
+  :is(
+    .snow-panel,
+    [role='menu'],
+    .audio-mini-player,
+    .audio-preview-controls,
+    .video-controls,
+    .snow-button,
+    .item-grid-preview,
+    .item-list-thumbnail,
+    .photo-gallery__tile
+  )::before,
 [data-appearance='winter']
-  :is(.snow-button, .item-grid-preview, .item-list-thumbnail, .photo-gallery__tile)::after {
+  :is(
+    .snow-panel,
+    [role='menu'],
+    .audio-mini-player,
+    .audio-preview-controls,
+    .video-controls,
+    .snow-button,
+    .item-grid-preview,
+    .item-list-thumbnail,
+    .photo-gallery__tile
+  )::after {
   content: '';
   position: absolute;
   pointer-events: none;
@@ -329,7 +300,17 @@
   clip-path: polygon(0 0, 51% 0, 46% 100%, 0 100%);
 }
 [data-appearance='winter']
-  :is(.snow-button, .item-grid-preview, .item-list-thumbnail, .photo-gallery__tile)::after {
+  :is(
+    .snow-panel,
+    [role='menu'],
+    .audio-mini-player,
+    .audio-preview-controls,
+    .video-controls,
+    .snow-button,
+    .item-grid-preview,
+    .item-list-thumbnail,
+    .photo-gallery__tile
+  )::after {
   clip-path: polygon(50% 0, 100% 0, 100% 100%, 45% 100%);
   --fall-x: 14px;
   --tilt: 18deg;
@@ -377,9 +358,52 @@
     animation-duration: 8s;
     animation-delay: -4s;
   }
+  [data-snowfall]
+    :is(
+      .snow-panel,
+      [role='menu'],
+      .audio-mini-player,
+      .audio-preview-controls,
+      .video-controls,
+      .snow-button
+    ):not([data-shed], [data-collected])::before,
+  [data-snowfall]
+    :is(
+      .snow-panel,
+      [role='menu'],
+      .audio-mini-player,
+      .audio-preview-controls,
+      .video-controls,
+      .snow-button
+    ):not([data-shed], [data-collected])::after {
+    animation: snow-collect 6s ease-out both;
+  }
   [data-snowfall] [data-shed]::before,
   [data-snowfall] [data-shed]::after {
     animation: snow-return 5s linear;
+  }
+}
+[data-appearance='winter'] :is(.audio-preview-controls, .video-controls) {
+  position: relative;
+}
+[data-appearance='winter']
+  :is(.snow-panel, [role='menu'], .video-controls, .audio-preview-controls) {
+  --cap-top: 0px;
+  --cap-height: 8px;
+}
+[data-appearance='winter'] .snow-button {
+  --cap-top: -6px;
+  --cap-height: 11px;
+}
+@keyframes snow-collect {
+  0%,
+  12% {
+    scale: 1 0;
+    opacity: 0;
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
   }
 }
 @keyframes drifts {
