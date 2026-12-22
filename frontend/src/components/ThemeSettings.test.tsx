@@ -185,3 +185,32 @@ test('переключение вида сбрасывает снег с общ�
   expect(change).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('group', { name: 'Вид' })).toHaveAttribute('data-shed');
 });
+
+test('снег осыпается только с выбранного виджета или пункта меню', () => {
+  localStorage.removeItem('sharedspace-winter-motion');
+  render(
+    <>
+      <WinterScene />
+      <section className="snow-widget" aria-label="Ваше хранилище">
+        <h3>Хранилище</h3>
+        <button className="snow-button">Открыть</button>
+      </section>
+      <a href="#links" className="snow-button account-quota">
+        <span>Ссылки</span>
+      </a>
+      <a href="#dashboard" className="snow-button snow-tab">
+        <span>Дашборд</span>
+      </a>
+    </>,
+  );
+  const card = screen.getByRole('region', { name: 'Ваше хранилище' });
+  fireEvent.click(screen.getByText('Открыть'));
+  expect(card).not.toHaveAttribute('data-shed');
+  fireEvent.click(screen.getByText('Хранилище'));
+  expect(card).toHaveAttribute('data-shed');
+  fireEvent.click(screen.getByText('Ссылки'));
+  expect(screen.getByRole('link', { name: 'Ссылки' })).toHaveAttribute('data-shed');
+  expect(screen.getByRole('link', { name: 'Дашборд' })).not.toHaveAttribute('data-shed');
+  fireEvent.click(screen.getByText('Дашборд'));
+  expect(screen.getByRole('link', { name: 'Дашборд' })).toHaveAttribute('data-shed');
+});

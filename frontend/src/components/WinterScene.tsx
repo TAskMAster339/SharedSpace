@@ -5,9 +5,11 @@ const snowKey = 'sharedspace-winter-motion';
 const preview = '.item-grid-preview, .item-list-thumbnail, .photo-gallery__tile';
 
 function snowTarget(target: Element) {
-  const control = target.closest('button, a, [data-explorer-open], [data-explorer-item]');
+  const control = target.closest(
+    'button, a, summary, .snow-widget, [data-explorer-open], [data-explorer-item]',
+  );
   if (!control || control.matches(':disabled')) return;
-  if (control.matches('button.snow-button, ' + preview)) return control;
+  if (control.matches('.snow-widget, .snow-button, ' + preview)) return control;
   return control.closest('.snow-button') ?? control.querySelector(preview);
 }
 

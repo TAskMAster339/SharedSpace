@@ -258,6 +258,7 @@
   :is(
     .item-list-thumbnail,
     .photo-gallery__tile,
+    .snow-widget,
     .snow-button:where(:not(.absolute, .fixed, .sticky))
   ) {
   position: relative;
@@ -289,6 +290,7 @@
     .audio-mini-player,
     .audio-preview-controls,
     .video-controls,
+    .snow-widget,
     .snow-button,
     .item-grid-preview,
     .item-list-thumbnail,
@@ -362,6 +364,7 @@
       .audio-mini-player,
       .audio-preview-controls,
       .video-controls,
+      .snow-widget,
       .snow-button
     ):not([data-shed], [data-collected])::before {
     animation: snow-collect 6s ease-out both;
@@ -381,6 +384,34 @@
 [data-appearance='winter'] .snow-button {
   --cap-top: -6px;
   --cap-height: 11px;
+}
+[data-appearance='winter'] .snow-widget {
+  --cap-height: 15px;
+  --cap-top: -9px;
+}
+[data-appearance='winter'] .snow-widget::before {
+  background-size: 210px 100%;
+  background-repeat: round no-repeat;
+  z-index: 1;
+}
+[data-appearance='winter'] .snow-widget:nth-child(even)::before {
+  --cap-direction: -1;
+  background-size: 260px 100%;
+}
+[data-appearance='winter'] :is(.snow-tab, .snow-subtab, .account-quota).snow-button {
+  --cap-top: -1px;
+  --cap-height: 8px;
+}
+[data-appearance='winter'] .snow-tab::before {
+  width: 82%;
+  left: 3%;
+}
+[data-appearance='winter'] .snow-subtab::before {
+  width: 64%;
+  left: 6%;
+}
+[data-appearance='winter'] .account-quota.snow-button {
+  --cap-height: 10px;
 }
 @keyframes snow-collect {
   0%,

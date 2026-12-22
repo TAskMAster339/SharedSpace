@@ -64,7 +64,9 @@ export function snowBursts() {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const width = rect.width + margin * 2;
+    const capWidth = parseFloat(cap.width) || rect.width;
+    const left = rect.left + (parseFloat(cap.left) || 0);
+    const width = capWidth + margin * 2;
     const scale = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.ceil(width * scale);
     canvas.height = height * scale;
@@ -72,14 +74,12 @@ export function snowBursts() {
     canvas.className = 'snow-burst';
     canvas.style.width = width + 'px';
     canvas.style.height = height + 'px';
-    canvas.style.left = rect.left - margin + 'px';
+    canvas.style.left = left - margin + 'px';
     canvas.style.top = rect.top + parseFloat(cap.top) - 12 + parseFloat(cap.height) - depth + 'px';
     ctx.scale(scale, scale);
     const impact =
-      pointer === undefined
-        ? Math.random()
-        : Math.max(0, Math.min(1, (pointer - rect.left) / rect.width));
-    const grains = snowGrains(rect.width, depth, impact);
+      pointer === undefined ? Math.random() : Math.max(0, Math.min(1, (pointer - left) / capWidth));
+    const grains = snowGrains(capWidth, depth, impact);
     const start = performance.now();
     const light = !document.documentElement.classList.contains('dark');
     const host = element.closest('dialog[open]') ?? document.body;

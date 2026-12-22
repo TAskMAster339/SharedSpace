@@ -409,7 +409,7 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
         )}
         <Invitations onAccepted={refresh} />
         {empty && (
-          <section className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
+          <section className="snow-widget flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
             <Upload size={34} className="text-brand" />
             <h2 className="text-xl font-semibold">Начните с первого файла</h2>
             <p className="text-sm text-theme-secondary">
@@ -423,7 +423,7 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
           (empty ||
             (data.hasFiles && !data.hasFolder && !data.hasLink && data.activity.length < 4)) && (
             <details className="group border-b border-theme pb-2">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-theme px-2 text-sm hover:bg-theme-hover focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+              <summary className="snow-button flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-theme px-2 text-sm hover:bg-theme-hover focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
                 <ListChecks size={18} aria-hidden="true" className="text-brand" />
                 <span className="font-medium">Начало работы</span>
                 <span aria-hidden="true" className="ml-auto flex gap-1 max-[380px]:hidden">
@@ -509,7 +509,7 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
                       className={
                         editing
                           ? 'rounded-theme border border-dashed border-theme p-1'
-                          : 'min-w-0 empty:hidden'
+                          : 'snow-widget min-w-0 empty:hidden'
                       }
                     >
                       {editing && <WidgetGrip header id={id} layout={layout} change={setDraft} />}
