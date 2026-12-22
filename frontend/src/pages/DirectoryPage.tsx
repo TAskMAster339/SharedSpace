@@ -1171,7 +1171,7 @@ const DirectoryPage: React.FC = () => {
               {isLast ? (
                 <span className={crumb.isRoot || crumb.isShared ? 'min-w-0' : ''}>
                   {crumb.isRoot ? (
-                    <span className="flex items-center gap-1 truncate max-w-[120px] sm:max-w-[200px]">
+                    <span className="flex items-center gap-1 truncate max-w-full sm:max-w-[200px]">
                       <Home size={14} className="shrink-0" />
                       <span className="truncate">{crumb.name}</span>
                     </span>
@@ -1840,7 +1840,7 @@ const DirectoryPage: React.FC = () => {
                 <button
                   type="button"
                   aria-label={isVideoDirectory ? 'Поделиться плейлистом' : 'Поделиться галереей'}
-                  className="inline-flex items-center gap-2 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                  className="snow-button inline-flex items-center gap-2 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
                   onClick={() =>
                     setShareModalState({
                       itemId: actualId,

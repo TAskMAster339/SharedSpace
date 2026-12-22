@@ -226,6 +226,8 @@
   flex: none;
 }
 .capacity figcaption {
+  flex-wrap: nowrap;
+  text-wrap: balance;
   color: #dbe8f3;
   font-size: 14px;
   min-height: 38px;
@@ -233,6 +235,7 @@
   text-align: center;
 }
 .capacity figcaption button {
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   width: 34px;
@@ -474,7 +477,7 @@
     padding: 16px 3px;
   }
   #compare tr > :first-child {
-    width: 30%;
+    width: 34%;
   }
   .premium-actions button {
     padding-inline: 6px;

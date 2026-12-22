@@ -101,3 +101,10 @@ test('minimal sorting trigger has no visible text and describes the current orde
   expect(trigger).not.toHaveTextContent(/\S/);
   expect(trigger).toHaveAttribute('title', 'Сортировка: Имя, по возрастанию');
 });
+
+test('снег лежит на кнопке сортировки', () => {
+  render(<Harness />);
+  expect(screen.getByRole('button', { name: /Сортировка: по умолчанию/ })).toHaveClass(
+    'snow-button',
+  );
+});

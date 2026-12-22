@@ -169,3 +169,19 @@ test('сбрасывает снег со всех объектов при гру
     screen.getAllByRole('img').forEach((item) => expect(item).toHaveAttribute('data-shed')),
   );
 });
+
+test('переключение вида сбрасывает снег с общей рамки', () => {
+  localStorage.removeItem('sharedspace-winter-motion');
+  const change = jest.fn();
+  render(
+    <>
+      <WinterScene />
+      <div className="snow-button" role="group" aria-label="Вид">
+        <button onClick={change}>Список</button>
+      </div>
+    </>,
+  );
+  fireEvent.click(screen.getByText('Список'));
+  expect(change).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('group', { name: 'Вид' })).toHaveAttribute('data-shed');
+});

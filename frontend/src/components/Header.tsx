@@ -199,7 +199,7 @@ export const Header: React.FC<HeaderProps> = ({ workspace, sidebar }) => {
             aria-controls={sidebar.id}
             aria-expanded={!sidebar.collapsed}
             onClick={sidebar.onToggle}
-            className="hidden size-9 shrink-0 place-items-center rounded-theme border border-theme text-theme-secondary transition-colors hover:bg-theme-hover hover:text-brand md:grid"
+            className="snow-button hidden size-9 shrink-0 place-items-center rounded-theme border border-theme text-theme-secondary transition-colors hover:bg-theme-hover hover:text-brand md:grid"
           >
             {sidebar.collapsed ? (
               <PanelLeftOpen size={18} aria-hidden="true" />

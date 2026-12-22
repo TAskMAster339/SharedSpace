@@ -371,7 +371,7 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
     <button
       aria-label="Настроить дашборд"
       title="Настроить дашборд"
-      className="grid size-11 shrink-0 place-items-center rounded-theme border border-theme text-theme-secondary hover:bg-theme-hover hover:text-brand"
+      className="snow-button grid size-11 shrink-0 place-items-center rounded-theme border border-theme text-theme-secondary hover:bg-theme-hover hover:text-brand"
       onClick={() => setDraft(layout)}
       disabled={editing}
     >
@@ -426,7 +426,7 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-theme px-2 text-sm hover:bg-theme-hover focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
                 <ListChecks size={18} aria-hidden="true" className="text-brand" />
                 <span className="font-medium">Начало работы</span>
-                <span aria-hidden="true" className="ml-auto flex gap-1">
+                <span aria-hidden="true" className="ml-auto flex gap-1 max-[380px]:hidden">
                   {steps.map((step) => (
                     <span
                       key={step.text}
@@ -436,7 +436,9 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
                     />
                   ))}
                 </span>
-                <span className="text-theme-secondary">{completed} из 4</span>
+                <span className="whitespace-nowrap text-theme-secondary max-[380px]:ml-auto">
+                  {completed} из 4
+                </span>
                 <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
               </summary>
               <div className="grid gap-x-4 px-2 sm:grid-cols-2 lg:grid-cols-4">

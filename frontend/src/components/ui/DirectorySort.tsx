@@ -103,7 +103,7 @@ export const DirectorySortMenu: React.FC<{
           }
         }}
         className={cn(
-          'grid size-9 place-items-center rounded-theme border border-theme bg-theme-secondary transition-colors hover:border-brand hover:bg-theme-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand max-md:size-11',
+          'snow-button grid size-9 place-items-center rounded-theme border border-theme bg-theme-secondary transition-colors hover:border-brand hover:bg-theme-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand max-md:size-11',
           value.field
             ? 'border-brand bg-brand-light text-brand'
             : 'text-theme-secondary hover:text-theme-primary',

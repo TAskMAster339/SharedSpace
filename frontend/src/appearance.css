@@ -186,6 +186,9 @@
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+:root[data-appearance='winter']:not(.dark) {
+  --winter-cap-shadow: drop-shadow(0 1px 1px #4776ac80);
+}
 .winter-scene {
   position: fixed;
   inset: 0;
@@ -212,18 +215,34 @@
   --drift: 36px;
   position: absolute;
   inset: calc(-1 * var(--drop)) -48px 0;
-  background: url('./assets/winter/flakes.svg') 0 0 / var(--drop) var(--drop);
+}
+.winter-flakes::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--flake-color, white);
+  mask: url('./assets/winter/flakes.svg') var(--flake-offset, 0 0) / var(--drop) var(--drop);
+}
+:root:not(.dark) .winter-flakes {
+  --flake-color: #609ad6;
+  opacity: 0.52;
+}
+:root:not(.dark) .winter-far {
+  opacity: 0.31;
+}
+:root:not(.dark) .winter-near {
+  opacity: 0.68;
 }
 .winter-far {
   --drop: 218px;
   --drift: -21px;
   opacity: 0.82;
-  background-position: 54px 137px;
+  --flake-offset: 54px 137px;
 }
 .winter-near {
   --drop: 494px;
   --drift: -42px;
-  background-position: 86px 220px;
+  --flake-offset: 86px 220px;
   mask-image: linear-gradient(transparent, black 45%);
 }
 .dark .winter-flakes {
@@ -295,6 +314,7 @@
   left: 1%;
   width: 98%;
   background: url('./assets/winter/cap.svg') center / 100% 100% no-repeat;
+  filter: var(--winter-cap-shadow, none);
   transform-origin: bottom;
   transform: scaleX(var(--cap-direction, 1));
   clip-path: polygon(0 0, 51% 0, 46% 100%, 0 100%);

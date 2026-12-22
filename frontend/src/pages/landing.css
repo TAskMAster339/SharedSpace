@@ -807,6 +807,11 @@ body:has(.lp-view[open]) {
   }
 }
 @media (max-width: 640px) {
+  .lp-block > .lp-primary {
+    gap: 10px;
+    padding-inline: 12px;
+    font-size: clamp(14px, 4vw, 16px);
+  }
   .lp-stage {
     margin-right: 0;
   }

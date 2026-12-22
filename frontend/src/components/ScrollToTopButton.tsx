@@ -122,7 +122,7 @@ export function ScrollToTopButton({
           '--scroll-top-bottom': `${Math.max(nearBottom ? 96 : 24, playerOffset, toastOffset)}px`,
         } as React.CSSProperties
       }
-      className={`fixed right-4 z-40 flex size-11 items-center justify-center rounded-theme bg-brand text-theme-on-brand shadow-theme-dropdown hover:bg-brand-hover ${selectionOffset ? 'motion-safe:transition-colors' : 'motion-safe:transition-[bottom,background-color]'} md:right-6 bottom-[max(var(--scroll-top-mobile-bottom),var(--scroll-top-selection-bottom))] md:bottom-[max(var(--scroll-top-bottom),var(--scroll-top-selection-bottom))]`}
+      className={`snow-button fixed right-4 z-40 flex size-11 items-center justify-center rounded-theme bg-brand text-theme-on-brand shadow-theme-dropdown hover:bg-brand-hover ${selectionOffset ? 'motion-safe:transition-colors' : 'motion-safe:transition-[bottom,background-color]'} md:right-6 bottom-[max(var(--scroll-top-mobile-bottom),var(--scroll-top-selection-bottom))] md:bottom-[max(var(--scroll-top-bottom),var(--scroll-top-selection-bottom))]`}
     >
       <ArrowUp size={20} />
     </button>
