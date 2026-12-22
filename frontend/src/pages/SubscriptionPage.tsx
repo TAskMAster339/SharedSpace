@@ -115,7 +115,7 @@ function PersonalUsage({ sub, plans, token }: { sub: Subscription; plans?: Plans
               ? 'Premium до ' + new Date(sub.expires_at).toLocaleString('ru-RU')
               : 'Premium бессрочно'
             : sub.role === 'admin'
-              ? 'Администратор'
+              ? 'Premium · Администратор'
               : sub.expires_at
                 ? 'Срок Premium истёк'
                 : 'Бесплатный тариф'}
@@ -276,7 +276,7 @@ function Comparison({
           {current === 'premium'
             ? 'Текущий тариф'
             : current === 'admin'
-              ? 'Администратор'
+              ? 'Premium · Администратор'
               : choice === 'Premium'
                 ? 'Выбрано'
                 : 'Выбрать Premium'}

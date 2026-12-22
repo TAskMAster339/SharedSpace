@@ -158,6 +158,18 @@ func TestAccountThemeAccess(t *testing.T) {
 		t.Fatal("premium unlocked")
 	}
 	profile(premiumID, "premium")
+	if u := profile(adminID, "premium"); !u.Premium || u.StorageQuota < 100<<30 {
+		t.Fatal("missing admin benefits")
+	}
+	choose(adminID, "premium", true)
+	execSQL(t, ctx, pool, "UPDATE users SET role='common' WHERE id=$1", adminID)
+	if profile(adminID, "classic").Premium {
+		t.Fatal("admin benefits retained after demotion")
+	}
+	execSQL(t, ctx, pool, "INSERT INTO subscriptions(user_id,expires_at) VALUES($1,now()+interval '1 day')", adminID)
+	execSQL(t, ctx, pool, "UPDATE users SET role='admin' WHERE id=$1", adminID)
+	execSQL(t, ctx, pool, "UPDATE users SET role='common' WHERE id=$1", adminID)
+	profile(adminID, "premium")
 	choose(memberID, "premium", false)
 	choose(memberID, "unknown", false)
 	choose(memberID, "winter", true)

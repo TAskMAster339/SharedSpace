@@ -18,7 +18,7 @@ func NewRepository() *Repository {
 func (r *Repository) FindUserByID(ctx context.Context, db dbTX, userID string) (record, error) {
 	var user record
 	err := db.QueryRow(ctx, `
-		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at, role='premium', theme, theme_access
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at, role IN ('premium','admin'), theme, theme_access
 		FROM account_profiles
 		WHERE id = $1
 	`, userID).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt, &user.Premium, &user.Theme, &user.ThemeAccess)
@@ -67,7 +67,7 @@ func (r *Repository) UpdateUserProfile(ctx context.Context, db dbTX, userID stri
 			updated_at = now()
 		WHERE id = $1 AND ($5::text IS NULL OR EXISTS (
 			SELECT FROM interface_themes t JOIN effective_users u ON u.id = $1
-			WHERE t.id = $5 AND t.visible AND (NOT t.premium_only OR u.role = 'premium')
+			WHERE t.id = $5 AND t.visible AND (NOT t.premium_only OR u.role IN ('premium','admin'))
 		))
 		`, userID, input.Username, input.FirstName, input.SecondName, input.Theme)
 	if err != nil {

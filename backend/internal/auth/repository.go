@@ -72,7 +72,7 @@ func (r *Repository) CreateRootDirectory(ctx context.Context, db dbTX, ownerID, 
 func (r *Repository) FindUserByIdentifier(ctx context.Context, db dbTX, identifier string) (authUser, error) {
 	var user authUser
 	err := db.QueryRow(ctx, `
-		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at, role='premium', theme, theme_access
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at, role IN ('premium','admin'), theme, theme_access
 		FROM account_profiles
 		WHERE email = $1 OR username = $1
 		LIMIT 1
@@ -86,7 +86,7 @@ func (r *Repository) FindUserByIdentifier(ctx context.Context, db dbTX, identifi
 func (r *Repository) FindUserByID(ctx context.Context, db dbTX, userID string) (authUser, error) {
 	var user authUser
 	err := db.QueryRow(ctx, `
-		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at, role='premium', theme, theme_access
+		SELECT id, username, coalesce(first_name,''), coalesce(second_name,''), email, password_hash, storage_quota, storage_used, shared_dirs_count, shared_dirs_quota, share_links_count, share_links_quota, activated, created_at, role IN ('premium','admin'), theme, theme_access
 		FROM account_profiles
 		WHERE id = $1
 	`, userID).Scan(&user.ID, &user.Username, &user.FirstName, &user.SecondName, &user.Email, &user.PasswordHash, &user.StorageQuota, &user.StorageUsed, &user.SharedDirsCount, &user.SharedDirsQuota, &user.ShareLinksCount, &user.ShareLinksQuota, &user.Activated, &user.CreatedAt, &user.Premium, &user.Theme, &user.ThemeAccess)
