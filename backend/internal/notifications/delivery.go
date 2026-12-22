@@ -130,6 +130,9 @@ func (s *Service) worker(ctx context.Context) {
 			next = time.Now().Add(time.Hour)
 		}
 		if time.Now().After(notices) {
+			if _, err := s.db.Exec(ctx, "DELETE FROM ownership_transfers WHERE expires_at<=now()"); err != nil {
+				log.Printf("ownership expiry: %v", err)
+			}
 			if _, err := s.db.Exec(ctx, subscriptionNotices); err != nil {
 				log.Printf("subscription reminders: %v", err)
 			}

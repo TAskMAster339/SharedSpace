@@ -4287,6 +4287,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/ownership-transfers": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ownership"
+                ],
+                "summary": "Передача владения файлом или папкой",
+                "parameters": [
+                    {
+                        "description": "При создании id объекта, иначе id передачи",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_ownership.Request"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Готово"
+                    },
+                    "400": {
+                        "description": "Неверные параметры"
+                    },
+                    "403": {
+                        "description": "Неверный пароль или нет доступа"
+                    },
+                    "409": {
+                        "description": "Передача недоступна"
+                    }
+                }
+            }
+        },
         "/api/v1/plans": {
             "get": {
                 "tags": [
@@ -6839,6 +6880,9 @@ const docTemplate = `{
                 "mime_type": {
                     "type": "string"
                 },
+                "owner_id": {
+                    "type": "string"
+                },
                 "size": {
                     "type": "integer"
                 },
@@ -7404,6 +7448,9 @@ const docTemplate = `{
                 },
                 "title": {
                     "type": "string"
+                },
+                "transfer": {
+                    "$ref": "#/definitions/internal_notifications.Transfer"
                 }
             }
         },
@@ -7455,6 +7502,53 @@ const docTemplate = `{
                 },
                 "toasts": {
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_notifications.Transfer": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "expires": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_ownership.Request": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "create",
+                        "accept",
+                        "decline",
+                        "cancel"
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "file",
+                        "directory"
+                    ]
+                },
+                "password": {
+                    "type": "string"
+                },
+                "recipient": {
+                    "type": "string"
                 }
             }
         },

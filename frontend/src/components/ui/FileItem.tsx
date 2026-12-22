@@ -27,6 +27,7 @@ interface FileItemProps {
   onPlaybackToggle?: () => void;
   playbackSelected?: boolean;
   playing?: boolean;
+  onTransfer?: () => void;
   showProperties?: boolean;
   onContextMenu?: (e: React.MouseEvent, id: string) => void;
   onToggleFavorite?: (id: string) => void;
@@ -58,6 +59,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   playbackSelected = false,
   playing = false,
   onContextMenu,
+  onTransfer,
   showProperties = false,
   onToggleFavorite,
   onRename,
@@ -157,6 +159,7 @@ export const FileItem: React.FC<FileItemProps> = ({
         <ItemActionsMenu
           together={together}
           documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
+          onTransfer={onTransfer}
           properties={showProperties ? { kind: 'file', id } : undefined}
           isFavorite={isFavorite}
           onToggleFavorite={onToggleFavorite ? () => onToggleFavorite(id) : undefined}

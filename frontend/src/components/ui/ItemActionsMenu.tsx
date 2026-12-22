@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Trash2,
   Move,
+  UserRoundCheck,
   Users,
   Share2,
   Download,
@@ -24,6 +25,7 @@ export interface ItemActionsMenuProps {
   onToggleFavorite?: () => void;
   onRename?: () => void;
   onDelete?: () => void;
+  onTransfer?: () => void;
   onMove?: () => void;
   together?: { label: string; run: () => void };
   onShare?: () => void;
@@ -89,6 +91,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
   onToggleFavorite,
   onRename,
   onDelete,
+  onTransfer,
   onMove,
   together,
   onShare,
@@ -143,6 +146,7 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
     onToggleFavorite ||
     onRename ||
     onDelete ||
+    onTransfer ||
     onMove ||
     together ||
     onShare ||
@@ -260,6 +264,17 @@ export const ItemActionsMenu: React.FC<ItemActionsMenuProps> = ({
         >
           <Move size={18} className="group-hover:text-brand transition-colors" />
           Переместить
+        </button>
+      )}
+      {onTransfer && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={(e) => handleSelect(e, onTransfer)}
+          className="group flex items-center gap-3 w-full px-4 py-3.5 text-base text-theme-secondary hover:bg-theme-hover transition-colors sm:px-3 sm:py-2 sm:text-sm"
+        >
+          <UserRoundCheck size={18} className="group-hover:text-brand transition-colors" />
+          Передать владение
         </button>
       )}
       {onToggleFavorite && (

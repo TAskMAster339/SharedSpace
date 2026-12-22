@@ -3,6 +3,7 @@ package mailer
 import (
 	"embed"
 	"fmt"
+	"html"
 	"strings"
 	"time"
 )
@@ -147,4 +148,20 @@ func passwordResetEmailBody(resetURL string) (html, text string) {
 
 	html = emailLayout("Сброс пароля — SharedSpace", body)
 	return html, text
+}
+
+func FeedbackEmail(id int64, topic, body, origin string, reply bool) (string, string, string) {
+	title := "Обращение принято"
+	if reply {
+		title = "Ответ поддержки"
+	}
+	subject := fmt.Sprintf("%s №%d · SharedSpace", title, id)
+	link := strings.TrimRight(origin, "/") + "/feedback"
+	content := fmt.Sprintf(`<div style="padding:32px 28px;color:#1e293b;overflow-wrap:anywhere">
+ <p style="margin:0;color:#2563eb;font-size:14px">Обращение №%d</p>
+ <h1 style="font-size:24px;margin:8px 0 20px">%s</h1>
+ <p style="color:#475569;font-size:15px">%s</p>
+ <div style="font-size:16px;line-height:1.6;border-top:1px solid #e2e8f0;padding:20px 0 28px">%s</div>
+ <a href="%s" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:13px 20px;border-radius:10px;font-weight:600">Открыть SharedSpace</a></div>`, id, title, html.EscapeString(topic), strings.ReplaceAll(html.EscapeString(body), "\n", "<br>"), html.EscapeString(link))
+	return subject, emailLayout(subject, content), subject + "\n" + topic + "\n\n" + body + "\n\n" + link
 }

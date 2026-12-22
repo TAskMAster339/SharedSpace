@@ -371,7 +371,7 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
     <button
       aria-label="Настроить дашборд"
       title="Настроить дашборд"
-      className="grid size-11 shrink-0 place-items-center rounded-theme border border-theme text-theme-secondary hover:bg-theme-hover hover:text-brand"
+      className="snow-button grid size-11 shrink-0 place-items-center rounded-theme border border-theme text-theme-secondary hover:bg-theme-hover hover:text-brand"
       onClick={() => setDraft(layout)}
       disabled={editing}
     >
@@ -409,7 +409,7 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
         )}
         <Invitations onAccepted={refresh} />
         {empty && (
-          <section className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
+          <section className="snow-widget flex min-h-60 flex-col items-center justify-center gap-3 rounded-theme border-2 border-dashed border-brand/40 bg-brand-light px-5 py-8 text-center">
             <Upload size={34} className="text-brand" />
             <h2 className="text-xl font-semibold">Начните с первого файла</h2>
             <p className="text-sm text-theme-secondary">
@@ -423,10 +423,10 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
           (empty ||
             (data.hasFiles && !data.hasFolder && !data.hasLink && data.activity.length < 4)) && (
             <details className="group border-b border-theme pb-2">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-theme px-2 text-sm hover:bg-theme-hover focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+              <summary className="snow-button flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-theme px-2 text-sm hover:bg-theme-hover focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
                 <ListChecks size={18} aria-hidden="true" className="text-brand" />
                 <span className="font-medium">Начало работы</span>
-                <span aria-hidden="true" className="ml-auto flex gap-1">
+                <span aria-hidden="true" className="ml-auto flex gap-1 max-[380px]:hidden">
                   {steps.map((step) => (
                     <span
                       key={step.text}
@@ -436,7 +436,9 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
                     />
                   ))}
                 </span>
-                <span className="text-theme-secondary">{completed} из 4</span>
+                <span className="whitespace-nowrap text-theme-secondary max-[380px]:ml-auto">
+                  {completed} из 4
+                </span>
                 <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
               </summary>
               <div className="grid gap-x-4 px-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -507,7 +509,7 @@ export function DashboardHome({ token, root, refresh, share, revision }: Props) 
                       className={
                         editing
                           ? 'rounded-theme border border-dashed border-theme p-1'
-                          : 'min-w-0 empty:hidden'
+                          : 'snow-widget min-w-0 empty:hidden'
                       }
                     >
                       {editing && <WidgetGrip header id={id} layout={layout} change={setDraft} />}

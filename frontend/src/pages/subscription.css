@@ -9,6 +9,9 @@
     linear-gradient(90deg, rgba(5, 19, 32, 0.84), rgba(6, 23, 37, 0.32) 49%, rgba(5, 22, 39, 0.78)),
     linear-gradient(0deg, #031220bd, transparent 65%),
     var(--scene-image) center 53% / cover;
+  background-size: cover;
+  background-position: center 53%;
+  background-repeat: no-repeat;
   isolation: isolate;
 }
 .premium-frame,
@@ -223,6 +226,8 @@
   flex: none;
 }
 .capacity figcaption {
+  flex-wrap: nowrap;
+  text-wrap: balance;
   color: #dbe8f3;
   font-size: 14px;
   min-height: 38px;
@@ -230,6 +235,7 @@
   text-align: center;
 }
 .capacity figcaption button {
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   width: 34px;
@@ -471,7 +477,7 @@
     padding: 16px 3px;
   }
   #compare tr > :first-child {
-    width: 30%;
+    width: 34%;
   }
   .premium-actions button {
     padding-inline: 6px;

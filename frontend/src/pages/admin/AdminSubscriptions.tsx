@@ -162,7 +162,9 @@ export function AccountSubscription({ account }: { account: Account }) {
           <>
             <Text size="sm">
               {account.role !== 'common'
-                ? 'Бессрочная роль · ' + account.role
+                ? account.role === 'admin'
+                  ? 'Premium действует, пока у пользователя есть роль администратора'
+                  : 'Бессрочный Premium'
                 : active
                   ? 'До ' + displayDate.format(new Date(data.expires_at!))
                   : 'Нет активной подписки'}

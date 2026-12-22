@@ -117,3 +117,40 @@ test('expired sessions collapse without marking anything read or hiding active i
   expect(screen.getAllByText('История')).toHaveLength(3);
   expect(api).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  ['transfer_in', 'Принять', 'accept'],
+  ['transfer_in', 'Отказаться', 'decline'],
+  ['transfer_out', 'Отменить передачу', 'cancel'],
+])('решение по передаче %s %s', async (kind, label, action) => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  const api = apiRequest as jest.Mock;
+  api.mockClear();
+  api.mockResolvedValue({
+    items: [
+      {
+        id: 21,
+        kind,
+        title: 'Передача',
+        detail: 'Архив',
+        seen: false,
+        created: new Date().toISOString(),
+        transfer: { id: 'transfer', count: 3, size: 1024, expires: new Date().toISOString() },
+      },
+    ],
+    unread: 1,
+    next: 0,
+  });
+  render(<NotificationBell />);
+  fireEvent.click(screen.getByRole('button', { name: /Уведомления/ }));
+  fireEvent.click(await screen.findByRole('button', { name: label }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/ownership-transfers', {
+      method: 'POST',
+      token: 'token',
+      body: JSON.stringify({ action, id: 'transfer' }),
+    }),
+  );
+});

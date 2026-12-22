@@ -10,6 +10,7 @@ import { usePhotoGestures } from './usePhotoGestures';
 import './PhotoGallery.css';
 
 interface Photo {
+  owner_id?: string;
   id: string;
   filename: string;
   url?: string;
@@ -432,7 +433,7 @@ export function PhotoGallery({
             key={value}
             type="button"
             aria-pressed={layout === value}
-            className="rounded-theme border border-theme px-3 py-1.5 text-sm aria-pressed:bg-brand/10 aria-pressed:text-brand"
+            className="snow-button rounded-theme border border-theme px-3 py-1.5 text-sm aria-pressed:bg-brand/10 aria-pressed:text-brand"
             onClick={() => {
               setLayout(value);
               localStorage.setItem('photoGalleryLayout', value);

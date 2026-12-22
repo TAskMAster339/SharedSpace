@@ -18,7 +18,7 @@ export const ViewToggle: React.FC<ViewToggleProps> = ({
   return (
     <div
       className={cn(
-        'inline-flex rounded-theme overflow-hidden border border-theme divide-x divide-theme',
+        'snow-button inline-flex rounded-theme border border-theme divide-x divide-theme [&>button:first-child]:rounded-l-[inherit] [&>button:last-child]:rounded-r-[inherit]',
         className,
       )}
     >

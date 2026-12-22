@@ -1,3 +1,5 @@
+import { OwnershipModal } from '../components/ui/OwnershipModal';
+import { TransferTarget } from '../api/ownership';
 import { SessionBanner, togetherAction } from '../components/Together';
 import { useLiveDirectory, readDirectoryWindow } from '../hooks/useLiveDirectory';
 import { useDirectorySearch } from '../hooks/useDirectorySearch';
@@ -174,6 +176,7 @@ const DirectoryPage: React.FC = () => {
     itemType: 'file' | 'directory';
     fromViewer?: boolean;
   } | null>(null);
+  const [transfer, setTransfer] = useState<TransferTarget>();
   const [renameState, setRenameState] = useState<{
     id: string;
     name: string;
@@ -535,6 +538,7 @@ const DirectoryPage: React.FC = () => {
   const formattedFiles = useMemo(() => {
     return allFiles.map((f) => ({
       id: f.id,
+      ownerId: f.owner_id,
       name: f.filename,
       coverUrl: f.cover_url,
       date: formatDate(f.updated_at),
@@ -1167,7 +1171,7 @@ const DirectoryPage: React.FC = () => {
               {isLast ? (
                 <span className={crumb.isRoot || crumb.isShared ? 'min-w-0' : ''}>
                   {crumb.isRoot ? (
-                    <span className="flex items-center gap-1 truncate max-w-[120px] sm:max-w-[200px]">
+                    <span className="flex items-center gap-1 truncate max-w-full sm:max-w-[200px]">
                       <Home size={14} className="shrink-0" />
                       <span className="truncate">{crumb.name}</span>
                     </span>
@@ -1305,6 +1309,14 @@ const DirectoryPage: React.FC = () => {
         videoDate={isVideoDirectory ? folder.updated_at : undefined}
         videoCount={folder.purpose === 'video' ? folder.files_count : undefined}
         showProperties
+        onTransfer={
+          folder.owner_id === user?.id &&
+          !folder.is_music_root &&
+          !folder.is_photo_root &&
+          !folder.is_video_root
+            ? () => setTransfer({ kind: 'directory', id: folder.id, name: folder.name })
+            : undefined
+        }
         key={folder.id}
         id={folder.id}
         sizeBytes={folder.size_bytes}
@@ -1371,6 +1383,14 @@ const DirectoryPage: React.FC = () => {
             : undefined
         }
         showProperties
+        onTransfer={
+          folder.owner_id === user?.id &&
+          !folder.is_music_root &&
+          !folder.is_photo_root &&
+          !folder.is_video_root
+            ? () => setTransfer({ kind: 'directory', id: folder.id, name: folder.name })
+            : undefined
+        }
         key={folder.id}
         id={folder.id}
         name={folder.name}
@@ -1434,6 +1454,11 @@ const DirectoryPage: React.FC = () => {
       <FileGridItem
         videoDate={isVideoDirectory ? file.dates.createdAt : undefined}
         showProperties
+        onTransfer={
+          perms?.delete && file.ownerId && file.ownerId === user?.id
+            ? () => setTransfer({ kind: 'file', id: file.id, name: file.name })
+            : undefined
+        }
         key={file.id}
         previewVersion={file.dates.updatedAt}
         id={file.id}
@@ -1482,6 +1507,11 @@ const DirectoryPage: React.FC = () => {
       <FileItem
         dates={!isAudioDirectory && !isPhotoDirectory ? file.dates : undefined}
         showProperties
+        onTransfer={
+          perms?.delete && file.ownerId && file.ownerId === user?.id
+            ? () => setTransfer({ kind: 'file', id: file.id, name: file.name })
+            : undefined
+        }
         key={file.id}
         previewVersion={file.dates.updatedAt}
         id={file.id}
@@ -1810,7 +1840,7 @@ const DirectoryPage: React.FC = () => {
                 <button
                   type="button"
                   aria-label={isVideoDirectory ? 'Поделиться плейлистом' : 'Поделиться галереей'}
-                  className="inline-flex items-center gap-2 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
+                  className="snow-button inline-flex items-center gap-2 max-sm:size-11 max-sm:justify-center max-sm:p-0 px-4 py-2 border border-theme bg-theme-secondary text-theme-secondary hover:text-theme-primary hover:bg-theme-hover rounded-theme transition-colors text-sm font-medium"
                   onClick={() =>
                     setShareModalState({
                       itemId: actualId,
@@ -2042,6 +2072,10 @@ const DirectoryPage: React.FC = () => {
                   onFavorite={handleToggleFavorite}
                   getActions={(photo, inViewer) => ({
                     properties: { kind: 'file', id: photo.id },
+                    onTransfer:
+                      photo.owner_id && photo.owner_id === user?.id && perms?.delete
+                        ? () => setTransfer({ kind: 'file', id: photo.id, name: photo.filename })
+                        : undefined,
                     onDownload: perms?.download ? () => void handleDownload(photo.id) : undefined,
                     onConvert: perms?.download ? () => handleConvert(photo.id) : undefined,
                     onShare: perms?.create_link
@@ -2359,6 +2393,13 @@ const DirectoryPage: React.FC = () => {
         </div>
       </Modal>
 
+      {transfer && accessToken && (
+        <OwnershipModal
+          target={transfer}
+          token={accessToken}
+          onClose={() => setTransfer(undefined)}
+        />
+      )}
       {renameState && accessToken && (
         <RenameModal
           native={renameState.fromViewer}

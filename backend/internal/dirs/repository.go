@@ -109,7 +109,7 @@ func (r *Repository) FindSubdirectoriesAfterCursor(ctx context.Context, db dbTX,
 
 func (r *Repository) FindFiles(ctx context.Context, db dbTX, directoryID string) ([]fileRecord, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, filename, extension, mime_type, size, created_at, updated_at,
+		SELECT id, owner_id, filename, extension, mime_type, size, created_at, updated_at,
 		       COALESCE((SELECT object_key FROM file_previews WHERE file_id = files.id AND source_object_key = files.object_key), '')
 		FROM files
 		WHERE directory_id = $1 AND deleted_at IS NULL
@@ -123,7 +123,7 @@ func (r *Repository) FindFiles(ctx context.Context, db dbTX, directoryID string)
 	var files []fileRecord
 	for rows.Next() {
 		var f fileRecord
-		if err := rows.Scan(&f.ID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.CreatedAt, &f.UpdatedAt, &f.CoverKey); err != nil {
+		if err := rows.Scan(&f.ID, &f.OwnerID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.CreatedAt, &f.UpdatedAt, &f.CoverKey); err != nil {
 			return nil, err
 		}
 		files = append(files, f)
@@ -133,7 +133,7 @@ func (r *Repository) FindFiles(ctx context.Context, db dbTX, directoryID string)
 
 func (r *Repository) FindFilesAfterCursor(ctx context.Context, db dbTX, directoryID string, cursorFilename string, cursorID string, limit int) ([]fileRecord, bool, string, error) {
 	query := `
-		SELECT id, filename, extension, mime_type, size, created_at, updated_at,
+		SELECT id, owner_id, filename, extension, mime_type, size, created_at, updated_at,
 		       COALESCE((SELECT object_key FROM file_previews WHERE file_id = files.id AND source_object_key = files.object_key), '')
 		FROM files
 		WHERE directory_id = $1 AND deleted_at IS NULL`
@@ -158,7 +158,7 @@ func (r *Repository) FindFilesAfterCursor(ctx context.Context, db dbTX, director
 	var files []fileRecord
 	for rows.Next() {
 		var f fileRecord
-		if err := rows.Scan(&f.ID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.CreatedAt, &f.UpdatedAt, &f.CoverKey); err != nil {
+		if err := rows.Scan(&f.ID, &f.OwnerID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.CreatedAt, &f.UpdatedAt, &f.CoverKey); err != nil {
 			return nil, false, "", err
 		}
 		files = append(files, f)

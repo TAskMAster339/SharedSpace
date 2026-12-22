@@ -206,7 +206,7 @@ export function MobileAudioMiniPlayer({ hasBottomNav }: { hasBottomNav: boolean 
         event.preventDefault();
         event.stopPropagation();
       }}
-      className={`fixed inset-x-4 z-40 flex touch-pan-y touch-pinch-zoom select-none items-center gap-1 rounded-theme border border-theme bg-theme-secondary p-2 [-webkit-touch-callout:none] shadow-theme-dropdown md:hidden ${hasBottomNav ? 'bottom-20' : 'bottom-4'} ${closing ? 'pointer-events-none motion-safe:animate-[mobile-player-close_180ms_ease-in_both]' : ''}`}
+      className={`snow-panel fixed inset-x-4 z-40 flex touch-pan-y touch-pinch-zoom select-none items-center gap-1 rounded-theme border border-theme bg-theme-secondary p-2 [-webkit-touch-callout:none] shadow-theme-dropdown md:hidden ${hasBottomNav ? 'bottom-20' : 'bottom-4'} ${closing ? 'pointer-events-none motion-safe:animate-[mobile-player-close_180ms_ease-in_both]' : ''}`}
     >
       <MobilePlaybackProgress
         key={displayedTrack.publicPath ?? displayedTrack.id}

@@ -75,6 +75,7 @@ test.each([
 test('follows a moving selection toolbar and releases the clearance after deselection', async () => {
   const view = render(<Scene panel={rect(16, 650, 358, 56)} />);
   const button = screen.getByRole('button', { name: 'Наверх' });
+  expect(button).toHaveClass('snow-button', 'fixed');
   expect(button).toHaveStyle({ '--scroll-top-selection-bottom': '206px' });
   view.rerender(<Scene panel={rect(16, 590, 358, 56)} />);
   await waitFor(() => expect(button).toHaveStyle({ '--scroll-top-selection-bottom': '266px' }));

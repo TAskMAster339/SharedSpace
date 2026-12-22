@@ -20,6 +20,7 @@ import (
 	"sharedspace/internal/mailer"
 	"sharedspace/internal/media"
 	"sharedspace/internal/middleware"
+	"sharedspace/internal/ownership"
 )
 
 type Service struct {
@@ -42,6 +43,7 @@ func New(ctx context.Context, db *pgxpool.Pool, a auth.AuthService, c *access.Ch
 func (s *Service) Mount(r chi.Router) {
 	dash := dashboard.Handler{DB: s.db}
 	private := r.With(middleware.JWTAuth(s.auth), middleware.RequireActivated)
+	private.Post("/ownership-transfers", middleware.AppError(ownership.Handler{DB: s.db}.Serve))
 	private.Get("/dashboard", middleware.AppError(dash.Get))
 	private.Put("/dashboard/layout", middleware.AppError(dash.SaveLayout))
 	private.Get("/dashboard/pins", middleware.AppError(dash.Pins))
@@ -174,7 +176,14 @@ func (s *Service) read(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
+type Transfer struct {
+	ID      string    `json:"id"`
+	Size    int64     `json:"size"`
+	Count   int       `json:"count"`
+	Expires time.Time `json:"expires"`
+}
 type Item struct {
+	Transfer   *Transfer `json:"transfer,omitempty"`
 	ID         int64     `json:"id"`
 	Kind       string    `json:"kind"`
 	Title      string    `json:"title"`
@@ -192,8 +201,9 @@ type Page struct {
 	Toasts bool   `json:"toasts"`
 }
 
-const selection = `SELECT n.id,n.kind,n.seen,n.created_at,coalesce(u.username,'Участник'),coalesce(i.status,''),coalesce(i.id::text,room.id::text,''),coalesce(d.name,playing.filename||' · '||folder.name,''),coalesce(d.id::text,playing.directory_id::text,''),coalesce(f.filename,''),coalesce(f.directory_id::text,''),coalesce(f.id::text,''),coalesce(m.role,i.role,'')
+const selection = `SELECT n.id,n.kind,n.seen,n.created_at,coalesce(u.username,'Участник'),coalesce(i.status,''),coalesce(i.id::text,room.id::text,''),coalesce(d.name,playing.filename||' · '||folder.name,''),coalesce(d.id::text,playing.directory_id::text,''),coalesce(f.filename,''),coalesce(f.directory_id::text,''),coalesce(f.id::text,''),coalesce(m.role,i.role,''), t.id::text, t.label, t.bytes,t.file_count,t.expires_at
  FROM notifications n LEFT JOIN users u ON u.id=n.actor
+ LEFT JOIN ownership_transfers t ON t.id=n.target AND t.expires_at>now() AND ((n.kind='transfer_in' AND t.recipient=n.recipient) OR (n.kind='transfer_out' AND t.sender=n.recipient))
  LEFT JOIN directory_invitations i ON n.kind='invite' AND i.id=n.target AND i.invited_user_id=n.recipient
  LEFT JOIN media_rooms room ON n.kind='session' AND room.id=n.target AND room.expires>now() LEFT JOIN files playing ON playing.id=NULLIF(room.state->>'File','')::uuid AND playing.directory_id=room.directory AND playing.deleted_at IS NULL LEFT JOIN directories folder ON folder.id=room.directory AND folder.deleted_at IS NULL LEFT JOIN shared_directories sd ON sd.id=coalesce(i.shared_directory_id,n.target)
  LEFT JOIN shared_directory_members m ON m.shared_directory_id=sd.id AND m.user_id=n.recipient
@@ -204,11 +214,25 @@ const selection = `SELECT n.id,n.kind,n.seen,n.created_at,coalesce(u.username,'�
 func scan(row pgx.Row) (Item, error) {
 	var x Item
 	var actor, status, inv, name, dir, file, fid, role string
-	err := row.Scan(&x.ID, &x.Kind, &x.Seen, &x.Created, &actor, &status, &inv, &name, &dir, &file, &x.directory, &fid, &role)
+	var tid, labelName *string
+	var size *int64
+	var count *int
+	var expiry *time.Time
+	err := row.Scan(&x.ID, &x.Kind, &x.Seen, &x.Created, &actor, &status, &inv, &name, &dir, &file, &x.directory, &fid, &role, &tid, &labelName, &size, &count, &expiry)
 	x.Title = titles[x.Kind]
 	x.Detail = "Объект больше недоступен"
 	label := map[string]string{"admin": "Администратор", "editor": "Редактор", "viewer": "Читатель"}[role]
 	switch x.Kind {
+	case "transfer_in", "transfer_out":
+		x.Title = "Передача завершена"
+		if err == nil && tid != nil {
+			x.Transfer = &Transfer{*tid, *size, *count, *expiry}
+			x.Title = "Вам передают владение"
+			if x.Kind == "transfer_out" {
+				x.Title = "Ожидает принятия"
+			}
+			x.Detail = actor + " · «" + *labelName + "»"
+		}
 	case "session":
 		x.Detail = "Сеанс завершён или недоступен"
 		if dir != "" && inv != "" {

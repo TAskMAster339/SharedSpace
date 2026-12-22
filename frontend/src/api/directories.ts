@@ -47,6 +47,7 @@ export interface DirectoryPathResponse {
 }
 
 export interface File {
+  owner_id?: string;
   cover_url?: string;
   id: string;
   filename: string;

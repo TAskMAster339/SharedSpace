@@ -20,9 +20,10 @@ import (
 )
 
 type Service struct {
-	db    *pgxpool.Pool
-	files *files.Service
-	mail  feedbackSender
+	db     *pgxpool.Pool
+	files  *files.Service
+	mail   feedbackSender
+	appURL string
 }
 
 func NewService(db *pgxpool.Pool, fileService *files.Service) *Service {
