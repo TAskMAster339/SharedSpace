@@ -25,6 +25,7 @@ interface FileGridItemProps {
   isFavorite?: boolean;
   hasShareLinks?: boolean;
   onClick?: (id: string) => void;
+  onTransfer?: () => void;
   showProperties?: boolean;
   onContextMenu?: (e: React.MouseEvent, id: string) => void;
   onToggleFavorite?: (id: string) => void;
@@ -53,6 +54,7 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
   hasShareLinks = false,
   onClick,
   onContextMenu,
+  onTransfer,
   showProperties = false,
   onToggleFavorite,
   onRename,
@@ -145,6 +147,7 @@ export const FileGridItem: React.FC<FileGridItemProps> = ({
           together={together}
           triggerImage={videoDate ? menuIcon : undefined}
           documentId={showProperties && canEditOfficeFile(name) ? id : undefined}
+          onTransfer={onTransfer}
           properties={showProperties ? { kind: 'file', id } : undefined}
           isFavorite={isFavorite}
           onToggleFavorite={onToggleFavorite ? () => onToggleFavorite(id) : undefined}

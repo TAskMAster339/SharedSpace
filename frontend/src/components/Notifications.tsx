@@ -1,3 +1,5 @@
+import { changeOwnership } from '../api/ownership';
+import { formatFileSize } from '../utils/format';
 import { setStreamConnected } from '../api/media';
 import { useSessionPlayer } from '../store/sessionPlayer';
 import { invitePath } from './Together';
@@ -27,6 +29,7 @@ import { useToastStore } from '../hooks/useToast';
 import { Button } from './ui/Button';
 
 interface Notice {
+  transfer?: { id: string; size: number; count: number; expires: string };
   id: number;
   kind: string;
   title: string;
@@ -273,6 +276,29 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
     if (leave) leave(action);
     else action();
   }
+  async function decide(id: string, action: 'cancel' | 'accept' | 'decline') {
+    if (!token || busy) return;
+    setBusy(true);
+    try {
+      await changeOwnership(token, { action, id });
+      signalDirectoryChange();
+      useToastStore.getState().showToast(
+        {
+          accept: 'Добавлено в личное хранилище',
+          cancel: 'Передача отменена',
+          decline: 'Вы отказались от передачи',
+        }[action],
+        'success',
+      );
+    } catch (e) {
+      useToastStore
+        .getState()
+        .showToast(e instanceof Error ? e.message : 'Не удалось завершить передачу', 'error');
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  }
   async function answer(id: string, accept: boolean) {
     if (!token) return;
     setBusy(true);
@@ -468,6 +494,44 @@ export function NotificationBell({ leave }: { leave?: (action: () => void) => vo
                                 )}
                               </div>
                             )
+                          )}
+                          {n.transfer && (
+                            <div className="mt-2 text-sm text-theme-secondary">
+                              <p>
+                                {formatFileSize(n.transfer.size)} · Файлов: {n.transfer.count}
+                              </p>
+                              <p>До {new Date(n.transfer.expires).toLocaleString('ru-RU')}</p>
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {n.kind === 'transfer_out' ? (
+                                  <Button
+                                    size="sm"
+                                    disabled={busy}
+                                    variant="secondary"
+                                    onClick={() => void decide(n.transfer!.id, 'cancel')}
+                                  >
+                                    Отменить передачу
+                                  </Button>
+                                ) : (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      disabled={busy}
+                                      onClick={() => void decide(n.transfer!.id, 'accept')}
+                                    >
+                                      Принять
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      disabled={busy}
+                                      variant="secondary"
+                                      onClick={() => void decide(n.transfer!.id, 'decline')}
+                                    >
+                                      Отказаться
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
                           )}
                           {n.invitation && (
                             <div className="mt-3 flex flex-wrap gap-2">

@@ -127,7 +127,7 @@ func (r *Repository) FindSortedFiles(ctx context.Context, db dbTX, parent string
 	if limit == 0 {
 		limit = 20
 	}
-	sql := `SELECT id,filename,extension,mime_type,size,created_at,updated_at,
+	sql := `SELECT id,owner_id,filename,extension,mime_type,size,created_at,updated_at,
  COALESCE((SELECT object_key FROM file_previews WHERE file_id=files.id AND source_object_key=files.object_key),''),` + column + ` FROM files WHERE directory_id=$1 AND deleted_at IS NULL` + tail + fmt.Sprintf(" LIMIT $%d", len(args)+1)
 	rows, err := db.Query(ctx, sql, append(args, limit+1)...)
 	if err != nil {
@@ -139,7 +139,7 @@ func (r *Repository) FindSortedFiles(ctx context.Context, db dbTX, parent string
 	for rows.Next() {
 		var f fileRecord
 		var key any
-		if err := rows.Scan(&f.ID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.CreatedAt, &f.UpdatedAt, &f.CoverKey, &key); err != nil {
+		if err := rows.Scan(&f.ID, &f.OwnerID, &f.Filename, &f.Extension, &f.MimeType, &f.Size, &f.CreatedAt, &f.UpdatedAt, &f.CoverKey, &key); err != nil {
 			return nil, false, "", err
 		}
 		records = append(records, f)

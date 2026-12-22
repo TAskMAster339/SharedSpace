@@ -10,6 +10,7 @@ import { usePhotoGestures } from './usePhotoGestures';
 import './PhotoGallery.css';
 
 interface Photo {
+  owner_id?: string;
   id: string;
   filename: string;
   url?: string;

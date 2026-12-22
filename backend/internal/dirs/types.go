@@ -54,6 +54,7 @@ type DirectoryPathResponse struct {
 }
 
 type FileItem struct {
+	OwnerID       string    `json:"owner_id,omitempty"`
 	CoverURL      string    `json:"cover_url,omitempty"`
 	ID            string    `json:"id"`
 	Filename      string    `json:"filename"`

@@ -146,6 +146,7 @@ func (s *Service) composeContents(ctx context.Context, userID string, dir direct
 		fileItems = append(fileItems, FileItem{
 			CoverURL:  s.fileCoverURL(ctx, dir, f),
 			ID:        f.ID,
+			OwnerID:   f.OwnerID,
 			Filename:  f.Filename,
 			Extension: f.Extension,
 			MimeType:  f.MimeType,
@@ -425,6 +426,7 @@ func (s *Service) loadContents(ctx context.Context, userID string, dir directory
 		fileItems = append(fileItems, FileItem{
 			CoverURL:  s.fileCoverURL(ctx, dir, f),
 			ID:        f.ID,
+			OwnerID:   f.OwnerID,
 			Filename:  f.Filename,
 			Extension: f.Extension,
 			MimeType:  f.MimeType,

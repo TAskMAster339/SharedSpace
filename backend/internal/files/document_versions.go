@@ -163,8 +163,11 @@ func (s *DocumentService) lockDocument(ctx context.Context, tx pgx.Tx, id string
 	if err := database.LockDirectoryContents(ctx, tx); err != nil {
 		return err
 	}
-	var locked string
-	err := tx.QueryRow(ctx, `SELECT id FROM files WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&locked)
+	var pending bool
+	err := tx.QueryRow(ctx, `SELECT transfer_id IS NOT NULL FROM files WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&pending)
+	if err == nil && pending {
+		return apperror.Conflict("Файл ожидает передачи")
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return apperror.NotFound("файл не найден")
 	}

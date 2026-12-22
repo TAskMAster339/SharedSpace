@@ -22,6 +22,7 @@ interface FolderItemProps {
   isMusicRoot?: boolean;
   hasShareLinks?: boolean;
   onClick?: (id: string) => void;
+  onTransfer?: () => void;
   showProperties?: boolean;
   onContextMenu?: (e: React.MouseEvent, id: string) => void;
   onRename?: (id: string) => void;
@@ -49,6 +50,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
   hasShareLinks = false,
   onClick,
   onContextMenu,
+  onTransfer,
   showProperties = false,
   onRename,
   onMove,
@@ -187,6 +189,7 @@ export const FolderItem: React.FC<FolderItemProps> = ({
           </span>
         )}
         <ItemActionsMenu
+          onTransfer={onTransfer}
           properties={showProperties ? { kind: 'directory', id } : undefined}
           onRename={onRename ? () => onRename(id) : undefined}
           onMove={onMove ? () => onMove(id) : undefined}
