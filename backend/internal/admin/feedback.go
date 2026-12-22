@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"net/http"
 	"net/mail"
+	"sharedspace/internal/mailer"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +25,7 @@ type feedbackSender interface {
 	Send(context.Context, string, string, string, string) error
 }
 
+func (h *Handler) SetAppURL(url string)            { h.service.appURL = url }
 func (h *Handler) SetMailer(sender feedbackSender) { h.service.mail = sender }
 
 type FeedbackInput struct {
@@ -60,11 +61,12 @@ func (f *FeedbackInput) valid() bool {
 	a, e := mail.ParseAddress(f.Email)
 	return e == nil && a.Address == f.Email && accountEmailPattern.MatchString(f.Email) && len(f.Email) <= 254 && (f.Name == "" || validText(f.Name, 100)) && validText(f.Subject, 160) && validText(f.Message, 3000) && slices.Contains([]string{"bug", "idea", "question", "complaint", "thanks", "other"}, f.Category)
 }
-func (s *Service) sendFeedback(ctx context.Context, id int64, to, body string) error {
+func (s *Service) sendFeedback(ctx context.Context, id int64, to, topic, body string, reply bool) error {
 	if s.mail == nil {
 		return apperror.New("SMTP не настроен", "mail_disabled", 503)
 	}
-	if err := s.mail.Send(ctx, to, fmt.Sprintf("SharedSpace · Обращение №%d", id), "<p>"+strings.ReplaceAll(html.EscapeString(body), "\n", "<br>")+"</p>", body); err != nil {
+	subject, markup, plain := mailer.FeedbackEmail(id, topic, body, s.appURL, reply)
+	if err := s.mail.Send(ctx, to, subject, markup, plain); err != nil {
 		return apperror.New("Почтовый сервер не подтвердил отправку", "mail_failed", 502)
 	}
 	return nil
@@ -112,7 +114,7 @@ func (s *Service) createFeedback(ctx context.Context, user any, f FeedbackInput)
 	if err = tx.Commit(ctx); err != nil {
 		return 0, err
 	}
-	if s.sendFeedback(ctx, id, f.Email, fmt.Sprintf("Мы получили обращение №%d. Спасибо за обратную связь! Если вы не отправляли обращение, проигнорируйте это письмо.", id)) == nil {
+	if s.sendFeedback(ctx, id, f.Email, f.Subject, fmt.Sprintf("Мы получили обращение №%d. Спасибо за обратную связь! Если вы не отправляли обращение, проигнорируйте это письмо.", id), false) == nil {
 		_, _ = s.db.Exec(context.WithoutCancel(ctx), "UPDATE feedback SET receipt_sent=true WHERE id=$1", id)
 	}
 	return id, nil
@@ -244,10 +246,10 @@ func (h *Handler) reply(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 func (s *Service) replyToFeedback(ctx context.Context, actor string, id int64, input Reply) error {
-	var email string
+	var email, topic string
 	err := s.db.QueryRow(ctx, `INSERT INTO feedback_replies(id,feedback_id,actor_id,author,message)
  SELECT $1,f.id,u.id,u.username,$4 FROM feedback f JOIN users u ON u.id=$3 WHERE f.id=$2
- ON CONFLICT DO NOTHING RETURNING (SELECT email FROM feedback WHERE id=$2)`, input.ID, id, actor, input.Message).Scan(&email)
+ ON CONFLICT DO NOTHING RETURNING (SELECT email FROM feedback WHERE id=$2),(SELECT subject FROM feedback WHERE id=$2)`, input.ID, id, actor, input.Message).Scan(&email, &topic)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return apperror.Conflict("Обращение не найдено или ответ уже зарегистрирован. Обновите список")
 	}
@@ -256,7 +258,7 @@ func (s *Service) replyToFeedback(ctx context.Context, actor string, id int64, i
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
-	sendErr := s.sendFeedback(ctx, id, email, input.Message)
+	sendErr := s.sendFeedback(ctx, id, email, topic, input.Message, true)
 	delivery := "sent"
 	if sendErr != nil {
 		delivery = "failed"

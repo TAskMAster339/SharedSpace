@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log"
+	"mime"
 	"net"
 	"net/smtp"
 	"strconv"
@@ -207,7 +208,7 @@ func writeHTML(b *strings.Builder, boundary, html string) {
 }
 
 func encodeHeader(s string) string {
-	return s
+	return mime.BEncoding.Encode("UTF-8", strings.NewReplacer("\r", " ", "\n", " ").Replace(s))
 }
 
 func (m *SMTPMailer) SendVerificationEmail(ctx context.Context, to, verifyURL string) error {
