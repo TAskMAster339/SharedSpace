@@ -621,10 +621,12 @@
 
 .playback-volume-floating:not([data-dismissed='true']):is(
     :hover,
-    :has(:focus-visible, input:active)
+    :has(:focus-visible, input:active),
+    [data-adjusting='true']
   )
   .playback-volume-popover {
   visibility: visible;
+  pointer-events: auto;
   opacity: 1;
   transition: opacity 140ms ease;
 }
@@ -749,6 +751,17 @@
 .audio-preview-actions[data-session='true'] {
   grid-template-columns: 1fr auto auto auto 1fr;
   grid-template-areas: 'device previous play next together';
+}
+
+@media (hover: hover), (pointer: fine) {
+  @container (width < 27rem) {
+    .audio-preview-actions:has(.audio-preview-tools > button) {
+      grid-template-columns: repeat(6, 1fr);
+      grid-template-areas:
+        'previous previous play play next next'
+        'device shuffle repeat together together together';
+    }
+  }
 }
 
 @container (width < 17.5rem) {
@@ -1655,11 +1668,18 @@ dialog.session-sheet.session-audio {
   }
 }
 @media (max-width: 767px), (hover: none) and (pointer: coarse) {
-  .playback-volume,
   .remote-collection,
-  .video-volume {
+  .video-volume,
+  .audio-preview-controls:has(.remote-volume) .playback-volume {
     display: none;
   }
+}
+@media (hover: none) and (pointer: coarse) {
+  .playback-volume {
+    display: none;
+  }
+}
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
   .remote-volume {
     display: flex;
     align-items: center;

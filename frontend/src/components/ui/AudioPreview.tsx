@@ -250,7 +250,6 @@ export function AudioPreview({
               onChange={(event) => seekTrack(event.currentTarget.valueAsNumber)}
             />
             <span>{formatPlaybackTime(duration)}</span>
-            <PlaybackVolume floating />
           </div>
           <div
             role="group"
@@ -307,11 +306,10 @@ export function AudioPreview({
             >
               <SkipForward size={21} />
             </button>
-            {session && !session.publicPath && (
-              <div className="justify-self-end [grid-area:together]">
-                <TogetherButton audio file={session.id} />
-              </div>
-            )}
+            <div className="audio-preview-tools flex items-center justify-self-end [grid-area:together]">
+              {session && !session.publicPath && <TogetherButton audio file={session.id} />}
+              <PlaybackVolume floating />
+            </div>
           </div>
         </div>
       )}

@@ -94,7 +94,7 @@ let revision = 0;
 let shuffleOrder: string[] = [];
 const mobilePlayback =
   typeof window.matchMedia === 'function'
-    ? window.matchMedia('(max-width: 767px), (hover: none) and (pointer: coarse)')
+    ? window.matchMedia('(hover: none) and (pointer: coarse)')
     : undefined;
 let mobile = mobilePlayback?.matches ?? false;
 

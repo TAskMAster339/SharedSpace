@@ -140,3 +140,28 @@ test('remote volume buttons use five point steps and never change local volume',
     act(() => releaseRemote());
   }
 });
+
+test('controls the bound audio from the playback actions and restores volume after mute', () => {
+  const audio = new Audio();
+  playback.useAudioPlayback.setState({ volume: 0.6, muted: false });
+  playback.bindAudioPlayer(audio);
+  try {
+    render(<AudioPreview name="Трек" />);
+    const actions = screen.getByRole('group', { name: 'Управление воспроизведением' });
+    const mute = screen.getByRole('button', { name: 'Выключить звук' });
+    expect(actions).toContainElement(mute);
+    fireEvent.click(mute);
+    expect(audio.muted).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Включить звук' }));
+    expect(audio.muted).toBe(false);
+    expect(audio.volume).toBeCloseTo(0.6);
+    fireEvent.click(mute);
+    fireEvent.change(screen.getByRole('slider', { name: 'Громкость' }), {
+      target: { value: '0.25' },
+    });
+    expect(audio.muted).toBe(false);
+    expect(audio.volume).toBeCloseTo(0.25);
+  } finally {
+    playback.bindAudioPlayer(null);
+  }
+});
